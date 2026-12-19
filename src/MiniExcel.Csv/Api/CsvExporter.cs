@@ -46,8 +46,11 @@ public partial class CsvExporter
 
         var newValue = value is IEnumerable or IDataReader ? value : new[] { value };
 
-        using var writer = new CsvWriter(stream, newValue, false, configuration);
-        return await writer.InsertAsync(false, progress, cancellationToken).ConfigureAwait(false);
+        var writer = new CsvWriter(stream, newValue, false, configuration);
+        await using (writer.ConfigureAwait(false))
+        {
+            return await writer.InsertAsync(false, progress, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -85,9 +88,12 @@ public partial class CsvExporter
     public async Task<int> ExportAsync(Stream stream, object value, bool printHeader = true,
         CsvConfiguration? configuration = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
-        using var writer = new CsvWriter(stream, value, printHeader, configuration);
-        var result = await writer.SaveAsAsync(progress, cancellationToken).ConfigureAwait(false);
+        var writer = new CsvWriter(stream, value, printHeader, configuration);
+        await using (writer.ConfigureAwait(false))
+        {
+            var result = await writer.SaveAsAsync(progress, cancellationToken).ConfigureAwait(false);
 
-        return result.FirstOrDefault();
+            return result.FirstOrDefault();
+        }
     }
 }

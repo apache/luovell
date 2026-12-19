@@ -98,3 +98,9 @@ internal class Issue507V02
     public DateTime B { get; set; }
     public int D { get; set; }
 }
+
+internal class Issue1099Dto
+{
+    public int Id { get; set; }
+    public string? Name { get; set; }
+}

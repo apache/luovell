@@ -234,4 +234,87 @@ public class GithubIssuesAsyncTests
             Assert.Equal(expected, await File.ReadAllTextAsync(path.ToString()));
         }
     }
+
+    // Disposing the CsvWriter at the end of ExportAsync/AppendAsync runs a synchronous
+    // Flush on the caller's stream, which fails on ASP.NET Core response streams
+    // when AllowSynchronousIO is disabled (https://github.com/MiniExcel/MiniExcel/issues/1099)
+    [Fact]
+    public async Task Issue1099()
+    {
+        var rows = Enumerable.Range(1, 5)
+            .Select(i => new Issue1099Dto { Id = i, Name = $"row{i}" })
+            .ToArray();
+
+        await using var stream = new SyncOpsDisallowedStream(new MemoryStream());
+        var rowsWritten = await _csvExporter.ExportAsync(stream, rows);
+
+        Assert.Equal(5, rowsWritten);
+
+        var content = ((MemoryStream)stream.Inner).ToArray();
+        var readBack = await _csvImporter.QueryAsync<Issue1099Dto>(new MemoryStream(content)).ToListAsync();
+
+        Assert.Equal(5, readBack.Count);
+        Assert.Equal(5, readBack[4].Id);
+        Assert.Equal("row5", readBack[4].Name);
+    }
+
+    [Fact]
+    public async Task Issue1099Append()
+    {
+        var initialRows = Enumerable.Range(1, 2)
+            .Select(i => new Issue1099Dto { Id = i, Name = $"row{i}" })
+            .ToArray();
+        var appendedRows = Enumerable.Range(3, 2)
+            .Select(i => new Issue1099Dto { Id = i, Name = $"row{i}" })
+            .ToArray();
+
+        var mem = new MemoryStream();
+        await _csvExporter.ExportAsync(mem, initialRows);
+        var initialContent = mem.ToArray();
+
+        var filled = new MemoryStream();
+        await filled.WriteAsync(initialContent);
+
+        await using var stream = new SyncOpsDisallowedStream(filled);
+        var rowsWritten = await _csvExporter.AppendAsync(stream, appendedRows);
+
+        Assert.Equal(2, rowsWritten);
+
+        var content = ((MemoryStream)stream.Inner).ToArray();
+        var readBack = await _csvImporter.QueryAsync<Issue1099Dto>(new MemoryStream(content)).ToListAsync();
+
+        Assert.Equal(4, readBack.Count);
+        Assert.Equal("row4", readBack[3].Name);
+    }
+
+    /// <summary>
+    /// Mimics an ASP.NET Core response stream with AllowSynchronousIO disabled:
+    /// synchronous Flush and Write throw, the asynchronous counterparts work.
+    /// </summary>
+    private sealed class SyncOpsDisallowedStream(Stream inner) : Stream
+    {
+        public Stream Inner => inner;
+
+        private static void ThrowSync() => throw new InvalidOperationException(
+            "Synchronous operations are disallowed. Call WriteAsync or set AllowSynchronousIO to true instead.");
+
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+
+        public override void Flush() => ThrowSync();
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override void Write(byte[] buffer, int offset, int count) => ThrowSync();
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            inner.WriteAsync(buffer, cancellationToken);
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            inner.WriteAsync(buffer, offset, count, cancellationToken);
+
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void SetLength(long value) => inner.SetLength(value);
+    }
 }

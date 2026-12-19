@@ -4,7 +4,7 @@ using IMiniExcelWriter = MiniExcelLib.Core.Abstractions.IMiniExcelWriter;
 
 namespace MiniExcelLib.Csv;
 
-internal sealed partial class CsvWriter : IMiniExcelWriter, IDisposable
+internal sealed partial class CsvWriter : IMiniExcelWriter, IDisposable, IAsyncDisposable
 {
     private readonly StreamWriter _writer;
     private readonly CsvConfiguration _configuration;
@@ -208,6 +208,15 @@ internal sealed partial class CsvWriter : IMiniExcelWriter, IDisposable
         if (!_disposed)
         {
             _writer.Dispose();
+            _disposed = true;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!_disposed)
+        {
+            await _writer.DisposeAsync().ConfigureAwait(false);
             _disposed = true;
         }
     }
