@@ -128,7 +128,7 @@ internal partial class OpenXmlMappingReader(OpenXmlZip archive, IMiniExcelConfig
         }
 
         var row = new MappedRow(rowIndex);
-        var columnIndex = withoutCr ? -1 : 0;
+        var columnIndex = -1;
         
         while (!reader.EOF)
         {
