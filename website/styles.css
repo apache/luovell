@@ -164,7 +164,8 @@ h2 {
   max-width: 52rem;
 }
 
-.modules {
+.modules,
+.getting-started .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1.25rem;
@@ -185,6 +186,91 @@ h2 {
 .card h3 {
   margin-top: 0;
   font-size: 1.5rem;
+}
+
+.feature-list {
+  min-height: 7.2rem;
+  padding-left: 1.25rem;
+  color: #545b6f;
+}
+
+.getting-started {
+  border-top: 1px solid #e0e3eb;
+}
+
+.step {
+  padding: 1.5rem 1.5rem 1.75rem;
+  border-left: 3px solid #7338c8;
+  background: #fff;
+}
+
+.step > span {
+  color: #7338c8;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.step h3 {
+  margin-bottom: 0.7rem;
+  font-size: 1.35rem;
+}
+
+.step code {
+  display: block;
+  overflow-x: auto;
+  padding: 0.85rem;
+  border-radius: 0.45rem;
+  color: #fff;
+  background: #1d1731;
+  font-size: 0.82rem;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+
+.tools .section-heading > p:last-child {
+  max-width: 58rem;
+  color: #545b6f;
+}
+
+.tool-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem;
+  border: 1px solid #d9dce7;
+  border-radius: 0.9rem;
+  background:
+    radial-gradient(circle at 100% 0, rgba(115, 56, 200, 0.14), transparent 12rem),
+    #fff;
+}
+
+.tool-card h3 {
+  margin: 0.8rem 0 0.7rem;
+  font-size: 1.55rem;
+}
+
+.status {
+  display: inline-block;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  color: #4c2aa7;
+  background: #eee8fa;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tool-card > a {
+  flex: 0 0 auto;
+  margin-top: 0.25rem;
+  font-weight: 700;
 }
 
 .community {
@@ -233,7 +319,13 @@ footer {
     display: none;
   }
 
-  .modules {
+  .modules,
+  .getting-started .steps,
+  .tools {
     grid-template-columns: 1fr;
+  }
+
+  .tool-card {
+    flex-direction: column;
   }
 }
