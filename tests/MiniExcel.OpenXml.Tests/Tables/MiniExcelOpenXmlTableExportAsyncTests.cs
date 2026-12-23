@@ -157,4 +157,13 @@ public class MiniExcelOpenXmlTableExportAsyncTests
 
         await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.InsertSheetAsync(stream, Welds, "Second", configuration: configuration));
     }
+
+    [Fact]
+    public async Task CopyingAndAddingASheetWithATableIsRejectedAsync()
+    {
+        using var stream = await ExportAsync(Welds, new OpenXmlConfiguration());
+        var configuration = new OpenXmlConfiguration { Table = new OpenXmlTableOptions() };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.CopyAndAddSheetAsync(stream, new MemoryStream(), Welds, "Second", configuration: configuration));
+    }
 }
