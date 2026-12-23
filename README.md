@@ -178,7 +178,7 @@ To run all the benchmarks use:
 ```bash
 git clone --recurse-submodules https://github.com/mini-software/MiniExcel.Benchmarks.git
 cd MiniExcel.Benchmarks
-dotnet run --project .\benchmarks\MiniExcel.Benchmarks -c Release -f net10.0 -- --filter "*" --join
+dotnet run --project ./benchmarks/MiniExcel.Benchmarks -c Release -f net10.0 -- --filter "*" --join
 ```
 
 You can find recorded benchmark results [here](https://github.com/mini-software/MiniExcel.Benchmarks/tree/main/benchmarks/results).
@@ -846,7 +846,7 @@ var value = new
         new { name = "Loan", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 
 //2. By Dictionary
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
@@ -862,7 +862,7 @@ var value = new Dictionary<string, object>()
         new { name = "Loan", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -898,7 +898,7 @@ var value = new
         new { name = "Keaton", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 
 // 2. By Dictionary
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
@@ -918,7 +918,7 @@ var value = new Dictionary<string, object>()
         new { name = "Keaton", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -973,7 +973,7 @@ var value = new
 };
 
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -1005,7 +1005,7 @@ var value = new
 };
 
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -1030,7 +1030,7 @@ var value = new Dictionary<string, object>()
 };
 
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 ```
 - Without `@group` tag
 
@@ -1132,7 +1132,7 @@ var value = new Dictionary<string, object>()
 };
 
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+templater.FillTemplate(path, templatePath, value);
 ```
 
 #### 10. Formulas
@@ -1165,7 +1165,7 @@ var config = new OpenXmlConfiguration
 };
 
 var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value, config);
+templater.FillTemplate(path, templatePath, value, configuration: config);
 ```
 
 ![image](https://user-images.githubusercontent.com/12729184/157464332-e316f829-54aa-4c84-a5aa-9aef337b668d.png)
@@ -1204,7 +1204,7 @@ var funds = new
     })
 };
 
-templater.ApplyTemplate(path, templatePath, funds)
+templater.FillTemplate(path, templatePath, funds);
 ```
 If the fund entity contains a `SheetName` property, the generated sheet will be named after the value of `SheetName`.
 If no `SheetName` property exists, they will be named sequentially (e.g. fund1, fund2, fund3, etc).
@@ -1586,19 +1586,19 @@ registry.Configure<Employee>(cfg =>
 
 #### 4. Formulas and Formatting
 
+The mapping exporter reads property values. It ignores `WithFormula`, so mapping `Price` to D1 with `WithFormula("=B1*C1")` writes the price. To export the total, add a computed property such as `public decimal Total => Price * Stock;` to `Product` and map it to D1. The total is a snapshot and will not recalculate when you edit B1 or C1 in Excel.
+
 ```csharp
 registry.Configure<Product>(cfg =>
 {
     cfg.Property(p => p.Price).ToCell("B1");
     cfg.Property(p => p.Stock).ToCell("C1");
-
-    // Add a formula for calculated values
-    cfg.Property(p => p.Price).ToCell("D1").WithFormula("=B1*C1");
-
-    // Apply custom number formatting
+    cfg.Property(p => p.Total).ToCell("D1");
     cfg.Property(p => p.Price).ToCell("E1").WithFormat("$#,##0.00");
 });
 ```
+
+`WithFormat` converts the price to text in E1. Use the numeric value in B1 for calculations. To keep E1 numeric too, omit `WithFormat` and apply a number format in Excel.
 
 #### 5. Template Support
 
@@ -1621,8 +1621,8 @@ var data = new TestEntity
     Points = 123
 };
 
-var termplater = MiniExcelV2.Templaters.GetMappingTemplater(registry);
-await termplater.ApplyTemplateAsync(outputPath, templatePath, new[] { data });
+var templater = MiniExcelV2.Templaters.GetMappingTemplater(registry);
+await templater.FillTemplateAsync(outputPath, templatePath, new[] { data });
 ```
 
 #### 6. Advanced: Nested Collections with Item Mapping
@@ -1835,7 +1835,7 @@ var config = new CsvConfiguration
 
 #### 5. Custom Buffer Size
 
-The default buffer size is 5MB, but you can easily customize it:
+The default buffer size is 512 KiB. This example increases it to 10 MiB.
 ```csharp
 var conf = new OpenXmlConfiguration { BufferSize = 1024 * 1024 * 10 };
 ```
@@ -1940,7 +1940,7 @@ table.Rows.Add(new object[] { "Department" }.Concat(employees.Select(e => (objec
 table.Rows.Add(new object[] { "City" }.Concat(employees.Select(e => (object)e.City)).ToArray());
 table.Rows.Add(new object[] { "Country" }.Concat(employees.Select(e => (object)e.Country)).ToArray());
 
-MiniExcel.Exporters.GetOpenXmlExporter().Export(path, table, printHeader: false);
+MiniExcelV2.Exporters.GetOpenXmlExporter().Export(path, table, printHeader: false);
 ```
 
 If you need template styling, one workaround is to use scalar placeholders (e.g. `{{Name_1}}`, `{{Name_2}}` ...) and fill a dictionary (requires a fixed maximum number of columns).
