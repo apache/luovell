@@ -98,13 +98,19 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         return rowsWritten.ToArray();
     }
 
+    // Table part names, ids and display names must be unique in the workbook, and the existing ones aren't read
+    private static void ThrowIfTableInExistingWorkbook(OpenXmlConfiguration configuration)
+    {
+        if (configuration.Table is not null)
+            throw new NotSupportedException("Tables can't be added when inserting a sheet into an existing workbook");
+    }
+
     [CreateSyncVersion]
     public async Task<int> InsertAsync(bool overwriteSheet = false, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
         if (!_configuration.FastMode)
             throw new InvalidOperationException("Insert requires fast mode to be enabled");
-        if (_configuration.Table is not null)
-            throw new NotSupportedException("Tables can't be added when inserting a sheet into an existing workbook");
+        ThrowIfTableInExistingWorkbook(_configuration);
 
 #if NET10_0_OR_GREATER
         await using var disposableArchive = _archive.ConfigureAwait(false);
