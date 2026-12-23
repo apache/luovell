@@ -1,0 +1,15 @@
+{
+  "name": "luovell-website-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "github-slugger": "^2.0.0",
+    "marked": "^16.4.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

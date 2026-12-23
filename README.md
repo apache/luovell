@@ -26,7 +26,32 @@ Luovell is a .NET library for reading and writing spreadsheets, filling Word tem
 | **Word** | Fill DOCX templates with application data to generate Word documents. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
 | **PDF** | Generate PDFs or convert supported Excel, Word, and PowerPoint documents to PDF in your application process. | [Quick start](#pdf-module) · [Full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) |
 
-Install the package for the module you need. A single NuGet package for all three modules is not yet available.
+For the APIs shown in the module guides below, follow each module's installation instructions. For the new entry point, see the [unified API preview](#unified-api-preview).
+
+## Unified API preview
+
+The [unified API change](https://github.com/apache/luovell/pull/1625) adds the `Apache.Luovell.Luovell` class, with nested `Excel`, `Word`, and `Pdf` classes. These examples target that change and require a build that includes it. Do not assume an already published package version includes this API.
+
+The package ID is `Apache.Luovell`. Once a version containing the unified API is published, install that version:
+
+```shell
+dotnet add package Apache.Luovell
+```
+
+```csharp
+using System.Collections.Generic;
+using Apache.Luovell;
+
+var rows = new[] { new { Name = "Ada", Score = 42 } };
+Luovell.Excel.SaveAs("data.xlsx", rows);
+var importedRows = Luovell.Excel.Query("data.xlsx", useHeaderRow: true);
+
+var values = new Dictionary<string, object> { ["title"] = "Monthly report" };
+Luovell.Word.SaveAsByTemplate("report.docx", "template.docx", values);
+Luovell.Pdf.ConvertToPdf("report.docx", "report.pdf");
+```
+
+The unified package keeps the existing `MiniExcel`, `MiniExcelV2`, `MiniWord`, and `MiniPdf` APIs. The proposed change marks legacy entry points as obsolete to guide new code toward the unified class without requiring existing callers to rename their APIs immediately.
 
 ## Word module
 
@@ -45,6 +70,7 @@ MiniWord.SaveAsByTemplate("report.docx", "template.docx", values);
 ```
 
 The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) covers template tags for images, hyperlinks, and repeating data, as well as file and stream inputs and outputs.
+For the new `Luovell.Word` entry point, see the [unified API preview](#unified-api-preview).
 
 ## PDF module
 
@@ -63,6 +89,7 @@ MiniPdf.ConvertToPdf("slides.pptx", "slides.pdf");
 ```
 
 See the [PDF module .NET guide](https://github.com/mini-software/MiniPdf/blob/main/documents/README.nuget.md) for stream conversion, worksheet selection, and page layout options. The [full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) also covers the command-line tool.
+For the new `Luovell.Pdf` entry point, see the [unified API preview](#unified-api-preview).
 
 ## Excel module
 
@@ -104,6 +131,8 @@ flowchart LR
 
 ## Usage
 ### Installation
+
+The examples on this page use `MiniExcelV2`. For the new `Luovell.Excel` entry point, see the [unified API preview](#unified-api-preview).
 
 You can download the full package from [NuGet](https://www.nuget.org/packages/MiniExcel):
 

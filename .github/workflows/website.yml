@@ -24,6 +24,9 @@ on:
       - web
     paths:
       - website/**
+      - scripts/website/**
+      - README.md
+      - docs/images/**
       - .github/workflows/website.yml
 
 permissions:
@@ -39,6 +42,17 @@ jobs:
     steps:
       - name: Check out website source
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build website documentation
+        working-directory: scripts/website
+        run: |
+          npm ci
+          npm run build
 
       - name: Publish asf-site branch
         env:
