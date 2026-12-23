@@ -183,6 +183,22 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
         await _exporter.InsertSheetAsync(stream, new[] { new { Note = "added" } }, sheetName: "Notes");
 
         stream.Position = 0;
+        await AssertChartSheetIsKeptBesideTheNotesAsync(stream);
+    }
+
+    [Fact]
+    public async Task CopyingAndAddingASheetKeepsTheChartSheetAsync()
+    {
+        using var stream = await ExportAsync(SpeedChart());
+        using var output = new MemoryStream();
+
+        await _exporter.CopyAndAddSheetAsync(stream, output, new[] { new { Note = "added" } }, sheetName: "Notes");
+
+        await AssertChartSheetIsKeptBesideTheNotesAsync(output);
+    }
+
+    private async Task AssertChartSheetIsKeptBesideTheNotesAsync(Stream stream)
+    {
         using (var package = new ChartPackage(stream))
             Assert.Equal("chartsheet", package.SheetType("Speed Graph"));
 
