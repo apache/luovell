@@ -534,9 +534,13 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             return;
         }
 
+        // A formula column writes the value as the cell's formula, so it is never a shared string
+        var columnType = columnMapping?.ExcelColumnType ?? ColumnType.Value;
         var preserveSpace = XmlHelper.HasLeadingOrTrailingWhiteSpace(cellValue);
-        cellValue = GetSharedStringIndexIfNeeded(dataType, cellValue);
-        await writer.WriteAsync(WorksheetXml.Cell(columnReference, dataType, styleIndex, cellValue, preserveSpace: preserveSpace), cancellationToken).ConfigureAwait(false);
+        if (columnType != ColumnType.Formula)
+            cellValue = GetSharedStringIndexIfNeeded(dataType, cellValue);
+
+        await writer.WriteAsync(WorksheetXml.Cell(columnReference, dataType, styleIndex, cellValue, preserveSpace, columnType), cancellationToken).ConfigureAwait(false);
     }
 
     private string GetSharedStringIndexIfNeeded(string? dataType, string cellValue)
