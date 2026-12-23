@@ -2,13 +2,16 @@
 
     <PropertyGroup>
         <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
+        <AssemblyName>Apache.Luovell</AssemblyName>
+        <RootNamespace>Apache.Luovell</RootNamespace>
+        <SignAssembly>false</SignAssembly>
         <PackageId>Apache.Luovell</PackageId>
         <Version>0.1.0-incubating</Version>
         <Title>Apache Luovell (incubating)</Title>
         <Product>Apache Luovell (incubating)</Product>
         <Description>Apache Luovell (incubating) is a unified .NET document toolkit for spreadsheets, Word templates, and PDF generation and conversion.</Description>
         <PackageTags>dotnet;documents;office;excel;xlsx;csv;word;docx;pdf;openxml;luovell;</PackageTags>
-        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <IncludeBuildOutput>true</IncludeBuildOutput>
         <IncludeSymbols>false</IncludeSymbols>
         <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddLuovellAssemblies</TargetsForTfmSpecificContentInPackage>

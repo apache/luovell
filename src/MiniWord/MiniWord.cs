@@ -12,6 +12,7 @@ namespace MiniSoftware
     using System.Threading;
     using System.Threading.Tasks;
 
+    [Obsolete("MiniWord is retained for compatibility and will stop receiving compatibility releases after the next three Luovell releases. Use Apache.Luovell.Luovell.Word instead.")]
     public static partial class MiniWord
     {
         public static void SaveAsByTemplate(string path, string templatePath, object value)
