@@ -142,7 +142,7 @@ internal partial class OpenXmlMappingReader(OpenXmlZip archive, IMiniExcelConfig
                 var cellValue = cellAndColumn.CellValue;
                 columnIndex = cellAndColumn.ColumnIndex;
 
-                if (_config.FillMergedCells && mergeCells is not null)
+                if (_config.FillMergedCells && mergeCells is not null && !string.IsNullOrEmpty(aR))
                 {
                     if (mergeCells.MergesValues.ContainsKey(aR))
                     {

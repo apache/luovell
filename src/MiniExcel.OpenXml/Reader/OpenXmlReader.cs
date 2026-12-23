@@ -356,7 +356,7 @@ internal partial class OpenXmlReader : IMiniExcelReader
                 var cellValue = cellAndColumn.CellValue;
                 columnIndex = cellAndColumn.ColumnIndex;
 
-                if (_config.FillMergedCells)
+                if (_config.FillMergedCells && !string.IsNullOrEmpty(aR))
                 {
                     if (mergeCells?.MergesValues.ContainsKey(aR) ?? false)
                     {

@@ -140,6 +140,34 @@ public class Issue1116Tests
     }
 
     [Fact]
+    public void FillMergedCellsSkipsLookupForCellsWithoutReferences()
+    {
+        using var file = AutoDeletingPath.Create();
+        CreateFileWithMixedRow(file.ToString());
+        var config = new OpenXmlConfiguration { FillMergedCells = true };
+
+        var row = _excelImporter.Query(file.ToString(), configuration: config).Last();
+
+        AssertCells((object)row, ("A", "first"), ("B", null), ("C", "third"), ("D", "fourth"));
+    }
+
+    [Fact]
+    public async Task MappingReaderSkipsMergeLookupForCellsWithoutReferences()
+    {
+        using var file = AutoDeletingPath.Create();
+        CreateFileWithMixedRow(file.ToString());
+        var config = new OpenXmlConfiguration { FillMergedCells = true };
+        await using var stream = File.OpenRead(file.ToString());
+        await using var reader = await OpenXmlMappingReader.CreateAsync(stream, config);
+
+        var rows = await reader.QueryMappedAsync(null).ToListAsync();
+
+        Assert.Equal("first", rows[^1].GetCell(0));
+        Assert.Equal("third", rows[^1].GetCell(2));
+        Assert.Equal("fourth", rows[^1].GetCell(3));
+    }
+
+    [Fact]
     public void Query_CellWithoutReferenceFollowsPreviousCell()
     {
         using var file = AutoDeletingPath.Create();
