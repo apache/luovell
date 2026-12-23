@@ -153,4 +153,31 @@ public class OpenXmlCellValueAsyncTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _exporter.ExportAsync(new MemoryStream(), rows));
     }
+
+    [Theory]
+    [InlineData(StringStorageMode.Inline)]
+    [InlineData(StringStorageMode.Shared)]
+    public async Task StyledValueInAFormulaColumnStaysAFormulaAsync(StringStorageMode stringStorageMode)
+    {
+        Dictionary<string, object?>[] rows =
+        [
+            new() { ["A"] = 3, ["B"] = new OpenXmlCellValue("A2*2") { Style = { FontColor = Color.Red } } },
+            new() { ["A"] = 4, ["B"] = "A3*2" },
+            new() { ["A"] = 5, ["B"] = new OpenXmlCellValue("A4*2") { NumberFormat = "0.0" } }
+        ];
+        var configuration = new OpenXmlConfiguration
+        {
+            StringStorageMode = stringStorageMode,
+            DynamicColumns = [new DynamicExcelColumn("B") { Type = ColumnType.Formula }]
+        };
+
+        using var workbook = await ExportAsync(rows, configuration);
+        var sheet = workbook.Worksheet(1);
+
+        Assert.Equal("A2*2", sheet.Cell("B2").FormulaA1);
+        Assert.Equal(Color.Red.ToArgb(), sheet.Cell("B2").Style.Font.FontColor.Color.ToArgb());
+        Assert.Equal("A3*2", sheet.Cell("B3").FormulaA1);
+        Assert.Equal("A4*2", sheet.Cell("B4").FormulaA1);
+        Assert.Equal("0.0", sheet.Cell("B4").Style.NumberFormat.Format);
+    }
 }
