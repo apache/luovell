@@ -505,7 +505,7 @@ public class MiniExcelOpenXmlExporterTests(ITestOutputHelper output)
         // Avoid SQL Insert Large Size Xlsx OOM
         var path = PathHelper.GetFile("xlsx/Test5x2.xlsx");
         var tempSqlitePath = AutoDeletingPath.Create(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var connectionString = $"Data Source={tempSqlitePath}";
+        var connectionString = $"Data Source={tempSqlitePath};Pooling=False";
 
         using (var connection = new SqliteConnection(connectionString))
         {

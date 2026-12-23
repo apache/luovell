@@ -1044,7 +1044,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     {
         using var path = AutoDeletingPath.Create();
         var tempSqlitePath = AutoDeletingPath.Create(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var connectionString = $"Data Source={tempSqlitePath}";
+        var connectionString = $"Data Source={tempSqlitePath};Pooling=False";
 
         using var connection = new SqliteConnection(connectionString);
         using var reader = connection.ExecuteReader(@"select 1 Test1,2 Test2 union all select 3 , 4 union all select 5 ,6");
@@ -2276,7 +2276,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         {
             var xlsxPath = PathHelper.GetFile("xlsx/Test5x2.xlsx");
             using var tempSqlitePath = AutoDeletingPath.Create(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-            var connectionString = $"Data Source={tempSqlitePath}";
+            var connectionString = $"Data Source={tempSqlitePath};Pooling=False";
 
             using (var connection = new SqliteConnection(connectionString))
             {
