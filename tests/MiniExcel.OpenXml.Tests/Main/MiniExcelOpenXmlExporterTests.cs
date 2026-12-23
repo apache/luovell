@@ -505,14 +505,14 @@ public class MiniExcelOpenXmlExporterTests(ITestOutputHelper output)
         // Avoid SQL Insert Large Size Xlsx OOM
         var path = PathHelper.GetFile("xlsx/Test5x2.xlsx");
         var tempSqlitePath = AutoDeletingPath.Create(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var connectionString = $"Data Source={tempSqlitePath};Version=3;";
+        var connectionString = $"Data Source={tempSqlitePath}";
 
-        using (var connection = new SQLiteConnection(connectionString))
+        using (var connection = new SqliteConnection(connectionString))
         {
             connection.Execute("create table T (A varchar(20),B varchar(20));");
         }
 
-        using (var connection = new SQLiteConnection(connectionString))
+        using (var connection = new SqliteConnection(connectionString))
         {
             connection.Open();
             using (var transaction = connection.BeginTransaction())
@@ -528,7 +528,7 @@ public class MiniExcelOpenXmlExporterTests(ITestOutputHelper output)
             }
         }
 
-        using (var connection = new SQLiteConnection(connectionString))
+        using (var connection = new SqliteConnection(connectionString))
         {
             var result = connection.Query("select * from T");
             Assert.Equal(5, result.Count());
