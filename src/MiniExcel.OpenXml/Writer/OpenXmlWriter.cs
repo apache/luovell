@@ -118,6 +118,21 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             throw new NotSupportedException("Tables can't be added when inserting a sheet into an existing workbook");
     }
 
+    // The sheets of the workbook a sheet is inserted into, kept as they are
+    private void AddExistingSheets(IEnumerable<SheetRecord> rels)
+    {
+        _sheets.AddRange(rels
+            .OrderBy(sheet => sheet.Id)
+            .Select(sheet => new SheetDto
+            {
+                Name = sheet.Name,
+                SheetIdx = (int)sheet.Id,
+                State = sheet.State,
+                IsChartSheet = sheet.Path?.Contains("chartsheets/") is true
+            })
+        );
+    }
+
     [CreateSyncVersion]
     public async Task<int> InsertAsync(bool overwriteSheet = false, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -137,16 +152,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
 
         var rels = await OpenXmlReader.GetWorkbookRelsAsync(_archive.Entries, cancellationToken).ConfigureAwait(false) ?? [];
 
-        _sheets.AddRange(rels
-            .OrderBy(sheet => sheet.Id)
-            .Select(sheet => new SheetDto
-            {
-                Name = sheet.Name,
-                SheetIdx = (int)sheet.Id,
-                State = sheet.State,
-                IsChartSheet = sheet.Path?.Contains("chartsheets/") is true
-            })
-        );
+        AddExistingSheets(rels);
 
         var existingSheetDto = _sheets.SingleOrDefault(s => s.Name == _sheetName);
         if (existingSheetDto is not null && !overwriteSheet)
