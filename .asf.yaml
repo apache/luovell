@@ -16,4 +16,5 @@
 # under the License.
 
 publish:
+  # ASF publishes the generated static content from this branch
   whoami: asf-site
