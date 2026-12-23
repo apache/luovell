@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Query and import | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/" aria-current="page">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/" aria-current="page">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / Query and import</p>
+      <h1>Query and import</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-import">Query/Import</a></li><li class="toc-level-3"><a href="#1-execute-a-query-and-map-the-results-to-a-strongly-typed-ienumerable">1. Execute a query and map the results to a strongly typed IEnumerable</a></li><li class="toc-level-3"><a href="#2-execute-a-query-and-map-it-to-a-list-of-dynamic-objects">2. Execute a query and map it to a list of dynamic objects</a></li><li class="toc-level-3"><a href="#3-query-support-for-linq-extensions-firsttakeskip-etc">3. Query Support for LINQ extensions First/Take/Skip etc...</a></li><li class="toc-level-3"><a href="#4-specify-the-excel-sheet-to-query-from">4. Specify the Excel sheet to query from</a></li><li class="toc-level-3"><a href="#5-get-the-sheets-names-from-an-excel-workbook">5. Get the sheets&#39; names from an Excel workbook</a></li><li class="toc-level-3"><a href="#6-get-the-columns-names-from-an-excel-worksheet">6. Get the columns&#39; names from an Excel worksheet</a></li><li class="toc-level-3"><a href="#7-retrieve-comments-from-an-excel-worksheet">7. Retrieve Comments from an Excel worksheet</a></li><li class="toc-level-3"><a href="#8-casting-dynamic-rows-to-idictionary">8. Casting dynamic rows to IDictionary</a></li><li class="toc-level-3"><a href="#9-query-excel-worksheet-as-a-datatable">9. Query Excel worksheet as a DataTable</a></li><li class="toc-level-3"><a href="#10-specify-what-cell-to-start-reading-data-from">10. Specify what cell to start reading data from</a></li><li class="toc-level-3"><a href="#11-fill-merged-cells">11. Fill Merged Cells</a></li><li class="toc-level-3"><a href="#12-big-files-and-disk-based-cache">12. Big files and disk-based cache</a></li><li class="toc-level-3"><a href="#13-read-cell-formulas-font-colors-and-number-formats">13. Read cell formulas, font colors and number formats</a></li><li class="toc-level-3"><a href="#14-limit-on-empty-cells">14. Limit on empty cells</a></li></ul>
+      </details>
+      <h2 id="docs-import">Query/Import</h2>
+<h3 id="1-execute-a-query-and-map-the-results-to-a-strongly-typed-ienumerable">1. Execute a query and map the results to a strongly typed IEnumerable</h3>
+<pre><code class="language-csharp">public class UserAccount
+{
+    public Guid ID { get; set; }
+    public string Name { get; set; }
+    public DateTime BoD { get; set; }
+    public int Age { get; set; }
+    public bool VIP { get; set; }
+    public decimal Points { get; set; }
+}
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query&lt;UserAccount&gt;(path);
+
+// or 
+
+using var stream = File.OpenRead(path);
+var rows = importer.Query&lt;UserAccount&gt;(stream);
+</code></pre>
+<p>Only public properties get mapped by default, but public fields can also be mapped if decorated with <code>MiniExcelColumnAttribute</code> or another attribute from the Excel module:</p>
+<pre><code class="language-csharp">public class UserAccount
+{
+    [MiniExcelColumn]
+    public Guid ID;
+    
+    public string Name { get; set; }
+    
+    [MiniExcelFormat(&quot;dd/MM/yyyy&quot;)]
+    public DateTime BoD;
+    
+    public int Age { get; set; }
+    
+    [MiniExcelColumnIndex(2)]
+    public bool VIP;
+    
+    public decimal Points { get; set; }
+}
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query&lt;UserAccount&gt;(path);
+</code></pre>
+<h3 id="2-execute-a-query-and-map-it-to-a-list-of-dynamic-objects">2. Execute a query and map it to a list of dynamic objects</h3>
+<p>By default no header will be used and the dynamic keys will be <code>.A</code>, <code>.B</code>, <code>.C</code>, etc..:</p>
+<div class="docs-table"><table>
+<thead>
+<tr>
+<th>MiniExcel</th>
+<th>1</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Github</td>
+<td>2</td>
+</tr>
+</tbody></table>
+</div><pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query(path).ToList();
+
+// rows[0].A = &quot;MiniExcel&quot;
+// rows[0].B = 1
+// rows[1].A = &quot;Github&quot; 
+// rows[1].B = 2
+</code></pre>
+<p>You can also specify that a header must be used, in which case the dynamic keys will be mapped to it:</p>
+<div class="docs-table"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MiniExcel</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Github</td>
+<td>2</td>
+</tr>
+</tbody></table>
+</div><pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query(path, hasHeaderRow: true).ToList();
+
+// rows[0].Name = &quot;MiniExcel&quot;
+// rows[0].Value = 1
+// rows[1].Name = &quot;Github&quot; 
+// rows[1].Value = 2
+</code></pre>
+<h3 id="3-query-support-for-linq-extensions-firsttakeskip-etc">3. Query Support for LINQ extensions First/Take/Skip etc...</h3>
+<p>e.g: Query the tenth row by skipping the first 9 and taking the first</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var tenthRow = importer.Query(path).Skip(9).First();
+</code></pre>
+<h3 id="4-specify-the-excel-sheet-to-query-from">4. Specify the Excel sheet to query from</h3>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+excelImporter.Query(path, sheetName: &quot;SheetName&quot;);
+</code></pre>
+<h3 id="5-get-the-sheets-names-from-an-excel-workbook">5. Get the sheets&#39; names from an Excel workbook</h3>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+var sheetNames = excelImporter.GetSheetNames(path);
+</code></pre>
+<h3 id="6-get-the-columns-names-from-an-excel-worksheet">6. Get the columns&#39; names from an Excel worksheet</h3>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+
+// when the first row is treated as a header
+var headerColumnNames = excelImporter.GetColumnNames(path, hasHeaderRow: true); // result: [ColumnName1, ColumnName2, ...]
+
+// when the first row is not treated as a header
+var noHeaderColumnNames = excelImporter.GetColumnNames(path, hasHeaderRow: false); // result: [&quot;A&quot;,&quot;B&quot;,...]
+</code></pre>
+<h3 id="7-retrieve-comments-from-an-excel-worksheet">7. Retrieve Comments from an Excel worksheet</h3>
+<p>You can extract threaded comments and their replies from a worksheet using the <code>RetrieveComments</code> method:</p>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter(); 
+var comments = excelImporter.RetrieveComments(path, sheetName: &quot;Sheet1&quot;).Comments;
+
+foreach (var comment in comments) 
+{
+    Console.WriteLine($&quot;Cell: {comment.CellAddress}&quot;);
+    Console.WriteLine($&quot;{comment.CreatedAt:yy-MM-dd HH:mm}, {comment.Author.DisplayName}: {comment.Text}&quot;);
+
+    foreach (var reply in comment.Replies)
+    {
+        Console.WriteLine($&quot;{reply.CreatedAt:yy-MM-dd HH:mm}, {reply.Author.DisplayName}: {reply.Text}&quot;);    
+    }
+}
+</code></pre>
+<p>You can similarly retrieve notes as well:</p>
+<pre><code class="language-csharp">var notes = excelImporter.RetrieveComments(path, sheetName: &quot;Sheet1&quot;).Notes;
+foreach (var note in notes) 
+{
+    Console.WriteLine($&quot;Cell: {note.CellAddress}&quot;);
+    Console.WriteLine($&quot;{note.Author.DisplayName}: {note.Text}&quot;);
+}
+</code></pre>
+<h3 id="8-casting-dynamic-rows-to-idictionary">8. Casting dynamic rows to IDictionary</h3>
+<p>Under the hood the dynamic objects returned in a query are implemented using <code>ExpandoObject</code>,
+making it possible to cast them to <code>IDictionary&lt;string,object&gt;</code>:</p>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+
+var rows = excelImporter.Query(path).Cast&lt;IDictionary&lt;string,object&gt;&gt;();
+
+// or
+
+foreach(IDictionary&lt;string,object&gt; row in excelImporter.Query(path))
+{
+    // your logic here
+}
+</code></pre>
+<h3 id="9-query-excel-worksheet-as-a-datatable">9. Query Excel worksheet as a DataTable</h3>
+<p>This is not recommended for large datasets: <code>DataTable</code> loads all data into memory, negating the Excel module&#39;s streaming benefits.</p>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+var table = excelImporter.QueryAsDataTable(path);
+</code></pre>
+<h3 id="10-specify-what-cell-to-start-reading-data-from">10. Specify what cell to start reading data from</h3>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+excelImporter.Query(path, startCell: &quot;B3&quot;);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/117260316-8593c400-ae81-11eb-9877-c087b7ac2b01.png">View screenshot</a></p>
+<h3 id="11-fill-merged-cells">11. Fill Merged Cells</h3>
+<p>If the Excel sheet being queried contains merged cells it is possible to enable the option to fill every row with the merged value.</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration
+{
+    FillMergedCells = true
+};
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query(path, configuration: config);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/117973630-3527d500-b35f-11eb-95c3-bde255f8114e.png">View screenshot</a></p>
+<p>Filling of cells with variable width and height is also supported</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/117973820-6d2f1800-b35f-11eb-88d8-555063938108.png">View screenshot</a></p>
+<blockquote>
+<p>Note: The performance will take a hit when enabling the feature.
+This happens because in the OpenXml standard the <code>mergeCells</code> are indicated at the bottom of the file, which leads to the need of reading the whole sheet twice.</p>
+</blockquote>
+<h3 id="12-big-files-and-disk-based-cache">12. Big files and disk-based cache</h3>
+<p>If the SharedStrings file size exceeds 5 MB, the Excel module uses a local disk cache by default.
+E.g: on the file <a href="https://github.com/MiniExcel/MiniExcel/files/8403819/NotDuplicateSharedStrings_10x100000.xlsx">10x100000.xlsx</a> (one million rows of data), when disabling the disk cache the maximum memory usage is 195 MB, but with disk cache enabled only 65 MB of memory are used. </p>
+<blockquote>
+<p>Note: this optimization is not without cost. In the above example it increased reading times from 7 seconds to 27 seconds roughly.</p>
+</blockquote>
+<p>If you prefer you can disable the disk cache with the following code:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration 
+{
+    EnableSharedStringCache = false
+};
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+importer.Query(path, configuration: config);
+</code></pre>
+<p>You can use also change the disk caching triggering file size beyond the default 5 MB:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration 
+{
+    // the size has to be specified in bytes
+    SharedStringCacheSize = 10 * 1024 * 1024 
+};
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+importer.Query(path, configuration: config);
+</code></pre>
+<h3 id="13-read-cell-formulas-font-colors-and-number-formats">13. Read cell formulas, font colors and number formats</h3>
+<p><code>Query</code> returns only the cached values. To find out which cells hold formulas, or how they are formatted, use <code>QueryCellsWithMetadata</code>, which yields every stored cell of a worksheet:</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+
+foreach (var cell in importer.QueryCellsWithMetadata(path, sheetName: &quot;Sheet1&quot;))
+{
+    Console.WriteLine($&quot;{cell.Reference}: {cell.Value}&quot;);
+
+    if (cell.HasFormula)
+        Console.WriteLine($&quot;  formula: {cell.Formula ?? &quot;(shared)&quot;}&quot;);
+
+    if (cell.FontColor?.Rgb is { } rgb)
+        Console.WriteLine($&quot;  font color: {rgb}&quot;);
+
+    if (cell.NumberFormat is not null)
+        Console.WriteLine($&quot;  number format: {cell.NumberFormat}&quot;);
+}
+</code></pre>
+<p>Cells covered by a shared formula report <code>HasFormula</code> as <code>true</code> but leave <code>Formula</code> null, since only the first cell of the range stores the formula text.
+Font colors can also be theme colors (<code>Theme</code> and <code>Tint</code>), indexed colors (<code>Indexed</code>) or automatic (<code>Auto</code>).
+<code>NumberFormat</code> is null for cells in the General format.</p>
+<h3 id="14-limit-on-empty-cells">14. Limit on empty cells</h3>
+<p>Rows that are missing from the worksheet are returned as empty rows. To protect against worksheets that declare a huge range with little data, a query throws an <code>InvalidDataException</code> once the empty cells it would have to fill in exceed <code>MaxSynthesizedCells</code> (100,000 by default).
+Each empty row counts as the number of columns being read, so a <code>QueryRange</code> with a wide <code>endColumnIndex</code> reaches the limit after a few empty rows (e.g. 148 empty rows × 1000 columns).</p>
+<p>To read such worksheets raise the limit, or set it to <code>null</code> to disable it:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration
+{
+    MaxSynthesizedCells = 10_000_000 // or null to disable the limit
+};
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.QueryRange(path, startColumnIndex: 1, endColumnIndex: 1000, configuration: config);
+</code></pre>
+<p>The limit does not apply when <code>IgnoreEmptyRows</code> is enabled, since empty rows are then skipped.</p>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-import">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/">Excel overview</a></div>
+        <div>Next<br><a href="../../../docs/excel/export/">Create and export</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-import">Query/Import</a></li><li class="toc-level-3"><a href="#1-execute-a-query-and-map-the-results-to-a-strongly-typed-ienumerable">1. Execute a query and map the results to a strongly typed IEnumerable</a></li><li class="toc-level-3"><a href="#2-execute-a-query-and-map-it-to-a-list-of-dynamic-objects">2. Execute a query and map it to a list of dynamic objects</a></li><li class="toc-level-3"><a href="#3-query-support-for-linq-extensions-firsttakeskip-etc">3. Query Support for LINQ extensions First/Take/Skip etc...</a></li><li class="toc-level-3"><a href="#4-specify-the-excel-sheet-to-query-from">4. Specify the Excel sheet to query from</a></li><li class="toc-level-3"><a href="#5-get-the-sheets-names-from-an-excel-workbook">5. Get the sheets&#39; names from an Excel workbook</a></li><li class="toc-level-3"><a href="#6-get-the-columns-names-from-an-excel-worksheet">6. Get the columns&#39; names from an Excel worksheet</a></li><li class="toc-level-3"><a href="#7-retrieve-comments-from-an-excel-worksheet">7. Retrieve Comments from an Excel worksheet</a></li><li class="toc-level-3"><a href="#8-casting-dynamic-rows-to-idictionary">8. Casting dynamic rows to IDictionary</a></li><li class="toc-level-3"><a href="#9-query-excel-worksheet-as-a-datatable">9. Query Excel worksheet as a DataTable</a></li><li class="toc-level-3"><a href="#10-specify-what-cell-to-start-reading-data-from">10. Specify what cell to start reading data from</a></li><li class="toc-level-3"><a href="#11-fill-merged-cells">11. Fill Merged Cells</a></li><li class="toc-level-3"><a href="#12-big-files-and-disk-based-cache">12. Big files and disk-based cache</a></li><li class="toc-level-3"><a href="#13-read-cell-formulas-font-colors-and-number-formats">13. Read cell formulas, font colors and number formats</a></li><li class="toc-level-3"><a href="#14-limit-on-empty-cells">14. Limit on empty cells</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

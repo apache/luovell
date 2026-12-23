@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Fluent cell mapping | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/" aria-current="page">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/" aria-current="page">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / Fluent cell mapping</p>
+      <h1>Fluent cell mapping</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-mapping">Fluent Cell Mapping</a></li><li class="toc-level-3"><a href="#1-basic-property-mapping">1. Basic Property Mapping</a></li><li class="toc-level-3"><a href="#2-reading-with-fluent-mappings">2. Reading with Fluent Mappings</a></li><li class="toc-level-3"><a href="#3-collection-mapping">3. Collection Mapping</a></li><li class="toc-level-3"><a href="#4-formulas-and-formatting">4. Formulas and Formatting</a></li><li class="toc-level-3"><a href="#5-template-support">5. Template Support</a></li><li class="toc-level-3"><a href="#6-advanced-nested-collections-with-item-mapping">6. Advanced: Nested Collections with Item Mapping</a></li></ul>
+      </details>
+      <h2 id="docs-mapping">Fluent Cell Mapping</h2>
+<p>Since v2.0.0, the Excel module supports an experimental fluent API for precise cell-by-cell mapping, giving you complete control over Excel layout without relying on conventions or attributes. You can try it out by downloading the <code>MiniExcel.OpenXml.FluentMapping</code> package and following these instructions.</p>
+<blockquote>
+<p>⚠️ <strong>Important:</strong> Compile mappings only once during application startup!</p>
+</blockquote>
+<p>Mapping compilation is a one-time operation that generates optimized runtime code. Create a single <code>MappingRegistry</code> instance and configure all your mappings at startup. Reuse this registry throughout your application for optimal performance.</p>
+<h3 id="1-basic-property-mapping">1. Basic Property Mapping</h3>
+<p>Map properties to specific cells using the fluent configuration API:</p>
+<pre><code class="language-csharp">// Configure once at application startup
+var registry = new MappingRegistry();
+registry.Configure&lt;Person&gt;(cfg =&gt;
+{
+    cfg.Property(p =&gt; p.Name).ToCell(&quot;A1&quot;);
+    cfg.Property(p =&gt; p.Age).ToCell(&quot;B1&quot;);
+    cfg.Property(p =&gt; p.Email).ToCell(&quot;C1&quot;);
+    cfg.Property(p =&gt; p.Salary).ToCell(&quot;D1&quot;).WithFormat(&quot;#,##0.00&quot;);
+    cfg.Property(p =&gt; p.BirthDate).ToCell(&quot;E1&quot;).WithFormat(&quot;yyyy-MM-dd&quot;);
+    cfg.ToWorksheet(&quot;Employees&quot;);
+});
+
+var exporter = MiniExcelV2.Exporters.GetMappingExporter(registry);
+await exporter.ExportAsync(stream, people);
+</code></pre>
+<h3 id="2-reading-with-fluent-mappings">2. Reading with Fluent Mappings</h3>
+<pre><code class="language-csharp">// Configure once at startup
+var registry = new MappingRegistry();
+registry.Configure&lt;Person&gt;(cfg =&gt;
+{
+    cfg.Property(p =&gt; p.Name).ToCell(&quot;A2&quot;);
+    cfg.Property(p =&gt; p.Age).ToCell(&quot;B2&quot;);
+    cfg.Property(p =&gt; p.Email).ToCell(&quot;C2&quot;);
+});
+
+// Read data using the mapping
+var importer = MiniExcelV2.Importers.GetMappingImporter(registry);
+var people = importer.Query&lt;Person&gt;(stream).ToList();
+</code></pre>
+<h3 id="3-collection-mapping">3. Collection Mapping</h3>
+<p>Map collections to specific cell ranges (collections are laid out vertically by default):</p>
+<pre><code class="language-csharp">registry.Configure&lt;Department&gt;(cfg =&gt;
+{
+    cfg.Property(d =&gt; d.Name).ToCell(&quot;A1&quot;);
+
+    // Simple collections (strings, numbers, etc.) - starts at A3 and goes down
+    cfg.Collection(d =&gt; d.PhoneNumbers).StartAt(&quot;A3&quot;);
+
+    // Complex object collections - starts at C3 and goes down
+    cfg.Collection(d =&gt; d.Employees).StartAt(&quot;C3&quot;);
+});
+</code></pre>
+<p>You can optionally add spacing between collection items:</p>
+<pre><code class="language-csharp">registry.Configure&lt;Employee&gt;(cfg =&gt;
+{
+    cfg.Property(e =&gt; e.Name).ToCell(&quot;A1&quot;);
+    cfg.Collection(e =&gt; e.Skills).StartAt(&quot;B1&quot;).WithSpacing(1); // 1 row spacing between items
+});
+</code></pre>
+<h3 id="4-formulas-and-formatting">4. Formulas and Formatting</h3>
+<p>The mapping exporter reads property values. It ignores <code>WithFormula</code>, so mapping <code>Price</code> to D1 with <code>WithFormula(&quot;=B1*C1&quot;)</code> writes the price. To export the total, add a computed property such as <code>public decimal Total =&gt; Price * Stock;</code> to <code>Product</code> and map it to D1. The total is a snapshot and will not recalculate when you edit B1 or C1 in Excel.</p>
+<pre><code class="language-csharp">registry.Configure&lt;Product&gt;(cfg =&gt;
+{
+    cfg.Property(p =&gt; p.Price).ToCell(&quot;B1&quot;);
+    cfg.Property(p =&gt; p.Stock).ToCell(&quot;C1&quot;);
+    cfg.Property(p =&gt; p.Total).ToCell(&quot;D1&quot;);
+    cfg.Property(p =&gt; p.Price).ToCell(&quot;E1&quot;).WithFormat(&quot;$#,##0.00&quot;);
+});
+</code></pre>
+<p><code>WithFormat</code> converts the price to text in E1. Use the numeric value in B1 for calculations. To keep E1 numeric too, omit <code>WithFormat</code> and apply a number format in Excel.</p>
+<h3 id="5-template-support">5. Template Support</h3>
+<p>Apply mappings to existing Excel templates:</p>
+<pre><code class="language-csharp">registry.Configure&lt;TestEntity&gt;(cfg =&gt;
+{
+    cfg.Property(x =&gt; x.Name).ToCell(&quot;A3&quot;);
+    cfg.Property(x =&gt; x.CreateDate).ToCell(&quot;B3&quot;);
+    cfg.Property(x =&gt; x.VIP).ToCell(&quot;C3&quot;);
+    cfg.Property(x =&gt; x.Points).ToCell(&quot;D3&quot;);
+});
+
+var data = new TestEntity
+{
+    Name = &quot;Jack&quot;,
+    CreateDate = new DateTime(2021, 01, 01),
+    VIP = true,
+    Points = 123
+};
+
+var templater = MiniExcelV2.Templaters.GetMappingTemplater(registry);
+await templater.FillTemplateAsync(outputPath, templatePath, new[] { data });
+</code></pre>
+<h3 id="6-advanced-nested-collections-with-item-mapping">6. Advanced: Nested Collections with Item Mapping</h3>
+<p>Configure how items within a collection should be mapped:</p>
+<pre><code class="language-csharp">registry.Configure&lt;Company&gt;(cfg =&gt;
+{
+    cfg.Property(c =&gt; c.Name).ToCell(&quot;A1&quot;);
+
+    cfg.Collection(c =&gt; c.Departments)
+        .StartAt(&quot;A3&quot;)
+        .WithItemMapping&lt;Department&gt;(deptCfg =&gt;
+        {
+            deptCfg.Property(d =&gt; d.Name).ToCell(&quot;A3&quot;);
+            deptCfg.Collection(d =&gt; d.Employees).StartAt(&quot;B3&quot;);
+        });
+});
+</code></pre>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-mapping">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/configuration/">Attributes and configuration</a></div>
+        <div>Next<br><a href="../../../docs/excel/csv/">CSV</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-mapping">Fluent Cell Mapping</a></li><li class="toc-level-3"><a href="#1-basic-property-mapping">1. Basic Property Mapping</a></li><li class="toc-level-3"><a href="#2-reading-with-fluent-mappings">2. Reading with Fluent Mappings</a></li><li class="toc-level-3"><a href="#3-collection-mapping">3. Collection Mapping</a></li><li class="toc-level-3"><a href="#4-formulas-and-formatting">4. Formulas and Formatting</a></li><li class="toc-level-3"><a href="#5-template-support">5. Template Support</a></li><li class="toc-level-3"><a href="#6-advanced-nested-collections-with-item-mapping">6. Advanced: Nested Collections with Item Mapping</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

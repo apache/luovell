@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Attributes and configuration | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/" aria-current="page">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/" aria-current="page">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / Attributes and configuration</p>
+      <h1>Attributes and configuration</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-attributes">Attributes and configuration</a></li><li class="toc-level-3"><a href="#1-specify-the-column-name-column-index-or-ignore-the-column-entirely">1. Specify the column name, column index, or ignore the column entirely.</a></li><li class="toc-level-3"><a href="#2-custom-formatting">2. Custom Formatting</a></li><li class="toc-level-3"><a href="#3-set-column-width">3. Set Column Width</a></li><li class="toc-level-3"><a href="#4-set-column-visibility">4. Set Column Visibility</a></li><li class="toc-level-3"><a href="#5-multiple-column-names-mapping-to-the-same-property">5. Multiple column names mapping to the same property.</a></li><li class="toc-level-3"><a href="#6-systemcomponentmodeldisplaynameattribute">6. System.ComponentModel.DisplayNameAttribute</a></li><li class="toc-level-3"><a href="#7-miniexcelcolumnattribute">7. MiniExcelColumnAttribute</a></li><li class="toc-level-3"><a href="#8-resource-based-localization">8. Resource based localization</a></li><li class="toc-level-3"><a href="#9-dynamiccolumnattribute">9. DynamicColumnAttribute</a></li><li class="toc-level-3"><a href="#10-miniexcelsheetattribute">10. MiniExcelSheetAttribute</a></li></ul>
+      </details>
+      <h2 id="docs-attributes">Attributes and configuration</h2>
+<h3 id="1-specify-the-column-name-column-index-or-ignore-the-column-entirely">1. Specify the column name, column index, or ignore the column entirely.</h3>
+<p><a href="https://user-images.githubusercontent.com/12729184/114230869-3e163700-99ac-11eb-9a90-2039d4b4b313.png">View screenshot</a></p>
+<pre><code class="language-csharp">public class ExcelAttributeDemo
+{
+    [MiniExcelColumnName(&quot;Column1&quot;)]
+    public string Test1 { get; set; }
+    
+    [MiniExcelColumnName(&quot;Column2&quot;)]
+    public string Test2 { get; set; }
+    
+    [MiniExcelIgnore]
+    public string Test3 { get; set; }
+    
+    [MiniExcelColumnIndex(&quot;I&quot;)] // &quot;I&quot; will be converted to index 8
+    public string Test4 { get; set; }
+    
+    public string Test5 { get; } // properties wihout a setter will be ignored
+    public string Test6 { get; private set; } // properties with a non public setter will be ignored
+    
+    [MiniExcelColumnIndex(3)] // Indexes are 0-based
+    public string Test7 { get; set; }
+}
+
+var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query&lt;ExcelAttributeDemo&gt;(path).ToList();
+
+// rows[0].Test1 = &quot;Column1&quot;
+// rows[0].Test2 = &quot;Column2&quot;
+// rows[0].Test3 = null
+// rows[0].Test4 = &quot;Test7&quot;
+// rows[0].Test5 = null
+// rows[0].Test6 = null
+// rows[0].Test7 = &quot;Test4&quot;
+</code></pre>
+<h3 id="2-custom-formatting">2. Custom Formatting</h3>
+<pre><code class="language-csharp">public class Dto
+{
+    public string Name { get; set; }
+
+    [MiniExcelFormat(&quot;MMMM dd, yyyy&quot;)]
+    public DateTime InDate { get; set; }
+}
+
+Dto[] value = 
+[
+    new() { Name = &quot;Jack&quot;, InDate = new DateTime(2021, 01, 04) },
+    new() { Name = &quot;Henry&quot;, InDate = new DateTime(2020, 04, 05) }
+];
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(path, value);
+</code></pre>
+<p>Result:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/118910788-ab2bcd80-b957-11eb-8d42-bfce36621b1b.png">View screenshot</a></p>
+<h3 id="3-set-column-width">3. Set Column Width</h3>
+<pre><code class="language-csharp">public class Dto
+{
+    [MiniExcelColumnWidth(20)]
+    public int ID { get; set; }
+    
+    [MiniExcelColumnWidth(15.50)]
+    public string Name { get; set; }
+}
+</code></pre>
+<h3 id="4-set-column-visibility">4. Set Column Visibility</h3>
+<pre><code class="language-csharp">public class Dto
+{
+    public string Name { get; set; }
+
+    [MiniExcelHidden]
+    public int SecretPoints { get; set; }    
+}
+</code></pre>
+<h3 id="5-multiple-column-names-mapping-to-the-same-property">5. Multiple column names mapping to the same property.</h3>
+<pre><code class="language-csharp">public class Dto
+{
+    public string Name { get; set; }
+    
+    [MiniExcelColumnName(columnName: &quot;EmployeeNo&quot;, aliases: [&quot;EmpNo&quot;, &quot;No&quot;])]
+    public string Empno { get; set; }
+}
+</code></pre>
+<h3 id="6-systemcomponentmodeldisplaynameattribute">6. System.ComponentModel.DisplayNameAttribute</h3>
+<p>The <code>DisplayNameAttribute</code> has the same effect as the <code>MiniExcelColumnNameAttribute</code>:</p>
+<pre><code class="language-C#">public class Dto
+{
+    public int ID { get; set; }
+    
+    public string Name { get; set; }
+    
+    [DisplayName(&quot;Specification&quot;)]
+    public string Spc { get; set; }
+    
+    [DisplayName(&quot;Unit Price&quot;)]
+    public decimal Up { get; set; }
+}
+</code></pre>
+<h3 id="7-miniexcelcolumnattribute">7. MiniExcelColumnAttribute</h3>
+<p>Multiple attributes can be simplified using the <code>MiniExcelColumnAttribute</code>:</p>
+<pre><code class="language-csharp">public class Dto
+{
+    [MiniExcelColumn(Name = &quot;ID&quot;, Index = 0)]
+    public string MyProperty { get; set; }
+    
+    [MiniExcelColumn(Name = &quot;CreateDate&quot;, Index = 1, Format = &quot;yyyy-MM&quot;, Width = 100)]
+    public DateTime MyProperty2 { get; set; }
+    
+    [MiniExcelColumn(Name = &quot;SecretColumn&quot;, Hidden = true)]
+    public int MyProperty3 { get; set; }
+}
+</code></pre>
+<h3 id="8-resource-based-localization">8. Resource based localization</h3>
+<p>Support for localizable resources is available for both <code>MiniExcelColumnAttribute</code> and <code>MiniExcelColumnNameAttribute</code>:</p>
+<pre><code class="language-csharp">public class Dto
+{
+    [MiniExcelColumn(Name = &quot;Column1&quot;, ResourceType = typeof(MyResources))]
+    public string Test1 { get; set; }
+
+    [MiniExcelColumnName(&quot;Column2&quot;, ResourceType = typeof(MyResources))]
+    public string Test2 { get; set; }
+}
+</code></pre>
+<h3 id="9-dynamiccolumnattribute">9. DynamicColumnAttribute</h3>
+<p>Attributes can also be set on columns dynamically:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration
+{
+    DynamicColumns =
+    [    
+        new DynamicExcelColumn(&quot;id&quot;) { Ignore = true },
+        new DynamicExcelColumn(&quot;name&quot;) { Index = 1, Width = 10 },
+        new DynamicExcelColumn(&quot;createdate&quot;) { Index = 0, Format = &quot;yyyy-MM-dd&quot;, Width = 15 },
+        new DynamicExcelColumn(&quot;point&quot;) { Index = 2, Name = &quot;Account Point&quot;}
+    ]
+};
+
+var value = new[] { new { id = 1, name = &quot;Jack&quot;, createdate = new DateTime(2022, 04, 12), point = 123.456 } };
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(path, value, configuration: config);
+</code></pre>
+<h3 id="10-miniexcelsheetattribute">10. MiniExcelSheetAttribute</h3>
+<p>It is possible to define the name and visibility of a sheet through the <code>MiniExcelSheetAttribute</code>:</p>
+<pre><code class="language-csharp">[MiniExcelSheet(Name = &quot;Departments&quot;, State = SheetState.Hidden)]
+private class DepartmentDto
+{
+  [MiniExcelColumn(Name = &quot;ID&quot;,Index = 0)]
+  public string ID { get; set; }
+  
+  [MiniExcelColumn(Name = &quot;Name&quot;,Index = 1)]
+  public string Name { get; set; }
+}
+</code></pre>
+<p>It is also possible to do it dynamically through the <code>DynamicSheets</code> property of the <code>OpenXmlConfiguration</code>:</p>
+<pre><code class="language-csharp">var configuration = new OpenXmlConfiguration
+{
+    DynamicSheets =
+    [    
+        new DynamicExcelSheet(&quot;usersSheet&quot;) { Name = &quot;Users&quot;, State = SheetState.Visible },
+        new DynamicExcelSheet(&quot;departmentSheet&quot;) { Name = &quot;Departments&quot;, State = SheetState.Hidden }
+    ]
+};
+
+var users = new[] 
+{
+    new { Name = &quot;Jack&quot;, Age = 25 }, 
+    new { Name = &quot;Mike&quot;, Age = 44 }
+};
+var department = new[] 
+{
+    new { ID = &quot;01&quot;, Name = &quot;HR&quot; },
+    new { ID = &quot;02&quot;, Name = &quot;IT&quot; }
+};
+
+var sheets = new Dictionary&lt;string, object&gt;
+{
+    [&quot;usersSheet&quot;] = users,
+    [&quot;departmentSheet&quot;] = department
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(path, sheets, configuration: configuration);
+</code></pre>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-attributes">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/editing/">Edit workbooks</a></div>
+        <div>Next<br><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-attributes">Attributes and configuration</a></li><li class="toc-level-3"><a href="#1-specify-the-column-name-column-index-or-ignore-the-column-entirely">1. Specify the column name, column index, or ignore the column entirely.</a></li><li class="toc-level-3"><a href="#2-custom-formatting">2. Custom Formatting</a></li><li class="toc-level-3"><a href="#3-set-column-width">3. Set Column Width</a></li><li class="toc-level-3"><a href="#4-set-column-visibility">4. Set Column Visibility</a></li><li class="toc-level-3"><a href="#5-multiple-column-names-mapping-to-the-same-property">5. Multiple column names mapping to the same property.</a></li><li class="toc-level-3"><a href="#6-systemcomponentmodeldisplaynameattribute">6. System.ComponentModel.DisplayNameAttribute</a></li><li class="toc-level-3"><a href="#7-miniexcelcolumnattribute">7. MiniExcelColumnAttribute</a></li><li class="toc-level-3"><a href="#8-resource-based-localization">8. Resource based localization</a></li><li class="toc-level-3"><a href="#9-dynamiccolumnattribute">9. DynamicColumnAttribute</a></li><li class="toc-level-3"><a href="#10-miniexcelsheetattribute">10. MiniExcelSheetAttribute</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

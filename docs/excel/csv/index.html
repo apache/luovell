@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>CSV | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/" aria-current="page">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/" aria-current="page">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / CSV</p>
+      <h1>CSV</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-csv">CSV Specifics</a></li><li class="toc-level-3"><a href="#custom-separator">Custom separator</a></li><li class="toc-level-3"><a href="#custom-line-break">Custom line break</a></li><li class="toc-level-3"><a href="#custom-encoding">Custom encoding</a></li><li class="toc-level-3"><a href="#read-empty-string-as-null">Read empty string as null</a></li><li class="toc-level-3"><a href="#datareader">DataReader</a></li><li class="toc-level-3"><a href="#add-records">Add records</a></li></ul>
+      </details>
+      <h2 id="docs-csv">CSV Specifics</h2>
+<blockquote>
+<p>Unlike Excel queries, csv always maps values to <code>string</code> by default, unless you are querying to a strongly defined type.</p>
+</blockquote>
+<h3 id="custom-separator">Custom separator</h3>
+<p>The default separator is the comma (<code>,</code>), but you can customize it using the <code>CsvConfiguration.Seperator</code> property:</p>
+<pre><code class="language-csharp">var config = new CsvConfiguration
+{
+    Seperator=&#39;;&#39;
+};
+
+var exporter = MiniExcelV2.Exporters.GetCsvExporter();
+exporter.Export(path, values, configuration: config);
+</code></pre>
+<p>You also have the option to define a more complex separator:</p>
+<pre><code class="language-csharp">var config = new CsvConfiguration
+{
+    SplitFn = row =&gt; Regex
+        .Split(row, $&quot;[\t,](?=(?:[^\&quot;]|\&quot;[^\&quot;]*\&quot;)*$)&quot;)
+        .Select(str =&gt; Regex.Replace(str.Replace(&quot;\&quot;\&quot;&quot;, &quot;\&quot;&quot;), &quot;^\&quot;|\&quot;$&quot;, &quot;&quot;))
+        .ToArray()
+};
+
+var importer = MiniExcelV2.Importers.GetCsvImporter();
+var rows = importer.Query(path, configuration: config).ToList();
+</code></pre>
+<h3 id="custom-line-break">Custom line break</h3>
+<p>The default line break is <code>\r\n</code>, but you can customize it using the <code>CsvConfiguration.NewLine</code>:</p>
+<pre><code class="language-csharp">var config = new CsvConfiguration
+{
+    NewLine=&quot;\n&quot;
+};
+
+var exporter = MiniExcelV2.Exporters.GetCsvExporter();
+exporter.Export(path, values,configuration: config);
+</code></pre>
+<h3 id="custom-encoding">Custom encoding</h3>
+<p>The default encoding is UTF8 with BOM. If you have custom encoding requirements you can modify the <code>StreamReaderFunc</code> and <code>StreamWriterFunc</code> properties:</p>
+<pre><code class="language-csharp">// Read
+var config = new CsvConfiguration
+{
+    StreamReaderFunc = stream =&gt; new StreamReader(stream,Encoding.GetEncoding(&quot;gb2312&quot;))
+};
+
+var importer = MiniExcelV2.Importers.GetCsvImporter();
+var rows = importer.Query(path, hasHeaderRow: true, configuration: config);
+
+// Write
+var config = new CsvConfiguration
+{
+    StreamWriterFunc = stream =&gt; new StreamWriter(stream, Encoding.GetEncoding(&quot;gb2312&quot;))
+};
+
+var exporter = MiniExcelV2.Exporters.GetCsvExporter();
+exporter.Export(path, value, configuration: config);
+</code></pre>
+<h3 id="read-empty-string-as-null">Read empty string as null</h3>
+<p>By default, empty values are mapped to <code>string.Empty</code>. 
+You can modify this behavior and map them to <code>null</code> using the <code>CsvConfiguration.ReadEmptyFieldsAsDefault</code> property:</p>
+<pre><code class="language-csharp">var config = new CsvConfiguration
+{
+   ReadEmptyFieldsAsDefault = true
+};
+</code></pre>
+<h3 id="datareader">DataReader</h3>
+<p>There is support for reading one cell at a time using a custom <code>IDataReader</code>:</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+using OpenXmlDataReader reader = importer.GetDataReader(path, hasHeaderRow: true);
+
+// or
+
+var importer = MiniExcelV2.Importers.GetCsvImporter();
+using CsvDataReader reader = importer.GetDataReader(path, hasHeaderRow: true);
+
+
+while (reader.Read())
+{
+    for (int i = 0; i &lt; reader.FieldCount; i++)
+    {
+        var value = reader.GetValue(i);
+    }
+}
+</code></pre>
+<p>When not providing a specific worksheet name, all sheets will be available sequentially by calling the <code>NextResult</code> method on the <code>OpenXmlDataReader</code>.
+Calling the <code>NextResult</code> method on the <code>CsvDataReader</code> will always raise a <code>NotSupportedException</code> instead.</p>
+<h3 id="add-records">Add records</h3>
+<p>It is possible to append an arbitrary number of rows to a csv document: </p>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetCsvExporter();
+
+// Insert 1 rows after last
+var value = new { ID = 3, Name = &quot;Mike&quot;, InDate = new DateTime(2021, 04, 23) };
+exporter.Append(path, value);
+
+// Insert N rows after last
+var value = new[] 
+{
+    new { ID = 4, Name = &quot;Frank&quot;, InDate = new DateTime(2021, 06, 07) },
+    new { ID = 5, Name = &quot;Gloria&quot;, InDate = new DateTime(2022, 05, 03) },
+};
+exporter.Append(path, value);
+</code></pre>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-csv">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></div>
+        <div>Next<br><a href="../../../docs/excel/other/">Other Excel features</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-csv">CSV Specifics</a></li><li class="toc-level-3"><a href="#custom-separator">Custom separator</a></li><li class="toc-level-3"><a href="#custom-line-break">Custom line break</a></li><li class="toc-level-3"><a href="#custom-encoding">Custom encoding</a></li><li class="toc-level-3"><a href="#read-empty-string-as-null">Read empty string as null</a></li><li class="toc-level-3"><a href="#datareader">DataReader</a></li><li class="toc-level-3"><a href="#add-records">Add records</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Fill templates | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/" aria-current="page">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/" aria-current="page">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / Fill templates</p>
+      <h1>Fill templates</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-template">Fill Data To Excel Template</a></li><li class="toc-level-3"><a href="#1-basic-fill">1. Basic Fill</a></li><li class="toc-level-3"><a href="#2-ienumerable-data-fill">2. IEnumerable Data Fill</a></li><li class="toc-level-3"><a href="#3-complex-data-fill">3. Complex Data Fill</a></li><li class="toc-level-3"><a href="#4-cell-value-auto-mapping-type">4. Cell value auto mapping type</a></li><li class="toc-level-3"><a href="#5-example-list-github-projects">5. Example: List Github Projects</a></li><li class="toc-level-3"><a href="#6-grouped-data-fill">6. Grouped Data Fill</a></li><li class="toc-level-3"><a href="#7-ifelseifelse-statements-inside-cell">7. If/ElseIf/Else Statements inside cell</a></li><li class="toc-level-3"><a href="#8-merge-same-cells-vertically">8. Merge same cells vertically</a></li><li class="toc-level-3"><a href="#9-datatable-as-parameter">9. DataTable as parameter</a></li><li class="toc-level-3"><a href="#10-formulas">10. Formulas</a></li><li class="toc-level-3"><a href="#11-checking-template-parameter-key">11. Checking template parameter key</a></li><li class="toc-level-3"><a href="#12-dynamically-generating-sheets">12. Dynamically generating sheets</a></li><li class="toc-level-3"><a href="#13-images">13. Images</a></li></ul>
+      </details>
+      <h2 id="docs-template">Fill Data To Excel Template</h2>
+<p>The declarations are similar to Vue templates <code>{{variable_name}}</code> and collection renderings <code>{{collection_name.field_name}}</code>.</p>
+<p>Collection renderings support <code>IEnumerable</code>, <code>DataTable</code> and <code>DapperRow</code>.</p>
+<h3 id="1-basic-fill">1. Basic Fill</h3>
+<p>Template:
+<a href="https://user-images.githubusercontent.com/12729184/114537556-ed8d2b00-9c84-11eb-8303-a69f62c41e5b.png">View screenshot</a></p>
+<p>Code:</p>
+<pre><code class="language-csharp">var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+
+// 1. By POCO
+var value = new
+{
+    Name = &quot;Jack&quot;,
+    CreateDate = new DateTime(2021, 01, 01),
+    VIP = true,
+    Points = 123
+};
+templater.FillTemplate(path, templatePath, value);
+
+
+// 2. By Dictionary
+var value = new Dictionary&lt;string, object&gt;()
+{
+    [&quot;Name&quot;] = &quot;Jack&quot;,
+    [&quot;CreateDate&quot;] = new DateTime(2021, 01, 01),
+    [&quot;VIP&quot;] = true,
+    [&quot;Points&quot;] = 123
+};
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>Result:
+<a href="https://user-images.githubusercontent.com/12729184/114537490-d8180100-9c84-11eb-8c69-db58692f3a85.png">View screenshot</a></p>
+<h3 id="2-ienumerable-data-fill">2. IEnumerable Data Fill</h3>
+<blockquote>
+<p>Note: The first IEnumerable of the same column is the basis for filling the template</p>
+</blockquote>
+<p>Template:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/114564652-14f2f080-9ca3-11eb-831f-09e3fedbc5fc.png">View screenshot</a></p>
+<p>Code:</p>
+<pre><code class="language-csharp">//1. By POCO
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+var value = new
+{
+    employees = new[] 
+    {
+        new { name = &quot;Jack&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Lisa&quot;, department = &quot;HR&quot; },
+        new { name = &quot;John&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Mike&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Neo&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Loan&quot;, department = &quot;IT&quot; }
+    }
+};
+templater.FillTemplate(path, templatePath, value);
+
+//2. By Dictionary
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+var value = new Dictionary&lt;string, object&gt;()
+{
+    [&quot;employees&quot;] = new[] 
+    {
+        new { name = &quot;Jack&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Lisa&quot;, department = &quot;HR&quot; },
+        new { name = &quot;John&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Mike&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Neo&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Loan&quot;, department = &quot;IT&quot; }
+    }
+};
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>Result:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/114564204-b2015980-9ca2-11eb-900d-e21249f93f7c.png">View screenshot</a></p>
+<h3 id="3-complex-data-fill">3. Complex Data Fill</h3>
+<p>Template:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/114565255-acf0da00-9ca3-11eb-8a7f-8131b2265ae8.png">View screenshot</a></p>
+<p>Code:</p>
+<pre><code class="language-csharp">// 1. By POCO
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+var value = new
+{
+    title = &quot;FooCompany&quot;,
+    managers = new[] 
+    {
+        new { name = &quot;Jack&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Loan&quot;, department = &quot;IT&quot; }
+    },
+    employees = new[] 
+    {
+        new { name = &quot;Wade&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Felix&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Eric&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Keaton&quot;, department = &quot;IT&quot; }
+    }
+};
+templater.FillTemplate(path, templatePath, value);
+
+// 2. By Dictionary
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+var value = new Dictionary&lt;string, object&gt;()
+{
+    [&quot;title&quot;] = &quot;FooCompany&quot;,
+    [&quot;managers&quot;] = new[]
+    {
+        new { name = &quot;Jack&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Loan&quot;, department = &quot;IT&quot; }
+    },
+    [&quot;employees&quot;] = new[] 
+    {
+        new { name = &quot;Wade&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Felix&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Eric&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Keaton&quot;, department = &quot;IT&quot; }
+    }
+};
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>Result:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/114565329-bf6b1380-9ca3-11eb-85e3-3969e8bf6378.png">View screenshot</a></p>
+<h3 id="4-cell-value-auto-mapping-type">4. Cell value auto mapping type</h3>
+<p>Template:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/114802504-64830a80-9dd0-11eb-8d56-8e8c401b3ace.png">View screenshot</a></p>
+<p>Model:</p>
+<pre><code class="language-csharp">public class Poco
+{
+    public string @string { get; set; }
+    public int? @int { get; set; }
+    public decimal? @decimal { get; set; }
+    public double? @double { get; set; }
+    public DateTime? datetime { get; set; }
+    public bool? @bool { get; set; }
+    public Guid? Guid { get; set; }
+}
+</code></pre>
+<p>Code:</p>
+<pre><code class="language-csharp">var poco = new Poco
+{
+    @string = &quot;string&quot;,
+    @int = 123,
+    @decimal = 123.45M,
+    @double = 123.33D,
+    datetime = new DateTime(2021, 4, 1),
+    @bool = true,
+    Guid = Guid.NewGuid()
+};
+
+var value = new
+{
+    Ts = new[] 
+    {
+        poco,
+        new Poco { },
+        null,
+        poco
+    }
+};
+
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>Result:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/114802419-43221e80-9dd0-11eb-9ffe-a2ce34fe7076.png">View screenshot</a></p>
+<h3 id="5-example-list-github-projects">5. Example: List Github Projects</h3>
+<p>Template</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/115068623-12073280-9f25-11eb-9124-f4b3efcdb2a7.png">View screenshot</a></p>
+<p>Code</p>
+<pre><code class="language-csharp">var projects = new[]
+{
+    new { Name = &quot;MiniExcel&quot;, Link = &quot;https://github.com/mini-software/MiniExcel&quot;, Star=146, CreateTime = new DateTime(2021,03,01) },
+    new { Name = &quot;HtmlTableHelper&quot;, Link = &quot;https://github.com/mini-software/HtmlTableHelper&quot;, Star=16, CreateTime = new DateTime(2020,02,01) },
+    new { Name = &quot;PocoClassGenerator&quot;, Link = &quot;https://github.com/mini-software/PocoClassGenerator&quot;, Star=16, CreateTime = new DateTime(2019,03,17)} 
+};
+
+var value = new
+{
+    User = &quot;ITWeiHan&quot;,
+    Projects = projects,
+    TotalStar = projects.Sum(s =&gt; s.Star)
+};
+
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>Result:</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/115068639-1a5f6d80-9f25-11eb-9f45-27c434d19a78.png">View screenshot</a></p>
+<h3 id="6-grouped-data-fill">6. Grouped Data Fill</h3>
+<pre><code class="language-csharp">var value = new Dictionary&lt;string, object&gt;()
+{
+    [&quot;employees&quot;] = new[] 
+    {
+        new { name = &quot;Jack&quot;, department = &quot;HR&quot; },
+        new { name = &quot;Jack&quot;, department = &quot;HR&quot; },
+        new { name = &quot;John&quot;, department = &quot;HR&quot; },
+        new { name = &quot;John&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Neo&quot;, department = &quot;IT&quot; },
+        new { name = &quot;Loan&quot;, department = &quot;IT&quot; }
+    }
+};
+
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<ul>
+<li>Without <code>@group</code> tag</li>
+</ul>
+<p>Before:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/218646975-f52a68eb-e031-43b5-abaa-03b67c052d1a.PNG">View screenshot: without group</a></p>
+<p>After:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/218646974-4a3c0e07-7c66-4088-ad07-b4ad3695b7e1.PNG">View screenshot: without group after</a></p>
+<ul>
+<li>With <code>@group</code> tag and without <code>@header</code> tag</li>
+</ul>
+<p>Before:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/218646873-b12417fa-801b-4890-8e96-669ed3b43902.PNG">View screenshot: before without header</a></p>
+<p>After:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/218646872-622461ba-342e-49ee-834f-b91ad9c2dac3.PNG">View screenshot: after without header</a></p>
+<ul>
+<li>With both <code>@group</code> and <code>@header</code> tags</li>
+</ul>
+<p>Before:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/218646717-21b9d57a-2be2-4e9a-801b-ae212231d2b4.PNG">View screenshot: before with header</a></p>
+<p>After:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/218646721-58a7a340-7004-4bc2-af24-cffcb2c20737.PNG">View screenshot: after with header</a></p>
+<h3 id="7-ifelseifelse-statements-inside-cell">7. If/ElseIf/Else Statements inside cell</h3>
+<p>Rules:</p>
+<ol>
+<li>Supports <code>DateTime</code>, <code>double</code> and <code>int</code> with <code>==</code>, <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>,<code>&lt;</code>, <code>&lt;=</code> operators.</li>
+<li>Supports <code>string</code> with <code>==</code>, <code>!=</code> operators.</li>
+<li>Each statement should be on a new line.</li>
+<li>A single space should be added before and after operators.</li>
+<li>There shouldn&#39;t be any new lines inside of a statement.</li>
+<li>Cells should be in the exact format as below:</li>
+</ol>
+<pre><code class="language-csharp">@if(name == Jack)
+{{employees.name}}
+@elseif(name == Neo)
+Test {{employees.name}}
+@else
+{{employees.department}}
+@endif
+</code></pre>
+<p>Before:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/235360606-ca654769-ff55-4f5b-98d2-d2ec0edb8173.PNG">View screenshot: if before</a></p>
+<p>After:</p>
+<p><a href="https://user-images.githubusercontent.com/38832863/235360609-869bb960-d63d-45ae-8d64-9e8b0d0ab658.PNG">View screenshot: if after</a></p>
+<h3 id="8-merge-same-cells-vertically">8. Merge same cells vertically</h3>
+<p>This functionality merges cells vertically between the tags <code>@merge</code> and <code>@endmerge</code>.
+You can use <code>@mergelimit</code> to limit boundaries of merging cells vertically.</p>
+<pre><code class="language-csharp">var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.MergeSameCells(mergedFilePath, templatePath);
+</code></pre>
+<p>File content before and after merge without merge limit:</p>
+<p><a href="https://github.com/user-attachments/assets/49cc96b9-6c35-4bf3-8d43-a9752a15b22e">View screenshot: Screenshot 2023-08-07 at 11 59 24</a></p><p><a href="https://github.com/user-attachments/assets/3fbd529b-3ae6-4bbe-b4d8-2793a5a58010">View screenshot: Screenshot 2023-08-07 at 11 59 57</a></p><p>File content before and after merge with merge limit:</p>
+<p><a href="https://github.com/user-attachments/assets/04049d28-84d5-4c2a-bcff-5847547df5e1">View screenshot: Screenshot 2023-08-08 at 18 21 00</a></p><p><a href="https://github.com/user-attachments/assets/f5cf8957-b0b0-4831-b8fc-8556299235c2">View screenshot: Screenshot 2023-08-08 at 18 21 40</a></p><h3 id="9-datatable-as-parameter">9. DataTable as parameter</h3>
+<pre><code class="language-csharp">var managers = new DataTable();
+{
+    managers.Columns.Add(&quot;name&quot;);
+    managers.Columns.Add(&quot;department&quot;);
+    managers.Rows.Add(&quot;Jack&quot;, &quot;HR&quot;);
+    managers.Rows.Add(&quot;Loan&quot;, &quot;IT&quot;);
+}
+
+var value = new Dictionary&lt;string, object&gt;()
+{
+    [&quot;title&quot;] = &quot;FooCompany&quot;,
+    [&quot;managers&quot;] = managers,
+};
+
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<h3 id="10-formulas">10. Formulas</h3>
+<p>Prefix your formula with <code>$</code> and use <code>$enumrowstart</code> and <code>$enumrowend</code> to mark references to the enumerable start and end rows:</p>
+<p><img src="../../../docs/images/template-formulas-1.png" alt="image" loading="lazy"></p>
+<p>When the template is rendered, the <code>$</code> prefix will be removed and <code>$enumrowstart</code> and <code>$enumrowend</code> will be replaced with the start and end row numbers of the enumerable:</p>
+<p><img src="../../../docs/images/template-formulas-2.png" alt="image" loading="lazy"></p>
+<p><em>Other examples</em>:</p>
+<div class="docs-table"><table>
+<thead>
+<tr>
+<th>Formula</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sum</td>
+<td><code>$=SUM(C{{$enumrowstart}}:C{{$enumrowend}})</code></td>
+</tr>
+<tr>
+<td>Count</td>
+<td><code>$=COUNT(C{{$enumrowstart}}:C{{$enumrowend}})</code></td>
+</tr>
+<tr>
+<td>Range</td>
+<td><code>$=MAX(C{{$enumrowstart}}:C{{$enumrowend}}) - MIN(C{{$enumrowstart}}:C{{$enumrowend}})</code></td>
+</tr>
+</tbody></table>
+</div><h3 id="11-checking-template-parameter-key">11. Checking template parameter key</h3>
+<p>When a parameter key is missing it will be replaced with an empty string by default.
+You can change this behaviour to throw an exception by setting the <code>IgnoreTemplateParameterMissing</code> configuration property:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration
+{
+    IgnoreTemplateParameterMissing = false,
+};
+
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, value, configuration: config);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/157464332-e316f829-54aa-4c84-a5aa-9aef337b668d.png">View screenshot</a></p>
+<h3 id="12-dynamically-generating-sheets">12. Dynamically generating sheets</h3>
+<p>When you set a template sheet name to <code>$property$</code>, and the corresponding property holds an enumerable, filling the template will generate a sheet for each element.</p>
+<p>Take the following template and relative code snippet as an example:</p>
+<p><a href="https://github.com/user-attachments/assets/fa3f5d1a-3c11-48dc-9266-6ab836ed8269">View screenshot</a></p><pre><code class="language-csharp">public record Identity(int Type, string Id);
+public record NetValue(DateOnly Date, decimal Value);
+
+public class Fund
+{
+    public int Id { get; set; }
+    public string? Name { get; set; }
+    public Identity Identity { get; set; }
+    public DateOnly SetupDate { get; set; }
+
+    public List&lt;NetValue&gt; NetValues { get; set; } = [];
+}
+
+var funds = new
+{
+    Funds = fundList.Select(x =&gt; new
+    {
+        x.Id,
+        x.Name,
+        x.Identity,
+        x.SetupDate,
+        x.NetValues,
+        SheetName = x.Name
+    })
+};
+
+templater.FillTemplate(path, templatePath, funds);
+</code></pre>
+<p>If the fund entity contains a <code>SheetName</code> property, the generated sheet will be named after the value of <code>SheetName</code>.
+If no <code>SheetName</code> property exists, they will be named sequentially (e.g. fund1, fund2, fund3, etc).</p>
+<p>Within each fund sheet, the primary object is the fund itself; you may reference fields directly in the template with placeholders like <code>{{Id}}</code> or <code>{{Name}}</code>.
+Nested property references such as <code>{{Funds.Identity.Type}}</code> are supported.</p>
+<p>Result:
+<p><a href="https://github.com/user-attachments/assets/fae209ec-b3e2-4f2e-94e4-3b52a37dc364">View screenshot</a></p></p>
+<h3 id="13-images">13. Images</h3>
+<p>When a template placeholder resolves to a <code>byte[]</code> whose bytes are a recognised image,
+the Excel module inserts it as a picture anchored to that cell instead of writing the value as text. The
+formats detected from the bytes are PNG, JPEG, GIF, BMP and TIFF. This mirrors the behaviour of
+<code>SaveAs</code>, so the data source does not need any types specific to the Excel module:</p>
+<pre><code class="language-csharp">public class Company
+{
+    public string Name { get; set; }
+    public byte[] Logo { get; set; }
+}
+</code></pre>
+<pre><code class="language-csharp">var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+var value = new { Company = new { Name = &quot;MiniExcel&quot;, Logo = File.ReadAllBytes(&quot;logo.png&quot;) } };
+
+// Template cell: {{Company.Logo}}
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>The same applies to nested paths (<code>{{Customer.Profile.Avatar}}</code>) and to collection placeholders,
+where each generated row gets its own image:</p>
+<pre><code class="language-csharp">// Template cells: {{Products.Name}} and {{Products.Image}}
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+var value = new
+{
+    Products = new[]
+    {
+        new { Name = &quot;A&quot;, Image = File.ReadAllBytes(&quot;a.png&quot;) },
+        new { Name = &quot;B&quot;, Image = File.ReadAllBytes(&quot;b.png&quot;) }
+    }
+};
+templater.FillTemplate(path, templatePath, value);
+</code></pre>
+<p>A <code>byte[]</code> that is not a recognised image keeps the previous behaviour, so existing templates are
+unaffected. To disable image embedding and keep <code>byte[]</code> values as regular values, set
+<code>EnableConvertByteArray</code> to <code>false</code>:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration { EnableConvertByteArray = false };
+templater.FillTemplate(path, templatePath, value, configuration: config);
+</code></pre>
+<p>Images are scaled to the height of the row they are anchored to, preserving their aspect ratio, so
+setting a row height in the template controls how large the picture is rendered. Rows without an
+explicit height keep a default anchor size of 64x20 pixels.</p>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-template">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/export/">Create and export</a></div>
+        <div>Next<br><a href="../../../docs/excel/editing/">Edit workbooks</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-template">Fill Data To Excel Template</a></li><li class="toc-level-3"><a href="#1-basic-fill">1. Basic Fill</a></li><li class="toc-level-3"><a href="#2-ienumerable-data-fill">2. IEnumerable Data Fill</a></li><li class="toc-level-3"><a href="#3-complex-data-fill">3. Complex Data Fill</a></li><li class="toc-level-3"><a href="#4-cell-value-auto-mapping-type">4. Cell value auto mapping type</a></li><li class="toc-level-3"><a href="#5-example-list-github-projects">5. Example: List Github Projects</a></li><li class="toc-level-3"><a href="#6-grouped-data-fill">6. Grouped Data Fill</a></li><li class="toc-level-3"><a href="#7-ifelseifelse-statements-inside-cell">7. If/ElseIf/Else Statements inside cell</a></li><li class="toc-level-3"><a href="#8-merge-same-cells-vertically">8. Merge same cells vertically</a></li><li class="toc-level-3"><a href="#9-datatable-as-parameter">9. DataTable as parameter</a></li><li class="toc-level-3"><a href="#10-formulas">10. Formulas</a></li><li class="toc-level-3"><a href="#11-checking-template-parameter-key">11. Checking template parameter key</a></li><li class="toc-level-3"><a href="#12-dynamically-generating-sheets">12. Dynamically generating sheets</a></li><li class="toc-level-3"><a href="#13-images">13. Images</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

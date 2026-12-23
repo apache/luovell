@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Create and export | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/" aria-current="page">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/" aria-current="page">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / Create and export</p>
+      <h1>Create and export</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-export">Create/Export Excel</a></li><li class="toc-level-3"><a href="#1-from-anonymous-or-strongly-typed-collections">1. From anonymous or strongly typed collections</a></li><li class="toc-level-3"><a href="#2-from-a-ienumerableidictionarystring-object">2. From a IEnumerable&lt;IDictionary&lt;string, object&gt;&gt;</a></li><li class="toc-level-3"><a href="#3-idatareader">3. IDataReader</a></li><li class="toc-level-3"><a href="#4-datatable">4. Datatable</a></li><li class="toc-level-3"><a href="#5-dapper-query">5. Dapper Query</a></li><li class="toc-level-3"><a href="#6-create-multiple-sheets">6. Create Multiple Sheets</a></li><li class="toc-level-3"><a href="#7-inserting-sheets">7. Inserting sheets</a></li><li class="toc-level-3"><a href="#8-save-to-stream">8. Save to Stream</a></li><li class="toc-level-3"><a href="#9-tablestyles-options">9. TableStyles Options</a></li><li class="toc-level-3"><a href="#10-autofilter">10. AutoFilter</a></li><li class="toc-level-3"><a href="#11-creating-images">11. Creating images</a></li><li class="toc-level-3"><a href="#12-null-values-handling">12. Null values handling</a></li><li class="toc-level-3"><a href="#13-freeze-panes">13. Freeze Panes</a></li></ul>
+      </details>
+      <h2 id="docs-export">Create/Export Excel</h2>
+<p>The Excel module can export data to an Excel document in several ways.</p>
+<h3 id="1-from-anonymous-or-strongly-typed-collections">1. From anonymous or strongly typed collections</h3>
+<p>When using an anonymous type:</p>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+var values = new[] 
+{
+    new { Column1 = &quot;MiniExcel&quot;, Column2 = 1 },
+    new { Column1 = &quot;Github&quot;, Column2 = 2}
+};
+exporter.Export(path, values);
+</code></pre>
+<p>When using a strong type it must be non-abstract with a public parameterless constructor:</p>
+<pre><code class="language-csharp">class ExportTest
+{
+    public string Column1 { get; set; }
+    public int Column2 { get; set; }
+}
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+ExportTest[] values =
+[
+    new() { Column1 = &quot;MiniExcel&quot;, Column2 = 1 },
+    new() { Column1 = &quot;Github&quot;, Column2 = 2}
+];
+exporter.Export(path, values);
+</code></pre>
+<h3 id="2-from-a-ienumerableidictionarystring-object">2. From a IEnumerable&lt;IDictionary&lt;string, object&gt;&gt;</h3>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+List&lt;Dictionary&lt;string, object&gt;&gt; values =
+[
+    new() { { &quot;Column1&quot;, &quot;MiniExcel&quot; }, { &quot;Column2&quot;, 1 } },
+    new() { { &quot;Column1&quot;, &quot;Github&quot; }, { &quot;Column2&quot;, 2 } }
+];
+exporter.Export(path, values);
+</code></pre>
+<p>Result:</p>
+<div class="docs-table"><table>
+<thead>
+<tr>
+<th>Column1</th>
+<th>Column2</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MiniExcel</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Github</td>
+<td>2</td>
+</tr>
+</tbody></table>
+</div><h3 id="3-idatareader">3. IDataReader</h3>
+<p>The Excel module can export data directly from an <code>IDataReader</code> without loading it all into memory first.</p>
+<p>E.g. using the data reader returned by Dapper&#39;s <code>ExecuteReader</code> extension method:</p>
+<pre><code class="language-csharp">using var connection = YourDbConnection();
+connection.Open();
+var reader = connection.ExecuteReader(&quot;SELECT &#39;MiniExcel&#39; AS Column1, 1 as Column2 UNION ALL SELECT &#39;Github&#39;, 2&quot;);
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(&quot;Demo.xlsx&quot;, reader);
+</code></pre>
+<h3 id="4-datatable">4. Datatable</h3>
+<blockquote>
+<p><strong>WARNING</strong>: Not recommended, this will load all data into memory</p>
+</blockquote>
+<p>For <code>DataTable</code> use you have to add column names manually before adding the rows:</p>
+<pre><code class="language-csharp">var table = new DataTable();
+
+table.Columns.Add(&quot;Column1&quot;, typeof(string));
+table.Columns.Add(&quot;Column2&quot;, typeof(decimal));
+
+table.Rows.Add(&quot;MiniExcel&quot;, 1);
+table.Rows.Add(&quot;Github&quot;, 2);
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(&quot;test.xlsx&quot;, table);
+</code></pre>
+<h3 id="5-dapper-query">5. Dapper Query</h3>
+<p>Thanks to @shaofing (PR #552), by instantiating a <code>CommandDefinition</code> with the flag <code>CommandFlags.NoCache</code>, you can pass a Dapper query directly in the <code>Export</code> function instead of the corresponding <code>IDataReader</code>:</p>
+<pre><code class="language-csharp">using var connection = YourDbConnection();
+
+var cmd = new CommandDefinition(
+    &quot;SELECT &#39;MiniExcel&#39; AS Column1, 1 as Column2 UNION ALL SELECT &#39;Github&#39;, 2&quot;,
+    flags: CommandFlags.NoCache
+);
+
+// Note: QueryAsync will throw a closed connection exception
+var rows = connection.Query(cmd);
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(&quot;dapper_test.xlsx&quot;, rows);
+</code></pre>
+<blockquote>
+<p><strong>WARNING</strong>: If you simply use <code>var rows = connection.Query(sql)</code> all data will be loaded into memory instead!</p>
+</blockquote>
+<h3 id="6-create-multiple-sheets">6. Create Multiple Sheets</h3>
+<p>It is possible to create multiple sheets at the same time, using a <code>Dictionary</code> or <code>DataSet</code>:</p>
+<pre><code class="language-csharp">// 1. Dictionary&lt;string,object&gt;
+var users = new[] 
+{
+    new { Name = &quot;Jack&quot;, Age = 25 }, 
+    new { Name = &quot;Mike&quot;, Age = 44 }
+};
+
+var department = new[] 
+{
+    new { ID = &quot;01&quot;, Name = &quot;HR&quot; }, 
+    new { ID = &quot;02&quot;, Name = &quot;IT&quot; }
+};
+
+var sheets = new Dictionary&lt;string, object&gt;
+{
+    [&quot;users&quot;] = users,
+    [&quot;department&quot;] = department
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(path, sheets);
+</code></pre>
+<pre><code class="language-csharp">// 2. DataSet
+var sheets = new DataSet();
+sheets.Tables.Add(UsersDataTable);
+sheets.Tables.Add(DepartmentDataTable);
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(path, sheets);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/118130875-6e7c4580-b430-11eb-9b82-22f02716bd63.png">View screenshot</a></p>
+<h3 id="7-inserting-sheets">7. Inserting sheets</h3>
+<p>The Excel module can insert a new sheet into an existing workbook:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration { FastMode = true };    
+var value = new[] { new { ID = 3, Name = &quot;Mike&quot;, InDate = new DateTime(2021, 04, 23) } };
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.InsertSheet(path, value, sheetName: &quot;Sheet2&quot;, configuration: config);
+</code></pre>
+<blockquote>
+<p><strong>Note</strong>: In order to insert worksheets FastMode must be enabled!</p>
+</blockquote>
+<h3 id="8-save-to-stream">8. Save to Stream</h3>
+<p>You can export data directly to a <code>MemoryStream</code>, <code>FileStream</code>, and generally any stream that supports seeking:</p>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+
+using var stream = new MemoryStream();
+exporter.Export(stream, values);
+</code></pre>
+<h3 id="9-tablestyles-options">9. TableStyles Options</h3>
+<p>Default style</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/138234373-cfa97109-b71f-4711-b7f5-0eaaa4a0a3a6.png">View screenshot</a></p>
+<p>Without style configuration</p>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+
+var config = new OpenXmlConfiguration
+{
+     TableStyles = TableStyles.None
+};
+
+exporter.Export(path, value, configuration: config);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/118784917-f3e57700-b8c2-11eb-8718-8d955b1bc197.png">View screenshot</a></p>
+<h3 id="10-autofilter">10. AutoFilter</h3>
+<p>By default, autofilter is enabled on the headers of exported Excel documents.
+You can disable this by setting the <code>AutoFilter</code> property of the configuration to <code>false</code>:</p>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+var config = new OpenXmlConfiguration { AutoFilter = false };
+exporter.Export(path, value, configuration: config);
+</code></pre>
+<h3 id="11-creating-images">11. Creating images</h3>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+var value = new[] 
+{
+    new { Name = &quot;github&quot;, Image = File.ReadAllBytes(&quot;images/github_logo.png&quot;) },
+    new { Name = &quot;google&quot;, Image = File.ReadAllBytes(&quot;images/google_logo.png&quot;) },
+    new { Name = &quot;microsoft&quot;, Image = File.ReadAllBytes(&quot;images/microsoft_logo.png&quot;) },
+    new { Name = &quot;reddit&quot;, Image = File.ReadAllBytes(&quot;images/reddit_logo.png&quot;) },
+    new { Name = &quot;statck_overflow&quot;, Image = File.ReadAllBytes(&quot;images/statck_overflow_logo.png&quot;) }
+};
+exporter.Export(path, value);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/150462383-ad9931b3-ed8d-4221-a1d6-66f799743433.png">View screenshot</a></p>
+<p>Whenever you export a property of type <code>byte[]</code> it will be archived as an internal resource and the cell will contain a link to it.
+When queried, the resource will be converted back to <code>byte[]</code>. If you don&#39;t need this functionality you can disable it by setting the configuration property <code>EnableConvertByteArray</code> to <code>false</code> and gain some performance.</p>
+<p><a href="https://user-images.githubusercontent.com/12729184/153702334-c3b834f4-6ae4-4ddf-bd4e-e5005d5d8c6a.png">View screenshot</a></p>
+<h3 id="12-null-values-handling">12. Null values handling</h3>
+<p>By default, null values will be treated as empty strings when exporting:</p>
+<pre><code class="language-csharp">Dictionary&lt;string, object?&gt;[] value =
+[
+    new()
+    {
+        [&quot;Name1&quot;] = &quot;Somebody once&quot;,
+        [&quot;Name2&quot;] = null,
+        [&quot;Name3&quot;] = &quot;told me.&quot;
+    }
+];
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(&quot;test.xlsx&quot;, value);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/31481586/241419455-3c0aec8a-4e5f-4d83-b7ec-6572124c165d.png">View screenshot</a></p>
+<p>If you want you can change this behaviour in the configuration:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration
+{
+    EnableWriteNullValueCell = false // Default value is true
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(&quot;test.xlsx&quot;, value, configuration: config);
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/31481586/241419441-c4f27e8f-3f87-46db-a10f-08665864c874.png">View screenshot</a></p>
+<p>Similarly, there is an option to let empty strings be treated as null values:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration
+{
+    WriteEmptyStringAsNull = true // Default value is false
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(&quot;test.xlsx&quot;, value, configuration: config);
+</code></pre>
+<p>Both properties work with <code>null</code> and <code>DBNull</code> values.</p>
+<h3 id="13-freeze-panes">13. Freeze Panes</h3>
+<p>The Excel module can freeze both rows and columns in place:</p>
+<pre><code class="language-csharp">var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+var config = new OpenXmlConfiguration
+{
+    FreezeRowCount = 1,     // default is 1
+    FreezeColumnCount = 2   // default is 0
+};
+
+exporter.Export(&quot;Book1.xlsx&quot;, dt, configuration: config);
+</code></pre>
+<p><img src="../../../docs/images/freeze-pane-1.png" alt="image" loading="lazy"></p>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-export">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/import/">Query and import</a></div>
+        <div>Next<br><a href="../../../docs/excel/templates/">Fill templates</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-export">Create/Export Excel</a></li><li class="toc-level-3"><a href="#1-from-anonymous-or-strongly-typed-collections">1. From anonymous or strongly typed collections</a></li><li class="toc-level-3"><a href="#2-from-a-ienumerableidictionarystring-object">2. From a IEnumerable&lt;IDictionary&lt;string, object&gt;&gt;</a></li><li class="toc-level-3"><a href="#3-idatareader">3. IDataReader</a></li><li class="toc-level-3"><a href="#4-datatable">4. Datatable</a></li><li class="toc-level-3"><a href="#5-dapper-query">5. Dapper Query</a></li><li class="toc-level-3"><a href="#6-create-multiple-sheets">6. Create Multiple Sheets</a></li><li class="toc-level-3"><a href="#7-inserting-sheets">7. Inserting sheets</a></li><li class="toc-level-3"><a href="#8-save-to-stream">8. Save to Stream</a></li><li class="toc-level-3"><a href="#9-tablestyles-options">9. TableStyles Options</a></li><li class="toc-level-3"><a href="#10-autofilter">10. AutoFilter</a></li><li class="toc-level-3"><a href="#11-creating-images">11. Creating images</a></li><li class="toc-level-3"><a href="#12-null-values-handling">12. Null values handling</a></li><li class="toc-level-3"><a href="#13-freeze-panes">13. Freeze Panes</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

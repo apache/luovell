@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Excel FAQ | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../docs/">Introduction</a></li><li><a href="../../docs/unified-api/">Unified API preview</a></li><li><a href="../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../docs/excel/">Excel overview</a></li><li><a href="../../docs/excel/import/">Query and import</a></li><li><a href="../../docs/excel/export/">Create and export</a></li><li><a href="../../docs/excel/templates/">Fill templates</a></li><li><a href="../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../docs/excel/csv/">CSV</a></li><li><a href="../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../docs/releases/">Releases and upgrades</a></li><li><a href="../../docs/performance/">Performance</a></li><li><a href="../../docs/faq/" aria-current="page">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../docs/">Introduction</a></li><li><a href="../../docs/unified-api/">Unified API preview</a></li><li><a href="../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../docs/excel/">Excel overview</a></li><li><a href="../../docs/excel/import/">Query and import</a></li><li><a href="../../docs/excel/export/">Create and export</a></li><li><a href="../../docs/excel/templates/">Fill templates</a></li><li><a href="../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../docs/excel/csv/">CSV</a></li><li><a href="../../docs/excel/other/">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../docs/releases/">Releases and upgrades</a></li><li><a href="../../docs/performance/">Performance</a></li><li><a href="../../docs/faq/" aria-current="page">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../docs/">Documentation</a> / Excel FAQ</p>
+      <h1>Excel FAQ</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-faq">FAQ</a></li><li class="toc-level-3"><a href="#q-excel-header-title-is-not-equal-to-my-dto-class-property-name-how-do-i-map-it">Q: Excel header title is not equal to my DTO class property name, how do I map it?</a></li><li class="toc-level-3"><a href="#q-how-do-i-fill-data-horizontally-left-to-right-with-templates">Q. How do I fill data horizontally (left-to-right) with templates?</a></li><li class="toc-level-3"><a href="#q-how-do-i-query-multiple-sheets-of-an-excel-file">Q. How do I query multiple sheets of an Excel file?</a></li><li class="toc-level-3"><a href="#q-can-i-retrieve-information-about-what-sheets-are-visible-or-active">Q. Can I retrieve information about what sheets are visible or active?</a></li><li class="toc-level-3"><a href="#q-is-there-a-way-to-count-all-rows-from-a-sheet-without-having-to-query-it-first">Q. Is there a way to count all rows from a sheet without having to query it first?</a></li><li class="toc-level-3"><a href="#q-is-it-possible-to-use-integer-indexes-for-the-columns">Q. Is it possible to use integer indexes for the columns?</a></li><li class="toc-level-3"><a href="#q-why-is-no-header-generated-when-trying-to-export-an-empty-enumerable">Q. Why is no header generated when trying to export an empty enumerable?</a></li><li class="toc-level-3"><a href="#q-how-to-stop-iterating-after-a-blank-row-is-hit">Q. How to stop iterating after a blank row is hit?</a></li><li class="toc-level-3"><a href="#q-some-of-the-rows-in-my-document-are-empty-can-they-be-removed-automatically">Q. Some of the rows in my document are empty, can they be removed automatically?</a></li><li class="toc-level-3"><a href="#q-how-do-i-overwrite-an-existing-file-when-exporting-a-document-without-the-operation-throwing-ioexception">Q. How do I overwrite an existing file when exporting a document without the operation throwing IOException?</a></li><li class="toc-level-2"><a href="#docs-limitations">Limitations and caveats</a></li></ul>
+      </details>
+      <h2 id="docs-faq">FAQ</h2>
+<h3 id="q-excel-header-title-is-not-equal-to-my-dto-class-property-name-how-do-i-map-it">Q: Excel header title is not equal to my DTO class property name, how do I map it?</h3>
+<p>A. You can use the <code>MiniExcelColumnName</code> attribute on the property you want to map:</p>
+<pre><code class="language-csharp">class Dto
+{
+    [MiniExcelColumnName(&quot;ExcelPropertyName&quot;)]
+    public string MyPropertyName { get; set;}
+}
+</code></pre>
+<h3 id="q-how-do-i-fill-data-horizontally-left-to-right-with-templates">Q. How do I fill data horizontally (left-to-right) with templates?</h3>
+<p>A. The Excel module expands template collections vertically (top to bottom). Horizontal fill (left to right) isn&#39;t supported yet (see https://github.com/mini-software/MiniExcel/issues/619).</p>
+<p>If you just need the final layout, transpose your data into a matrix and export it with <code>printHeader: false</code>:</p>
+<pre><code class="language-csharp">var employees = new[]
+{
+    new { Name = &quot;Name1&quot;, Department = &quot;Department1&quot;, City = &quot;City1&quot;, Country = &quot;Country1&quot; },
+    new { Name = &quot;Name2&quot;, Department = &quot;Department2&quot;, City = &quot;City2&quot;, Country = &quot;Country2&quot; },
+    new { Name = &quot;Name3&quot;, Department = &quot;Department3&quot;, City = &quot;City3&quot;, Country = &quot;Country3&quot; },
+};
+
+var table = new DataTable();
+table.Columns.Add(&quot;A&quot;);
+for (var i = 0; i &lt; employees.Length; i++)
+    table.Columns.Add($&quot;B{i + 1}&quot;);
+
+table.Rows.Add(new object[] { &quot;Name&quot; }.Concat(employees.Select(e =&gt; (object)e.Name)).ToArray());
+table.Rows.Add(new object[] { &quot;Department&quot; }.Concat(employees.Select(e =&gt; (object)e.Department)).ToArray());
+table.Rows.Add(new object[] { &quot;City&quot; }.Concat(employees.Select(e =&gt; (object)e.City)).ToArray());
+table.Rows.Add(new object[] { &quot;Country&quot; }.Concat(employees.Select(e =&gt; (object)e.Country)).ToArray());
+
+MiniExcelV2.Exporters.GetOpenXmlExporter().Export(path, table, printHeader: false);
+</code></pre>
+<p>If you need template styling, one workaround is to use scalar placeholders (e.g. <code>{{Name_1}}</code>, <code>{{Name_2}}</code> ...) and fill a dictionary (requires a fixed maximum number of columns).</p>
+<h3 id="q-how-do-i-query-multiple-sheets-of-an-excel-file">Q. How do I query multiple sheets of an Excel file?</h3>
+<p>A. You can retrieve the sheet names with the <code>GetSheetNames</code> method and then Query them using the <code>sheetName</code> parameter:</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var sheetNames = importer.GetSheetNames(path);
+
+var rows = new Dictionary&lt;string, List&lt;dynamic&gt;&gt;();
+foreach (var sheet in sheetNames)
+{
+    rows[sheet] = importer.Query(path, sheetName: sheet).ToList();
+}
+</code></pre>
+<h3 id="q-can-i-retrieve-information-about-what-sheets-are-visible-or-active">Q. Can I retrieve information about what sheets are visible or active?</h3>
+<p>A. You can use the <code>GetSheetInformations</code> method:</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var sheets = importer.GetSheetInformations(path);
+
+foreach (var sheetInfo in sheets)
+{
+    Console.WriteLine($&quot;sheet index : {sheetInfo.Index} &quot;); // next sheet index - numbered from 0
+    Console.WriteLine($&quot;sheet name : {sheetInfo.Name} &quot;);   // sheet name
+    Console.WriteLine($&quot;sheet state : {sheetInfo.State} &quot;); // sheet visibility state - visible / hidden
+    Console.WriteLine($&quot;sheet active : {sheetInfo.Active} &quot;); // whether the sheet is currently marked as active
+}
+</code></pre>
+<h3 id="q-is-there-a-way-to-count-all-rows-from-a-sheet-without-having-to-query-it-first">Q. Is there a way to count all rows from a sheet without having to query it first?</h3>
+<p>A. Yes, you can use the method <code>GetSheetDimensions</code>:</p>
+<pre><code class="language-csharp">var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
+var dimensions = excelImporter.GetSheetDimensions(path);
+
+Console.WriteLine($&quot;Total rows: {dimensions[0].Rows.Count}&quot;);
+</code></pre>
+<h3 id="q-is-it-possible-to-use-integer-indexes-for-the-columns">Q. Is it possible to use integer indexes for the columns?</h3>
+<p>A. The Excel module&#39;s query results use column keys such as <code>&quot;A&quot;</code>, <code>&quot;B&quot;</code>, and <code>&quot;C&quot;</code> by default.
+If you want to switch to a numeric index you can copy the following method for converting them:</p>
+<pre><code class="language-csharp">IEnumerable&lt;Dictionary&lt;int, object&gt;&gt; ConvertToIntIndexRows(IEnumerable&lt;object&gt; rows)
+{
+    var isFirst = true;
+    ICollection&lt;string&gt; keys = [];
+    foreach (IDictionary&lt;string,object&gt; row in rows)
+    {
+        if(isFirst)
+        {
+            keys = row.Keys;
+            isFirst = false;
+        }
+
+        var dict = new Dictionary&lt;int, object&gt;();
+        
+        var index = 0;
+        foreach (var key in keys)
+        {
+            dict[index++] = row[key];
+        }
+        
+        yield return dict;
+    }
+}
+</code></pre>
+<h3 id="q-why-is-no-header-generated-when-trying-to-export-an-empty-enumerable">Q. Why is no header generated when trying to export an empty enumerable?</h3>
+<p>A. The Excel module uses reflection to determine column types from the values. If there&#39;s no data, it skips the header. See <a href="https://github.com/mini-software/MiniExcel/issues/133">issue 133</a> for details.</p>
+<h3 id="q-how-to-stop-iterating-after-a-blank-row-is-hit">Q. How to stop iterating after a blank row is hit?</h3>
+<p>A. LINQ&#39;s <code>TakeWhile</code> extension method can be used for this purpose.</p>
+<h3 id="q-some-of-the-rows-in-my-document-are-empty-can-they-be-removed-automatically">Q. Some of the rows in my document are empty, can they be removed automatically?</h3>
+<p>A. Yes, simply set the <code>IgnoreEmptyRows</code> property of the <code>OpenXmlConfiguration</code>.</p>
+<h3 id="q-how-do-i-overwrite-an-existing-file-when-exporting-a-document-without-the-operation-throwing-ioexception">Q. How do I overwrite an existing file when exporting a document without the operation throwing <code>IOException</code>?</h3>
+<p>A. You have to use the <code>overwriteFile</code> parameter for overwriting an existing file on disk:</p>
+<pre><code class="language-csharp">var excelExporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+excelExporter.Export(path, value, overwriteFile: true);
+</code></pre>
+<p>You can also implement your own stream for finer grained control:</p>
+<pre><code class="language-csharp">var excelExporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+
+using var stream = File.Create(&quot;Demo.xlsx&quot;);
+excelExporter.Export(stream,value);
+</code></pre>
+<h2 id="docs-limitations">Limitations and caveats</h2>
+<ul>
+<li>There is currently no support for the <code>.xls</code> legacy Excel format or for encrypted files</li>
+<li>There is only basic query support for the <code>.xlsm</code> Excel format</li>
+</ul>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-faq">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../docs/performance/">Performance</a></div>
+        
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-faq">FAQ</a></li><li class="toc-level-3"><a href="#q-excel-header-title-is-not-equal-to-my-dto-class-property-name-how-do-i-map-it">Q: Excel header title is not equal to my DTO class property name, how do I map it?</a></li><li class="toc-level-3"><a href="#q-how-do-i-fill-data-horizontally-left-to-right-with-templates">Q. How do I fill data horizontally (left-to-right) with templates?</a></li><li class="toc-level-3"><a href="#q-how-do-i-query-multiple-sheets-of-an-excel-file">Q. How do I query multiple sheets of an Excel file?</a></li><li class="toc-level-3"><a href="#q-can-i-retrieve-information-about-what-sheets-are-visible-or-active">Q. Can I retrieve information about what sheets are visible or active?</a></li><li class="toc-level-3"><a href="#q-is-there-a-way-to-count-all-rows-from-a-sheet-without-having-to-query-it-first">Q. Is there a way to count all rows from a sheet without having to query it first?</a></li><li class="toc-level-3"><a href="#q-is-it-possible-to-use-integer-indexes-for-the-columns">Q. Is it possible to use integer indexes for the columns?</a></li><li class="toc-level-3"><a href="#q-why-is-no-header-generated-when-trying-to-export-an-empty-enumerable">Q. Why is no header generated when trying to export an empty enumerable?</a></li><li class="toc-level-3"><a href="#q-how-to-stop-iterating-after-a-blank-row-is-hit">Q. How to stop iterating after a blank row is hit?</a></li><li class="toc-level-3"><a href="#q-some-of-the-rows-in-my-document-are-empty-can-they-be-removed-automatically">Q. Some of the rows in my document are empty, can they be removed automatically?</a></li><li class="toc-level-3"><a href="#q-how-do-i-overwrite-an-existing-file-when-exporting-a-document-without-the-operation-throwing-ioexception">Q. How do I overwrite an existing file when exporting a document without the operation throwing IOException?</a></li><li class="toc-level-2"><a href="#docs-limitations">Limitations and caveats</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>

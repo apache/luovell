@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Other Excel features | Apache Luovell (incubating)</title>
+  <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="../../../">
+        <span class="brand-mark" aria-hidden="true"><img src="../../../images/luovell-mark.webp" alt=""></span>
+        Apache Luovell
+      </a>
+    </nav>
+  </header>
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="Documentation navigation">
+      <p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/" aria-current="page">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>Browse documentation</summary>
+      <div role="navigation" aria-label="Documentation navigation"><p>Getting started</p><ul><li><a href="../../../docs/">Introduction</a></li><li><a href="../../../docs/unified-api/">Unified API preview</a></li><li><a href="../../../docs/quick-start/">Excel quick start</a></li></ul><p>Excel</p><ul><li><a href="../../../docs/excel/">Excel overview</a></li><li><a href="../../../docs/excel/import/">Query and import</a></li><li><a href="../../../docs/excel/export/">Create and export</a></li><li><a href="../../../docs/excel/templates/">Fill templates</a></li><li><a href="../../../docs/excel/editing/">Edit workbooks</a></li><li><a href="../../../docs/excel/configuration/">Attributes and configuration</a></li><li><a href="../../../docs/excel/mapping/">Fluent cell mapping</a></li><li><a href="../../../docs/excel/csv/">CSV</a></li><li><a href="../../../docs/excel/other/" aria-current="page">Other Excel features</a></li></ul><p>Word</p><ul><li><a href="../../../docs/word/">Word templates</a></li></ul><p>PDF</p><ul><li><a href="../../../docs/pdf/">Office to PDF</a></li></ul><p>Reference</p><ul><li><a href="../../../docs/releases/">Releases and upgrades</a></li><li><a href="../../../docs/performance/">Performance</a></li><li><a href="../../../docs/faq/">Excel FAQ</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../docs/">Documentation</a> / Other Excel features</p>
+      <h1>Other Excel features</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>On this page</summary>
+        <ul><li class="toc-level-2"><a href="#docs-other">Other functionalities</a></li><li class="toc-level-3"><a href="#1-enums">1. Enums</a></li><li class="toc-level-3"><a href="#2-convert-csv-to-xlsx-and-vice-versa">2. Convert Csv to Xlsx and vice-versa</a></li><li class="toc-level-3"><a href="#3-convert-excel-to-pdf">3. Convert Excel to PDF</a></li><li class="toc-level-3"><a href="#4-custom-cultureinfo">4. Custom CultureInfo</a></li><li class="toc-level-3"><a href="#5-custom-buffer-size">5. Custom Buffer Size</a></li><li class="toc-level-3"><a href="#6-fastmode">6. FastMode</a></li><li class="toc-level-3"><a href="#7-adding-images-in-batch">7. Adding images in batch</a></li><li class="toc-level-3"><a href="#8-get-sheets-dimensions">8. Get Sheets Dimensions</a></li><li class="toc-level-3"><a href="#9-retrieve-table-data">9. Retrieve Table Data</a></li></ul>
+      </details>
+      <h2 id="docs-other">Other functionalities</h2>
+<h3 id="1-enums">1. Enums</h3>
+<p>The serialization of enums is supported. Enum fields are mapped case insensitively.</p>
+<p>The use of the <code>DescriptionAttribute</code> is also supported to map enum properties: </p>
+<pre><code class="language-csharp">public class Dto
+{
+    public string Name { get; set; }
+    public UserTypeEnum UserType { get; set; }
+}
+
+public enum UserTypeEnum
+{
+    [Description(&quot;General User&quot;)] V1,
+    [Description(&quot;General Administrator&quot;)] V2,
+    [Description(&quot;Super Administrator&quot;)] V3
+}
+</code></pre>
+<p><a href="https://user-images.githubusercontent.com/12729184/133116630-27cc7161-099a-48b8-9784-cd1e443af3d1.png">View screenshot</a></p>
+<h3 id="2-convert-csv-to-xlsx-and-vice-versa">2. Convert Csv to Xlsx and vice-versa</h3>
+<p>You can use the <code>MiniExcelConverter</code> utility class to convert a file from Csv to Xlsx and vice-versa: </p>
+<pre><code class="language-csharp">MiniExcelConverter.ConvertXlsxToCsv(xlsxPath, csvPath);
+MiniExcelConverter.ConvertCsvToXlsx(csvPath, xlsxPath);
+
+// or 
+
+using (var excelStream = new FileStream(path: filePath, FileMode.Open, FileAccess.Read))
+using (var csvStream = new MemoryStream())
+{
+   MiniExcelConverter.ConvertXlsxToCsv(excelStream, csvStream);
+}
+</code></pre>
+<h3 id="3-convert-excel-to-pdf">3. Convert Excel to PDF</h3>
+<p>To convert Excel files to PDF, use the <a href="../../../docs/pdf/#pdf-module">PDF module</a>.</p>
+<h3 id="4-custom-cultureinfo">4. Custom CultureInfo</h3>
+<p>You can customise the Excel module&#39;s culture through the <code>Culture</code> configuration parameter. The default is <code>CultureInfo.InvariantCulture</code>:</p>
+<pre><code class="language-csharp">var config = new CsvConfiguration
+{
+    Culture = new CultureInfo(&quot;fr-FR&quot;),
+};
+</code></pre>
+<h3 id="5-custom-buffer-size">5. Custom Buffer Size</h3>
+<p>The default buffer size is 512 KiB. This example increases it to 10 MiB.</p>
+<pre><code class="language-csharp">var conf = new OpenXmlConfiguration { BufferSize = 1024 * 1024 * 10 };
+</code></pre>
+<h3 id="6-fastmode">6. FastMode</h3>
+<p>You can set the configuration property <code>FastMode</code> to achieve faster saving speeds, but this will make the memory consumption much higher, so it&#39;s not recommended:</p>
+<pre><code class="language-csharp">var config = new OpenXmlConfiguration { FastMode = true };
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export(path, reader, configuration: config);
+</code></pre>
+<h3 id="7-adding-images-in-batch">7. Adding images in batch</h3>
+<p>Please add pictures before batch generating the rows&#39; data or a large amount of memory will be used when calling <code>AddPicture</code>:</p>
+<pre><code class="language-csharp">MiniExcelPicture[] images =
+[
+    new()
+    {
+        ImageBytes = File.ReadAllBytes(PathHelper.GetFile(&quot;images/github_logo.png&quot;)),
+        SheetName = null, // when null it will default to the first sheet
+        CellAddress = &quot;C3&quot;, // required
+    },
+    new()
+    {
+        ImageBytes = File.ReadAllBytes(PathHelper.GetFile(&quot;images/google_logo.png&quot;)),
+        PictureType = &quot;image/png&quot;, // image/png is the default picture type
+        SheetName = &quot;Demo&quot;,
+        CellAddress = &quot;C9&quot;,
+        WidthPx = 100,
+        HeightPx = 100,
+    },
+];
+
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.AddPicture(path, images);
+</code></pre>
+<p><a href="https://github.com/user-attachments/assets/19c4d241-9753-4ede-96c8-f810c1a22247">View screenshot</a></p>
+<h3 id="8-get-sheets-dimensions">8. Get Sheets Dimensions</h3>
+<p>You can easily retrieve the dimensions of all worksheets of an Excel file:</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var dim = importer.GetSheetDimensions(path);
+</code></pre>
+<h3 id="9-retrieve-table-data">9. Retrieve Table Data</h3>
+<p>It is possible to query arbitrary tables from any worksheet. 
+You can either keep it dynamic or map it to a strong-typed object like regular queries: </p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+
+var rows = importer.QueryTable(yourPath, &quot;Sheet1&quot;, &quot;YourTable&quot;).ToList();
+// or
+var rows = importer.QueryTable&lt;YourTypedObject&gt;(yourPath, &quot;Sheet1&quot;, &quot;YourTable&quot;).ToList();
+</code></pre>
+
+      <p class="docs-source"><a href="https://github.com/apache/luovell/blob/web/README.md#docs-other">View this section on GitHub</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="Documentation pages">
+        <div>Previous<br><a href="../../../docs/excel/csv/">CSV</a></div>
+        <div>Next<br><a href="../../../docs/word/">Word templates</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul><li class="toc-level-2"><a href="#docs-other">Other functionalities</a></li><li class="toc-level-3"><a href="#1-enums">1. Enums</a></li><li class="toc-level-3"><a href="#2-convert-csv-to-xlsx-and-vice-versa">2. Convert Csv to Xlsx and vice-versa</a></li><li class="toc-level-3"><a href="#3-convert-excel-to-pdf">3. Convert Excel to PDF</a></li><li class="toc-level-3"><a href="#4-custom-cultureinfo">4. Custom CultureInfo</a></li><li class="toc-level-3"><a href="#5-custom-buffer-size">5. Custom Buffer Size</a></li><li class="toc-level-3"><a href="#6-fastmode">6. FastMode</a></li><li class="toc-level-3"><a href="#7-adding-images-in-batch">7. Adding images in batch</a></li><li class="toc-level-3"><a href="#8-get-sheets-dimensions">8. Get Sheets Dimensions</a></li><li class="toc-level-3"><a href="#9-retrieve-table-data">9. Retrieve Table Data</a></li></ul>
+    </aside>
+  </div>
+  <footer>
+    <div class="footer-links" aria-label="Apache Software Foundation links">
+      <a href="https://www.apache.org/">Foundation</a>
+      <a href="https://events.apache.org/">Events</a>
+      <a href="https://www.apache.org/licenses/">License</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+      <a href="https://www.apache.org/security/">Security</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+      <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+    </div>
+    <p class="disclaimer">
+      Apache Luovell is an effort undergoing incubation at The Apache Software
+      Foundation (ASF), sponsored by the Apache Incubator. Incubation is required
+      of all newly accepted projects until a further review indicates that the
+      infrastructure, communications, and decision-making process have stabilized
+      in a manner consistent with other successful ASF projects. While incubation
+      status is not necessarily a reflection of the completeness or stability of
+      the code, it does indicate that the project has yet to be fully endorsed
+      by the ASF.
+    </p>
+    <p>
+      Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
+    </p>
+    <p>
+      Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
+      Incubator project logo are trademarks or registered trademarks of The
+      Apache Software Foundation.
+    </p>
+  </footer>
+</body>
+</html>
