@@ -1183,6 +1183,15 @@ internal partial class OpenXmlTemplate
         }
     }
 
+    private static void AddMissingDictionaryKeys(IDictionary<string, MemberInfo> propsMap, IDictionary<string, object?> dictionary)
+    {
+        foreach (var kv in dictionary)
+        {
+            if (!propsMap.ContainsKey(kv.Key))
+                propsMap.Add(kv.Key, new MemberInfo { UnderlyingMemberType = kv.Value?.GetType() ?? typeof(object) });
+        }
+    }
+
     private static void SetCellType(XElement cell, string type)
     {
         // Force inlineStr for strings
@@ -1340,11 +1349,8 @@ internal partial class OpenXmlTemplate
                                     if (element is IDictionary<string, object?> dic)
                                     {
                                         xRowInfo.IsDictionary = true;
-                                        xRowInfo.PropsMap = dic.ToDictionary(
-                                            kv => kv.Key,
-                                            kv => kv.Value is not null
-                                                ? new MemberInfo { UnderlyingMemberType = Nullable.GetUnderlyingType(kv.Value.GetType()) ?? kv.Value.GetType() }
-                                                : new MemberInfo { UnderlyingMemberType = typeof(object) });
+                                        xRowInfo.PropsMap = new Dictionary<string, MemberInfo>();
+                                        AddMissingDictionaryKeys(xRowInfo.PropsMap, dic);
                                     }
                                     else
                                     {
@@ -1375,6 +1381,13 @@ internal partial class OpenXmlTemplate
 
                                         xRowInfo.PropsMap = values;
                                     }
+                                }
+                                else if (xRowInfo.IsDictionary && element is IDictionary<string, object?> otherDic)
+                                {
+                                    // Dictionaries of the same collection can have different keys, so the first one does not describe them all.
+                                    // TODO: Collecting the members from the placeholders of the template would be a better solution, because members
+                                    // that the template does not use would not be read. It has to cover classes and DataTable as well as dictionaries.
+                                    AddMissingDictionaryKeys(xRowInfo.PropsMap, otherDic);
                                 }
 
                                 // ==== get dimension max rowindex ====
