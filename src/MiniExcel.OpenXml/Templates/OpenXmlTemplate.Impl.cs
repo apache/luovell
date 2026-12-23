@@ -800,10 +800,16 @@ internal partial class OpenXmlTemplate
                         ? prop.Value.UnderlyingMemberType
                         : Nullable.GetUnderlyingType(propInfo.PropertyType) ?? propInfo.PropertyType;
 
+                    // The values of a dictionary key can have different types, so each value is formatted by its own type. Only a boolean
+                    // depends on the type of the key: it is "1" or "0" in a boolean cell, but "True" or "False" in a text cell.
+                    var isDictionaryBoolean = rowInfo.IsDictionary && cellValue is bool;
+                    if (rowInfo.IsDictionary && !isDictionaryBoolean)
+                        type = cellValue.GetType();
+
                     var replacementValue = GetFormattedValueWithImages(propInfo, cellValue, type);
                     
                     replacements[key] = replacementValue;
-                    if (cellValue is not byte[])
+                    if (cellValue is not byte[] && !isDictionaryBoolean)
                         FlattenAndFormatValues(replacements, key, cellValue, _configuration.RecursivePropertiesMaxDepth, propInfo);
 
                     rowXml.Replace($"@header{{{{{key}}}}}", replacementValue);
@@ -1183,13 +1189,48 @@ internal partial class OpenXmlTemplate
         }
     }
 
-    private static void AddMissingDictionaryKeys(IDictionary<string, MemberInfo> propsMap, IDictionary<string, object?> dictionary)
+    private static void CollectDictionaryKeys(IDictionary<string, MemberInfo> propsMap, IDictionary<string, object?> dictionary)
     {
         foreach (var kv in dictionary)
         {
-            if (!propsMap.ContainsKey(kv.Key))
-                propsMap.Add(kv.Key, new MemberInfo { UnderlyingMemberType = kv.Value?.GetType() ?? typeof(object) });
+            if (!propsMap.TryGetValue(kv.Key, out var member))
+            {
+                member = new MemberInfo();
+                propsMap.Add(kv.Key, member);
+            }
+
+            // Text fits every value, so the other values of the key do not have to be checked.
+            if (member.UnderlyingMemberType == typeof(object))
+                continue;
+
+            // Empty values do not tell the type of the key: it stays null until the first value that is not empty.
+            if (kv.Value is not (null or DBNull))
+                member.UnderlyingMemberType = GetCommonType(member.UnderlyingMemberType, kv.Value.GetType());
         }
+    }
+
+    /// <summary>
+    /// Returns a type that fits the values of both types: a numeric type if both are numeric, otherwise the closest common
+    /// base class, which is neither numeric nor boolean if the types differ, so that the cells are written as text.
+    /// Strings return <see cref="object"/>, because no other type can change the result.
+    /// </summary>
+    private static Type GetCommonType(Type? current, Type next)
+    {
+        if (next == typeof(string))
+            return typeof(object);
+
+        if (current is null || current == next)
+            return next;
+
+        if (IsNumber(current) && IsNumber(next))
+            return TypeHelper.IsNumericType(current) ? current : next; // `byte` and `sbyte` are not written as numbers
+
+        while (!current.IsAssignableFrom(next))
+            current = current.BaseType!;
+
+        return current;
+
+        static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
     }
 
     private static void SetCellType(XElement cell, string type)
@@ -1350,7 +1391,7 @@ internal partial class OpenXmlTemplate
                                     {
                                         xRowInfo.IsDictionary = true;
                                         xRowInfo.PropsMap = new Dictionary<string, MemberInfo>();
-                                        AddMissingDictionaryKeys(xRowInfo.PropsMap, dic);
+                                        CollectDictionaryKeys(xRowInfo.PropsMap, dic);
                                     }
                                     else
                                     {
@@ -1384,10 +1425,10 @@ internal partial class OpenXmlTemplate
                                 }
                                 else if (xRowInfo.IsDictionary && element is IDictionary<string, object?> otherDic)
                                 {
-                                    // Dictionaries of the same collection can have different keys, so the first one does not describe them all.
+                                    // Dictionaries of the same collection can have different keys and types of values, so the first one does not describe them all.
                                     // TODO: Collecting the members from the placeholders of the template would be a better solution, because members
                                     // that the template does not use would not be read. It has to cover classes and DataTable as well as dictionaries.
-                                    AddMissingDictionaryKeys(xRowInfo.PropsMap, otherDic);
+                                    CollectDictionaryKeys(xRowInfo.PropsMap, otherDic);
                                 }
 
                                 // ==== get dimension max rowindex ====
