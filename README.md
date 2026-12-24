@@ -844,6 +844,28 @@ exporter.Export("Book1.xlsx", values, configuration: config);
 
 > **Note**: `InsertSheet` and `CopyAndAddSheet` use the level too. `InsertSheet` compresses the parts it writes or replaces with it (among them `[Content_Types].xml`) and leaves the other parts of the file as they are. As in "Inserting sheets" above, a configuration passed to `InsertSheet` must also set `FastMode = true`.
 
+#### 15. Header font color
+
+With `TableStyles.Default`, the header text is white by default. Set `OpenXmlHeaderStyle.FontColor` to change the text color of the header row. `TableStyles.None` ignores header styles.
+
+```csharp
+using System.Drawing;
+using MiniExcelLib;
+using MiniExcelLib.OpenXml;
+using MiniExcelLib.OpenXml.Styles;
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+var config = new OpenXmlConfiguration();
+config.StyleOptions.HeaderStyle = new OpenXmlHeaderStyle
+{
+    FontColor = Color.Navy,
+    BackgroundColor = Color.LightBlue
+};
+
+var values = new[] { new { Product = "Notebook", Quantity = 3 } };
+exporter.Export("Book1.xlsx", values, configuration: config);
+```
+
 ### Fill Data To Excel Template <a name="docs-template" />
 
 The declarations are similar to Vue templates `{{variable_name}}` and collection renderings `{{collection_name.field_name}}`.

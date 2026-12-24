@@ -91,7 +91,8 @@ internal partial class DefaultSheetStyleBuilder(SheetStyleBuilderContext context
         await NewWriter.WriteAttributeStringAsync(null, "val", null, "11").ConfigureAwait(false);
         await NewWriter.WriteEndElementAsync().ConfigureAwait(false);
         await NewWriter.WriteStartElementAsync(OldReader.Prefix, "color", OldReader.NamespaceURI).ConfigureAwait(false);
-        await NewWriter.WriteAttributeStringAsync(null, "rgb", null, "FFFFFFFF").ConfigureAwait(false);
+        var fontColor = _styleOptions.HeaderStyle?.FontColor ?? Color.White;
+        await NewWriter.WriteAttributeStringAsync(null, "rgb", null, fontColor.ToArgb().ToString("X8")).ConfigureAwait(false);
         await NewWriter.WriteEndElementAsync().ConfigureAwait(false);
         await NewWriter.WriteStartElementAsync(OldReader.Prefix, "name", OldReader.NamespaceURI).ConfigureAwait(false);
         await NewWriter.WriteAttributeStringAsync(null, "val", null, "Calibri").ConfigureAwait(false);

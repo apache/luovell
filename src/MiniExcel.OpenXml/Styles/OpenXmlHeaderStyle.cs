@@ -15,6 +15,11 @@ public class OpenXmlHeaderStyle
     public Color BackgroundColor { get; set; } = Color.FromArgb(0x284472C4);
 
     /// <summary>
+    /// The header text color. Defaults to white.
+    /// </summary>
+    public Color FontColor { get; set; } = Color.White;
+
+    /// <summary>
     /// Horizontal alignment
     /// </summary>
     public HorizontalCellAlignment HorizontalAlignment { get; set; } = HorizontalCellAlignment.Left;
