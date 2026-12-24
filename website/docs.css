@@ -17,19 +17,6 @@
  * under the License.
  */
 
-.skip-link {
-  position: absolute;
-  z-index: 1;
-  inset: 0 auto auto 1rem;
-  padding: 0.5rem 1rem;
-  transform: translateY(-100%);
-  background: #fff;
-}
-
-.skip-link:focus {
-  transform: none;
-}
-
 .docs-layout {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr) 12rem;
