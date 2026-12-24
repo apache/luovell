@@ -79,6 +79,14 @@ namespace MiniSoftware
             ReplaceIfStatements(xmlElement, tags);
 
             ReplaceText(xmlElement, docx, tags);
+
+            // The values can contain characters that XML does not allow, and the document could not be saved with them.
+            foreach (var text in xmlElement.Descendants<Text>())
+            {
+                var validText = text.Text.RemoveInvalidXmlChars();
+                if (validText.Length != text.Text.Length)
+                    text.Text = validText;
+            }
         }
 
         /// <summary>
