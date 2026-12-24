@@ -44,13 +44,12 @@ jobs:
             throw "Tag $env:VERSION already exists."
           }
 
-      - name: Update package and citation metadata
+      - name: Update package metadata
         shell: pwsh
         env:
           VERSION: ${{ inputs.version }}
         run: |
           $utf8WithBom = [Text.UTF8Encoding]::new($true)
-          $utf8WithoutBom = [Text.UTF8Encoding]::new($false)
 
           $project = [IO.File]::ReadAllText($env:PROJECT_PATH)
           $projectVersionPattern = [regex]::new('(?m)(<Version>)[^<]+(</Version>)')
@@ -58,20 +57,8 @@ jobs:
             $project, "`${1}$env:VERSION`${2}", 1)
           [IO.File]::WriteAllText($env:PROJECT_PATH, $project, $utf8WithBom)
 
-          $citationPath = 'CITATION.cff'
-          $citation = [IO.File]::ReadAllText($citationPath)
-          $citationVersionPattern = [regex]::new('(?m)^version:\s*.*$')
-          $citationDatePattern = [regex]::new('(?m)^date-released:\s*.*$')
-          $citation = $citationVersionPattern.Replace(
-            $citation, "version: $env:VERSION", 1)
-          $citation = $citationDatePattern.Replace(
-            $citation,
-            "date-released: `"$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))`"",
-            1)
-          [IO.File]::WriteAllText($citationPath, $citation, $utf8WithoutBom)
-
           $changedFiles = @(git diff --name-only)
-          $expectedFiles = @('CITATION.cff', $env:PROJECT_PATH)
+          $expectedFiles = @($env:PROJECT_PATH)
           $unexpectedFiles = @($changedFiles | Where-Object { $_ -notin $expectedFiles })
 
           if ($unexpectedFiles.Count -gt 0) {
@@ -95,10 +82,10 @@ jobs:
             10.0.x
 
       - name: Restore dependencies
-        run: dotnet restore MiniExcel.slnx
+        run: dotnet restore Luovell.slnx
 
       - name: Test release candidate
-        run: dotnet test MiniExcel.slnx --configuration Release --no-restore --verbosity normal
+        run: dotnet test Luovell.slnx --configuration Release --no-restore --verbosity normal
 
       - name: Pack release assets
         run: dotnet pack "$PROJECT_PATH" --configuration Release --no-restore --output "$OUTPUT_PATH"
@@ -109,7 +96,7 @@ jobs:
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add CITATION.cff "$PROJECT_PATH"
+          git add "$PROJECT_PATH"
           git commit -m "chore: prepare $VERSION release"
           git push origin "HEAD:$RELEASE_BRANCH"
 
