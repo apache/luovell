@@ -34,6 +34,19 @@ body {
   margin: 0;
 }
 
+.skip-link {
+  position: absolute;
+  z-index: 4;
+  inset: 0 auto auto 1rem;
+  padding: 0.5rem 1rem;
+  transform: translateY(-100%);
+  background: #fff;
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
 a {
   color: #2869b2;
   text-underline-offset: 0.2em;
@@ -116,6 +129,55 @@ nav a {
 
 .nav-links a {
   text-decoration: none;
+}
+
+.nav-links [aria-current] {
+  color: #155399;
+  text-decoration: underline;
+}
+
+.menu-toggle {
+  display: none;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #cbd5e3;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #24334b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nav-dropdown {
+  position: relative;
+}
+
+.nav-dropdown summary {
+  color: #24334b;
+  cursor: pointer;
+}
+
+.dropdown-links {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  min-width: max-content;
+  padding: 0.4rem;
+  border: 1px solid #d6dfe9;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.5rem #071a321a;
+}
+
+.dropdown-links a {
+  display: block;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.25rem;
+}
+
+.dropdown-links a:hover,
+.dropdown-links a:focus-visible {
+  background: #e8f4ff;
 }
 
 .nav-github {
@@ -409,14 +471,86 @@ footer {
   max-width: 78rem;
 }
 
+.incubator-mark {
+  float: right;
+  margin: 0 0 1rem 1.5rem;
+}
+
+.site-content {
+  max-width: 57rem;
+}
+
+.site-content h1 {
+  max-width: none;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+}
+
+.site-content h2 {
+  margin-top: 2rem;
+  font-size: clamp(1.45rem, 4vw, 2rem);
+}
+
+.site-content section,
+.site-content article {
+  margin-top: 2rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #e6eaf0;
+}
+
+.site-content time,
+.site-content .page-intro {
+  color: #4a5870;
+}
+
+.site-content li + li {
+  margin-top: 0.65rem;
+}
+
+@media (max-width: 55rem) {
+  .site-header nav {
+    flex-wrap: wrap;
+  }
+
+  .menu-toggle:not([hidden]) {
+    display: block;
+  }
+
+  .menu-toggle[aria-expanded="false"]:not([hidden]) + .nav-links {
+    display: none;
+  }
+
+  .nav-links {
+    flex: 0 0 100%;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 0.65rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid #e6eaf0;
+  }
+
+  .nav-links > a,
+  .nav-dropdown summary {
+    padding: 0.58rem 0.5rem;
+  }
+
+  .nav-github {
+    border: 0;
+  }
+
+  .dropdown-links {
+    position: static;
+    min-width: 0;
+    padding: 0 0 0.35rem 1.15rem;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
 @media (max-width: 48rem) {
   .community {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .nav-links {
-    display: none;
   }
 
   .announcement {

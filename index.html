@@ -24,45 +24,69 @@ under the License.
   <meta name="description" content="Apache Luovell is a .NET library for reading and writing spreadsheets, filling Word templates, and converting Office documents to PDF.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Apache Luovell (incubating)</title>
+  <link rel="alternate" hreflang="en" href="./">
+  <link rel="alternate" hreflang="zh-CN" href="zh-cn/">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div class="announcement">
     <span>Apache Luovell is undergoing incubation at the Apache Software Foundation</span>
     <a href="https://incubator.apache.org/">Learn more</a>
   </div>
 
-  <header>
+  <header class="site-header">
     <nav aria-label="Primary navigation">
       <a class="brand" href="./">
         <span class="brand-mark" aria-hidden="true">
           <img src="images/luovell-mark.webp" alt="">
         </span>
-        <span>Apache Luovell</span>
+        <span>Apache Luovell&trade;</span>
       </a>
-      <div class="nav-links">
-        <a href="#about">About</a>
-        <a href="#capabilities">Capabilities</a>
-        <a href="docs/">Documentation</a>
-        <a href="#community">Community</a>
+      <button class="menu-toggle" type="button" aria-controls="site-menu" aria-expanded="false" hidden>Menu</button>
+      <div class="nav-links" id="site-menu">
+        <a href="docs/">Docs</a>
+        <a href="blog/">Blog</a>
+        <a href="docs/download/">Download</a>
+        <a href="community/">Community</a>
+        <details class="nav-dropdown">
+          <summary>ASF</summary>
+          <div class="dropdown-links">
+            <a href="https://www.apache.org/">Foundation</a>
+            <a href="https://www.apache.org/licenses/">License</a>
+            <a href="https://events.apache.org/">Events</a>
+            <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
+            <a href="https://www.apache.org/security/">Security</a>
+            <a href="https://www.apache.org/foundation/sponsorship.html">Sponsorship</a>
+            <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+            <a href="https://www.apache.org/foundation/policies/conduct.html">Code of Conduct</a>
+          </div>
+        </details>
+        <details class="nav-dropdown">
+          <summary>Languages</summary>
+          <div class="dropdown-links">
+            <a href="./" lang="en" hreflang="en" aria-current="true">English</a>
+            <a href="zh-cn/" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+          </div>
+        </details>
         <a class="nav-github" href="https://github.com/apache/luovell">GitHub</a>
       </div>
     </nav>
   </header>
 
-  <main>
+  <main id="main-content">
     <section class="hero" aria-labelledby="hero-title">
     <div class="hero-content">
       <div class="hero-copy">
         <p class="eyebrow">High-performance .NET document processing</p>
         <h1 id="hero-title">Apache Luovell <span>(incubating)</span></h1>
         <p class="summary">
-          Read and write spreadsheets, fill Word templates, and convert Office
+          Apache Luovell software for .NET can read and write spreadsheets, fill Word templates, and convert Office
           documents to PDF with focused .NET libraries.
         </p>
         <div class="actions">
-          <a class="button primary" href="https://www.nuget.org/packages/Apache.Luovell">NuGet package</a>
-          <a class="button secondary" href="docs/quick-start/">Get started</a>
+          <a class="button primary" href="docs/">Get started</a>
+          <a class="button secondary" href="docs/download/">Download</a>
           <a class="button secondary" href="https://github.com/apache/luovell">View source</a>
         </div>
       </div>
@@ -187,11 +211,14 @@ under the License.
         <h2>Help shape Apache Luovell</h2>
         <p>Start a discussion, report an issue, or contribute code and documentation.</p>
       </div>
-      <a class="button primary" href="https://github.com/apache/luovell/discussions">Join the discussion</a>
+      <a class="button primary" href="community/">Join the community</a>
     </section>
   </main>
 
-  <footer>
+  <footer class="site-footer">
+    <a class="incubator-mark" href="https://incubator.apache.org/projects/luovell.html">
+      <img src="images/incubator-ring.png" alt="Powered by Apache Incubator" width="88" height="88">
+    </a>
     <div class="footer-links" aria-label="Apache Software Foundation links">
       <a href="https://www.apache.org/">Foundation</a>
       <a href="https://events.apache.org/">Events</a>
@@ -200,6 +227,7 @@ under the License.
       <a href="https://www.apache.org/security/">Security</a>
       <a href="https://privacy.apache.org/policies/privacy-policy-public.html">Privacy</a>
       <a href="https://www.apache.org/foundation/thanks.html">Thanks</a>
+      <a href="https://www.apache.org/foundation/policies/conduct.html">Code of Conduct</a>
     </div>
     <p class="disclaimer">
       Apache Luovell is an effort undergoing incubation at The Apache Software
@@ -211,15 +239,16 @@ under the License.
       the code, it does indicate that the project has yet to be fully endorsed
       by the ASF.
     </p>
-    <p>
+    <p class="copyright">
       Copyright &copy; 2026 The Apache Software Foundation, Licensed under the
       <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.
     </p>
-    <p>
+    <p class="trademarks">
       Apache, Apache Luovell, Luovell, the Apache feather logo, and the Apache
       Incubator project logo are trademarks or registered trademarks of The
       Apache Software Foundation.
     </p>
   </footer>
+  <script src="navigation.js" defer></script>
 </body>
 </html>

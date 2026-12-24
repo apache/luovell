@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Apache Luovell（孵化中）文档：查询与导入">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>查询与导入 | Apache Luovell（孵化中）</title>
+  <link rel="alternate" hreflang="en" href="../../../../docs/excel/import/">
+  <link rel="alternate" hreflang="zh-CN" href="../../../../zh-cn/docs/excel/import/">
+  <link rel="stylesheet" href="../../../../styles.css">
+  <link rel="stylesheet" href="../../../../docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到正文</a>
+  <header class="site-header">
+    <nav aria-label="主导航">
+      <a class="brand" href="../../../../zh-cn/">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="../../../../images/luovell-mark.webp" alt="">
+        </span>
+        <span>Apache Luovell&trade;</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-controls="site-menu" aria-expanded="false" hidden>菜单</button>
+      <div class="nav-links" id="site-menu">
+        <a href="../../../../zh-cn/docs/" aria-current="location">文档</a>
+        <a href="../../../../zh-cn/blog/">博客</a>
+        <a href="../../../../zh-cn/docs/download/">下载</a>
+        <a href="../../../../zh-cn/community/">社区</a>
+        <details class="nav-dropdown">
+          <summary>ASF</summary>
+          <div class="dropdown-links">
+            <a href="https://www.apache.org/">基金会</a>
+            <a href="https://www.apache.org/licenses/">许可证</a>
+            <a href="https://events.apache.org/">活动</a>
+            <a href="https://privacy.apache.org/policies/privacy-policy-public.html">隐私</a>
+            <a href="https://www.apache.org/security/">安全</a>
+            <a href="https://www.apache.org/foundation/sponsorship.html">赞助</a>
+            <a href="https://www.apache.org/foundation/thanks.html">致谢</a>
+            <a href="https://www.apache.org/foundation/policies/conduct.html">行为准则</a>
+          </div>
+        </details>
+        <details class="nav-dropdown">
+          <summary>语言</summary>
+          <div class="dropdown-links">
+            <a href="../../../../docs/excel/import/" lang="en" hreflang="en">English</a>
+            <a href="../../../../zh-cn/docs/excel/import/" lang="zh-CN" hreflang="zh-CN" aria-current="true">简体中文</a>
+          </div>
+        </details>
+        <a class="nav-github" href="https://github.com/apache/luovell">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <div class="docs-layout">
+    <div class="docs-sidebar" role="navigation" aria-label="文档导航">
+      <p>开始使用</p><ul><li><a href="../../../../zh-cn/docs/">简介</a></li><li><a href="../../../../zh-cn/docs/unified-api/">统一 API 预览</a></li><li><a href="../../../../zh-cn/docs/quick-start/">Excel 快速开始</a></li><li><a href="../../../../zh-cn/docs/download/">下载</a></li></ul><p>Excel</p><ul><li><a href="../../../../zh-cn/docs/excel/">Excel 概览</a></li><li><a href="../../../../zh-cn/docs/excel/import/" aria-current="page">查询与导入</a></li><li><a href="../../../../zh-cn/docs/excel/export/">创建与导出</a></li><li><a href="../../../../zh-cn/docs/excel/templates/">填充 Excel 模板</a></li><li><a href="../../../../zh-cn/docs/excel/editing/">编辑工作簿</a></li><li><a href="../../../../zh-cn/docs/excel/configuration/">属性与配置</a></li><li><a href="../../../../zh-cn/docs/excel/mapping/">Fluent 单元格映射</a></li><li><a href="../../../../zh-cn/docs/excel/csv/">CSV</a></li><li><a href="../../../../zh-cn/docs/excel/other/">其他 Excel 功能</a></li></ul><p>Word</p><ul><li><a href="../../../../zh-cn/docs/word/">Word 模板</a></li></ul><p>PDF</p><ul><li><a href="../../../../zh-cn/docs/pdf/">PDF 转换</a></li></ul><p>参考</p><ul><li><a href="../../../../zh-cn/docs/releases/">发行与升级</a></li><li><a href="../../../../zh-cn/docs/performance/">性能</a></li><li><a href="../../../../zh-cn/docs/faq/">Excel 常见问题</a></li></ul>
+    </div>
+    <details class="docs-mobile-nav">
+      <summary>浏览文档</summary>
+      <div role="navigation" aria-label="文档导航"><p>开始使用</p><ul><li><a href="../../../../zh-cn/docs/">简介</a></li><li><a href="../../../../zh-cn/docs/unified-api/">统一 API 预览</a></li><li><a href="../../../../zh-cn/docs/quick-start/">Excel 快速开始</a></li><li><a href="../../../../zh-cn/docs/download/">下载</a></li></ul><p>Excel</p><ul><li><a href="../../../../zh-cn/docs/excel/">Excel 概览</a></li><li><a href="../../../../zh-cn/docs/excel/import/" aria-current="page">查询与导入</a></li><li><a href="../../../../zh-cn/docs/excel/export/">创建与导出</a></li><li><a href="../../../../zh-cn/docs/excel/templates/">填充 Excel 模板</a></li><li><a href="../../../../zh-cn/docs/excel/editing/">编辑工作簿</a></li><li><a href="../../../../zh-cn/docs/excel/configuration/">属性与配置</a></li><li><a href="../../../../zh-cn/docs/excel/mapping/">Fluent 单元格映射</a></li><li><a href="../../../../zh-cn/docs/excel/csv/">CSV</a></li><li><a href="../../../../zh-cn/docs/excel/other/">其他 Excel 功能</a></li></ul><p>Word</p><ul><li><a href="../../../../zh-cn/docs/word/">Word 模板</a></li></ul><p>PDF</p><ul><li><a href="../../../../zh-cn/docs/pdf/">PDF 转换</a></li></ul><p>参考</p><ul><li><a href="../../../../zh-cn/docs/releases/">发行与升级</a></li><li><a href="../../../../zh-cn/docs/performance/">性能</a></li><li><a href="../../../../zh-cn/docs/faq/">Excel 常见问题</a></li></ul></div>
+    </details>
+    <main id="main-content" class="docs-content">
+      <p class="eyebrow"><a href="../../../../zh-cn/docs/">文档</a> / 查询与导入</p>
+      <h1>查询与导入</h1>
+      
+      <details class="docs-mobile-toc">
+        <summary>本页目录</summary>
+        <ul><li class="toc-level-2"><a href="#读取动态行">读取动态行</a></li><li class="toc-level-2"><a href="#映射为自定义类型">映射为自定义类型</a></li></ul>
+      </details>
+      <h2 id="读取动态行">读取动态行</h2>
+<p>使用 <code>hasHeaderRow: true</code> 时，动态属性名来自首行标题；否则使用列字母。查询返回可枚举结果，适合按行消费。</p>
+<pre><code class="language-csharp">var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
+var rows = importer.Query(&quot;input.xlsx&quot;, hasHeaderRow: true, sheetName: &quot;Sheet1&quot;);
+</code></pre>
+<h2 id="映射为自定义类型">映射为自定义类型</h2>
+<p>调用 <code>Query&lt;T&gt;()</code> 将行映射为对象。使用 <code>QueryAsync()</code> 时，可以通过 <code>await foreach</code> 异步枚举结果。</p>
+
+      <p class="docs-source"><a href="../../../../docs/excel/import/" hreflang="en">查看完整英文参考</a></p>
+      <div class="docs-pagination" role="navigation" aria-label="文档页面">
+        <div>上一篇<br><a href="../../../../zh-cn/docs/excel/">Excel 概览</a></div>
+        <div>下一篇<br><a href="../../../../zh-cn/docs/excel/export/">创建与导出</a></div>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="本页目录">
+      <p>本页目录</p>
+      <ul><li class="toc-level-2"><a href="#读取动态行">读取动态行</a></li><li class="toc-level-2"><a href="#映射为自定义类型">映射为自定义类型</a></li></ul>
+    </aside>
+  </div>
+  <footer class="site-footer">
+    <a class="incubator-mark" href="https://incubator.apache.org/projects/luovell.html">
+      <img src="../../../../images/incubator-ring.png" alt="由 Apache 孵化器支持" width="88" height="88">
+    </a>
+    <div class="footer-links" aria-label="Apache 软件基金会链接">
+      <a href="https://www.apache.org/">基金会</a>
+      <a href="https://events.apache.org/">活动</a>
+      <a href="https://www.apache.org/licenses/">许可证</a>
+      <a href="https://www.apache.org/foundation/sponsorship.html">赞助</a>
+      <a href="https://www.apache.org/security/">安全</a>
+      <a href="https://privacy.apache.org/policies/privacy-policy-public.html">隐私</a>
+      <a href="https://www.apache.org/foundation/thanks.html">致谢</a>
+      <a href="https://www.apache.org/foundation/policies/conduct.html">行为准则</a>
+    </div>
+    <p class="disclaimer">Apache Luovell 是 Apache 软件基金会（ASF）旗下由 Apache 孵化器发起并支持的孵化项目。新加入的项目必须经过孵化，直至评审确认其基础设施、沟通与决策流程达到其他成熟 Apache 项目的标准。孵化状态并不一定反映代码的完整性或稳定性，但表示该项目尚未获得 ASF 的正式认可。</p>
+    <p class="copyright">版权所有 &copy; 2026 Apache 软件基金会，依据 <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 许可证 2.0 版</a>发布。</p>
+    <p class="trademarks">Apache、Apache Luovell、Luovell、Apache 羽毛标志和 Apache 孵化器标志均为 Apache 软件基金会的商标或注册商标。</p>
+  </footer>
+  <script src="../../../../navigation.js" defer></script>
+</body>
+</html>
