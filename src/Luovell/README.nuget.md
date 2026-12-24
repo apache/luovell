@@ -15,11 +15,11 @@ dotnet add package Apache.Luovell --version 0.1.0-incubating
 `Apache.Luovell` provides module entry points in the `Apache.Luovell` namespace:
 
 ```csharp
-using Apache.Luovell;
+using Luovell = Apache.Luovell;
 
-Excel.SaveAs(path, rows);
-Word.SaveAsByTemplate(path, templatePath, values);
-Pdf.ConvertToPdf(inputPath, outputPath);
+Luovell.Excel.SaveAs(path, rows);
+Luovell.Word.SaveAsByTemplate(path, templatePath, values);
+Luovell.Pdf.ConvertToPdf(inputPath, outputPath);
 ```
 
 The existing `MiniExcel`, `MiniExcelV2`, `MiniWord`, and `MiniPdf` APIs are also included. Projects migrating from those packages can keep their existing namespaces, classes, and method calls.

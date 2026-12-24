@@ -4,6 +4,7 @@ using Apache.Luovell;
 using MiniExcelLibs;
 using MiniSoftware;
 using System.Reflection;
+using Luovell = Apache.Luovell;
 
 namespace MiniExcelLib.OpenXml.Tests;
 
@@ -33,6 +34,14 @@ public sealed class LuovellCompatibilityTests
     [Fact]
     public void PdfFacadeCoversLegacyMethods()
         => Assert.Empty(GetMissingMethods(typeof(MiniPdf), typeof(Apache.Luovell.Pdf)));
+
+    [Fact]
+    public void NamespaceAliasKeepsLuovellCallSite()
+    {
+        Assert.Equal(typeof(Apache.Luovell.Excel), typeof(Luovell.Excel));
+        Assert.Equal(typeof(Apache.Luovell.Word), typeof(Luovell.Word));
+        Assert.Equal(typeof(Apache.Luovell.Pdf), typeof(Luovell.Pdf));
+    }
 
     private static IEnumerable<string> GetMissingMethods(Type legacyType, Type facadeType)
     {
