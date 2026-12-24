@@ -58,7 +58,7 @@ internal static class ColumnMappingsProvider
         return SortMappings(mappings);
     }
 
-    private static List<MiniExcelColumnMapping?> SortMappings(List<MiniExcelColumnMapping?> mappings)
+    internal static List<MiniExcelColumnMapping?> SortMappings(List<MiniExcelColumnMapping?> mappings)
     {
         //TODO: need optimize performance
 
@@ -73,8 +73,12 @@ internal static class ColumnMappingsProvider
 
         if (firstDuplicateIndexGroup?.FirstOrDefault() is { } duplicate)
         {
-            var type = duplicate.MemberAccessor.MemberInfo.DeclaringType;
-            throw new InvalidMappingException($"Duplicate column index in type {type?.Name}: {duplicate.ExcelColumnIndex}", type, duplicate.MemberAccessor.MemberInfo);
+            var member = duplicate.MemberAccessor?.MemberInfo;
+            if (member is null)
+                throw new InvalidMappingException($"Duplicate column index: {duplicate.ExcelColumnIndex}", null);
+
+            var type = member.DeclaringType;
+            throw new InvalidMappingException($"Duplicate column index in type {type?.Name}: {duplicate.ExcelColumnIndex}", type, member);
         }
 
         var maxColumnIndex = mappings.Count - 1;

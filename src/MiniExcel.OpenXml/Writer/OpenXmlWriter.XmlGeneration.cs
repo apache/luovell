@@ -14,18 +14,14 @@ internal partial class OpenXmlWriter
     private readonly Dictionary<string, string> _zipContentsMap = [];
     private readonly Dictionary<string, int> _sharedStrings = [];
     
-    private IEnumerable<(SheetDto Sheet, object? Data)> GetSheets()
+    private IEnumerable<(ExcelSheetInfo Sheet, object? Data)> GetSheets()
     {
-        var sheetId = 0;
         if (_value is IDictionary<string, object?> dictionary)
         {
             foreach (var sheet in dictionary)
             {
                 ThrowHelper.ThrowIfInvalidSheetName(sheet.Key);
-                
-                sheetId++;
-                var sheetInfos = GetSheetInfos(sheet.Key);
-                yield return (sheetInfos.ToDto(sheetId), sheet.Value);
+                yield return (GetSheetInfos(sheet.Key), sheet.Value);
             }
 
             yield break;
@@ -35,17 +31,13 @@ internal partial class OpenXmlWriter
         {
             foreach (DataTable dt in dataSet.Tables)
             {
-                sheetId++;
-                var sheetInfos = GetSheetInfos(dt.TableName);
-                yield return (sheetInfos.ToDto(sheetId), dt);
+                yield return (GetSheetInfos(dt.TableName), dt);
             }
 
             yield break;
         }
 
-        sheetId++;
-        var sheetInfo = GetSheetInfos(_sheetName);
-        yield return (sheetInfo.ToDto(sheetId), _value);
+        yield return (GetSheetInfos(_sheetName), _value);
     }
 
     private ExcelSheetInfo GetSheetInfos(string sheetName)
@@ -65,6 +57,7 @@ internal partial class OpenXmlWriter
             return info;
 
         info.ExcelSheetState = dynamicSheet.State;
+        info.DynamicColumns = dynamicSheet.DynamicColumns;
         if (dynamicSheet.Name is not null) 
             info.ExcelSheetName = dynamicSheet.Name;
 

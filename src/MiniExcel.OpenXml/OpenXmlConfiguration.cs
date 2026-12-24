@@ -41,6 +41,16 @@ public class OpenXmlConfiguration : MiniExcelBaseConfiguration
 
     public OpenXmlStyleOptions StyleOptions { get; set; } = new();
     public DynamicExcelSheetAttribute[]? DynamicSheets { get; set; }
+
+    internal OpenXmlConfiguration WithDynamicColumns(DynamicExcelColumn[]? columns)
+    {
+        if (columns is null)
+            return this;
+
+        var configuration = (OpenXmlConfiguration)MemberwiseClone();
+        configuration.DynamicColumns = columns;
+        return configuration;
+    }
     
     /// <summary>
     /// Calculate column widths automatically from each column value.

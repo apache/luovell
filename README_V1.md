@@ -1212,6 +1212,33 @@ We can also use new attribute ExcelSheetAttribute:
    }
 ```
 
+#### 9. Configure dynamic columns per worksheet with SaveAs
+
+The v1 compatibility API accepts `DynamicColumns` on each `DynamicExcelSheetAttribute`. The sheet key matches the original dictionary key. In this example, `Contacts` puts `Name` first under the header `Contact`. `Archive` inherits the workbook header `Full name` and width of 16.
+
+```csharp
+using MiniExcelLib.Core.Attributes;
+using MiniExcelLibs;
+using MiniExcelLibs.Attributes;
+using MiniExcelLibs.OpenXml;
+
+var rows = new[] { new { Id = 7, Name = "Ada" } };
+var sheets = new Dictionary<string, object> { ["Contacts"] = rows, ["Archive"] = rows };
+var configuration = new OpenXmlConfiguration
+{
+    DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Full name", Width = 16 }],
+    DynamicSheets =
+    [
+        new DynamicExcelSheetAttribute("Contacts")
+        {
+            DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Contact", Index = 0, Width = 32 }]
+        }
+    ]
+};
+
+MiniExcel.SaveAs("contacts.xlsx", sheets, configuration: configuration);
+```
+
 ### Add, Delete, Update
 
 #### Add

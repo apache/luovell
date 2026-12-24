@@ -18,6 +18,7 @@ internal class DataTableWriteAdapter(DataTable dataTable, MiniExcelBaseConfigura
         {
             var columnName = _dataTable.Columns[i].Caption;
             var map = ColumnMappingsProvider.GetColumnMappingFromDynamicConfiguration(columnName, _configuration);
+            map.SourceOrdinal = i;
             mappings.Add(map);
         }
         return mappings;
@@ -34,11 +35,13 @@ internal class DataTableWriteAdapter(DataTable dataTable, MiniExcelBaseConfigura
 
     private CellWriteInfo[] GetRowValues(int row, List<MiniExcelColumnMapping> mappings)
     {
-        var result = new List<CellWriteInfo>(mappings.Count);
-        for (int i = 0, column = 1; i < _dataTable.Columns.Count; i++, column++)
+        var result = new CellWriteInfo[mappings.Count];
+        for (var i = 0; i < mappings.Count; i++)
         {
-            result.Add(new CellWriteInfo(_dataTable.Rows[row][i], column, mappings[i]));
+            var map = mappings[i];
+            var value = map is null ? null : _dataTable.Rows[row][map.SourceOrdinal];
+            result[i] = new CellWriteInfo(value, i + 1, map);
         }
-        return result.ToArray();
+        return result;
     }
 }

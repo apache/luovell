@@ -1595,6 +1595,44 @@ var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 exporter.Export(path, sheets, configuration: configuration);
 ```
 
+#### 11. Configure dynamic columns per worksheet
+
+Set `DynamicColumns` on each `DynamicExcelSheetAttribute` to give the same field a different header, position and width on each sheet. Match the original dictionary key or `DataTable.TableName`, even when `Name` changes the tab label. Column indexes start at zero.
+
+```csharp
+using MiniExcelLib;
+using MiniExcelLib.Core.Attributes;
+using MiniExcelLib.OpenXml;
+
+var rows = new[] { new { Id = 7, Name = "Ada" } };
+var sheets = new Dictionary<string, object>
+{
+    ["people"] = rows,
+    ["Owners"] = rows,
+    ["Archive"] = rows
+};
+var configuration = new OpenXmlConfiguration
+{
+    DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Full name", Width = 16 }],
+    DynamicSheets =
+    [
+        new DynamicExcelSheetAttribute("people")
+        {
+            Name = "Contacts",
+            DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Contact", Index = 0, Width = 32 }]
+        },
+        new DynamicExcelSheetAttribute("Owners")
+        {
+            DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Owner", Index = 1, Width = 20 }]
+        }
+    ]
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export("contacts.xlsx", sheets, configuration: configuration);
+```
+
+`Contacts` shows `Contact` in column A and `Owners` shows `Owner` in column B. `Archive` inherits the workbook settings and shows `Full name` in column B. A sheet's array replaces the workbook's entire `DynamicColumns` array. Omit the property or set it to `null` to inherit the workbook settings. Use `[]` to apply the default column mappings for that sheet.
 
 ### Fluent Cell Mapping <a name="docs-mapping" />
 

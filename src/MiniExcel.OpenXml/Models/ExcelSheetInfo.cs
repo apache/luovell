@@ -5,6 +5,7 @@ internal class ExcelSheetInfo
     public object Key { get; set; }
     public string? ExcelSheetName { get; set; }
     public SheetState ExcelSheetState { get; set; }
+    public DynamicExcelColumn[]? DynamicColumns { get; set; }
 
     public SheetDto ToDto(int sheetIndex) => new()
     {

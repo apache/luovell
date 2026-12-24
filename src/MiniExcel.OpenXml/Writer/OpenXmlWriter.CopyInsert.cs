@@ -81,21 +81,17 @@ internal partial class OpenXmlWriter
             }
         }
 
-        int rowsWritten;
+        var newSheetInfo = GetSheetInfos(_sheetName);
         List<string> entriesToIgnoreOnCopy = [..EntriesToIgnoreOnCopy];
 
         if (existingSheetDto is null)
         {
             _currentSheetIndex = (int)rels.Max(m => m.Id) + 1;
-            var newSheetInfoDto = GetSheetInfos(_sheetName).ToDto(_currentSheetIndex);
-            _sheets.Add(newSheetInfoDto);
-         
-            rowsWritten = await CreateSheetXmlAsync(_value, newSheetInfoDto.Path, progress, cancellationToken).ConfigureAwait(false);
+            _sheets.Add(newSheetInfo.ToDto(_currentSheetIndex));
         }
         else
         {
             _currentSheetIndex = existingSheetDto.SheetIdx;
-            rowsWritten = await CreateSheetXmlAsync(_value, existingSheetDto.Path, progress, cancellationToken).ConfigureAwait(false);
             entriesToIgnoreOnCopy.AddRange([
                 ExcelFileNames.Worksheet(_currentSheetIndex),
                 ExcelFileNames.SheetRels(_currentSheetIndex),
@@ -104,6 +100,7 @@ internal partial class OpenXmlWriter
             ]);
         }
 
+        var rowsWritten = await CreateSheetXmlAsync(_value, newSheetInfo, progress, cancellationToken).ConfigureAwait(false);
         foreach (var entry in _oldArchive.Entries.ExceptBy(entriesToIgnoreOnCopy, e => e.FullName, StringComparer.InvariantCultureIgnoreCase))
         {
             await CopyEntryAsync(entry, cancellationToken).ConfigureAwait(false);

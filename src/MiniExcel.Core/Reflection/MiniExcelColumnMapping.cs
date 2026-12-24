@@ -6,6 +6,7 @@ namespace MiniExcelLib.Core.Reflection;
 public class MiniExcelColumnMapping
 {
     public object Key { get; set; }
+    internal int SourceOrdinal { get; set; }
     public MiniExcelMemberAccessor MemberAccessor { get; set; }
     public Type ExcludeNullableType { get; set; }
     public bool Nullable { get; internal set; }
