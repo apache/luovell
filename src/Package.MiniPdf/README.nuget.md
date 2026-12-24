@@ -14,7 +14,7 @@ Existing projects can replace the `MiniPdf` PackageReference with `Apache.Luovel
 
 ## Compatibility period
 
-New `MiniPdf` compatibility package versions are planned for the next three Luovell releases. Calls to the legacy APIs produce C# obsolete warnings directing users to `Apache.Luovell.Luovell.Pdf`. After the compatibility period, previously published versions will remain available, but no new `MiniPdf` compatibility package versions will be published.
+New `MiniPdf` compatibility package versions are planned for the next three Luovell releases. Calls to the legacy APIs produce C# obsolete warnings directing users to `Apache.Luovell.Pdf`. After the compatibility period, previously published versions will remain available, but no new `MiniPdf` compatibility package versions will be published.
 
 ## Incubation disclaimer
 

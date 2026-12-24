@@ -14,7 +14,7 @@ Existing projects can replace the `MiniWord` PackageReference with `Apache.Luove
 
 ## Compatibility period
 
-New `MiniWord` compatibility package versions are planned for the next three Luovell releases. Calls to the legacy APIs produce C# obsolete warnings directing users to `Apache.Luovell.Luovell.Word`. After the compatibility period, previously published versions will remain available, but no new `MiniWord` compatibility package versions will be published.
+New `MiniWord` compatibility package versions are planned for the next three Luovell releases. Calls to the legacy APIs produce C# obsolete warnings directing users to `Apache.Luovell.Word`. After the compatibility period, previously published versions will remain available, but no new `MiniWord` compatibility package versions will be published.
 
 ## Incubation disclaimer
 

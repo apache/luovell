@@ -20,19 +20,19 @@ public sealed class LuovellCompatibilityTests
 
     [Fact]
     public void ExcelFacadeCoversLegacyMethods()
-        => Assert.Empty(GetMissingMethods(typeof(MiniExcel), typeof(Luovell.Excel)));
+        => Assert.Empty(GetMissingMethods(typeof(MiniExcel), typeof(Apache.Luovell.Excel)));
 
     [Fact]
     public void ExcelFacadeCoversMiniExcelV2Providers()
-        => Assert.Empty(GetMissingFields(typeof(MiniExcelV2), typeof(Luovell.Excel)));
+        => Assert.Empty(GetMissingFields(typeof(MiniExcelV2), typeof(Apache.Luovell.Excel)));
 
     [Fact]
     public void WordFacadeCoversLegacyMethods()
-        => Assert.Empty(GetMissingMethods(typeof(MiniWord), typeof(Luovell.Word)));
+        => Assert.Empty(GetMissingMethods(typeof(MiniWord), typeof(Apache.Luovell.Word)));
 
     [Fact]
     public void PdfFacadeCoversLegacyMethods()
-        => Assert.Empty(GetMissingMethods(typeof(MiniPdf), typeof(Luovell.Pdf)));
+        => Assert.Empty(GetMissingMethods(typeof(MiniPdf), typeof(Apache.Luovell.Pdf)));
 
     private static IEnumerable<string> GetMissingMethods(Type legacyType, Type facadeType)
     {

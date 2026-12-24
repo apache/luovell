@@ -170,7 +170,7 @@ public sealed class MiniPdfMissingFont
 /// Main entry point for MiniPdf operations.
 /// Provides simple methods for converting files to PDF format.
 /// </summary>
-[Obsolete("MiniPdf is retained for compatibility and will stop receiving compatibility releases after the next three Luovell releases. Use Apache.Luovell.Luovell.Pdf instead.")]
+[Obsolete("MiniPdf is retained for compatibility and will stop receiving compatibility releases after the next three Luovell releases. Use Apache.Luovell.Pdf instead.")]
 public static class MiniPdf
 {
     private static readonly List<(string Name, byte[] Data)> _registeredFonts = new();

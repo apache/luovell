@@ -32,17 +32,17 @@ Install the unified package when you need one or more modules:
 dotnet add package Apache.Luovell
 ```
 
-The package exposes the `Apache.Luovell` namespace and a unified `Luovell` entry point:
+The package exposes module entry points in the `Apache.Luovell` namespace:
 
 ```csharp
 using Apache.Luovell;
 
-Luovell.Excel.SaveAs("data.xlsx", rows);
-Luovell.Word.SaveAsByTemplate("report.docx", "template.docx", values);
-Luovell.Pdf.ConvertToPdf("report.docx", "report.pdf");
+Excel.SaveAs("data.xlsx", rows);
+Word.SaveAsByTemplate("report.docx", "template.docx", values);
+Pdf.ConvertToPdf("report.docx", "report.pdf");
 ```
 
-`Apache.Luovell` also preserves the existing `MiniExcel`, `MiniWord`, and `MiniPdf` classes and methods, so existing source code does not need broad renames. The old APIs are marked with C# obsolete warnings that guide users to `Luovell.Excel`, `Luovell.Word`, and `Luovell.Pdf`. The legacy package IDs remain as compatibility packages for the next three Luovell releases. Previously published compatibility versions will remain available after that period.
+`Apache.Luovell` also preserves the existing `MiniExcel`, `MiniWord`, and `MiniPdf` classes and methods, so existing source code does not need broad renames. The old APIs are marked with C# obsolete warnings that guide users to `Excel`, `Word`, and `Pdf`. The legacy package IDs remain as compatibility packages for the next three Luovell releases. Previously published compatibility versions will remain available after that period.
 
 ## Word module
 
@@ -57,7 +57,7 @@ using System.Collections.Generic;
 using Apache.Luovell;
 
 var values = new Dictionary<string, object> { ["title"] = "Monthly report" };
-Luovell.Word.SaveAsByTemplate("report.docx", "template.docx", values);
+Word.SaveAsByTemplate("report.docx", "template.docx", values);
 ```
 
 The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) covers template tags for images, hyperlinks, and repeating data, as well as file and stream inputs and outputs.
@@ -73,9 +73,9 @@ dotnet add package Apache.Luovell
 ```csharp
 using Apache.Luovell;
 
-Luovell.Pdf.ConvertToPdf("workbook.xlsx", "workbook.pdf");
-Luovell.Pdf.ConvertToPdf("report.docx", "report.pdf");
-Luovell.Pdf.ConvertToPdf("slides.pptx", "slides.pdf");
+Pdf.ConvertToPdf("workbook.xlsx", "workbook.pdf");
+Pdf.ConvertToPdf("report.docx", "report.pdf");
+Pdf.ConvertToPdf("slides.pptx", "slides.pdf");
 ```
 
 See the [PDF module .NET guide](https://github.com/mini-software/MiniPdf/blob/main/documents/README.nuget.md) for stream conversion, worksheet selection, and page layout options. The [full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) also covers the command-line tool.
