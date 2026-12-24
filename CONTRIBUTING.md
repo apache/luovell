@@ -39,9 +39,21 @@ dotnet test Luovell.slnx --no-restore
 - Run the relevant build and tests before submitting
 - Reference the related issue in the pull request description
 
-Pull requests are reviewed by project committers and contributors. Review
-feedback should be addressed in follow-up commits unless the repository policy
-requires another approach.
+PRs targeting `master` have no fixed minimum approval count. Maintainers can
+request reviewers directly on GitHub and should seek review for high-impact
+changes, including public API changes, architecture changes, and breaking
+changes. Existing branch protections still apply.
+
+## Test dependencies
+
+The default solution and regular tests do not reference EPPlus or NPOI.
+OpenXML regression tests use ClosedXML 0.105.0 under the MIT license and
+Microsoft.Data.Sqlite 10.0.16 under the MIT license. The SQLite transitive
+dependencies include SQLitePCLRaw 2.1.14 under the Apache 2.0 license and a
+public-domain SQLite engine.
+
+These declarations describe pinned test dependencies rather than a blanket
+compliance assessment of every transitive dependency or test fixture.
 
 ## AI-assisted contributions
 
