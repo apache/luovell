@@ -1,6 +1,8 @@
 using System.Drawing;
 using System.Xml.Linq;
 using MiniExcelLib.OpenXml.Charts;
+using MiniExcelLib.OpenXml.Picture;
+using MiniExcelLib.Tests.Common.Utils;
 using static MiniExcelLib.OpenXml.Tests.Charts.ChartPackage;
 
 namespace MiniExcelLib.OpenXml.Tests.Charts;
@@ -65,18 +67,27 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
         return chart;
     }
 
-    private async Task<MemoryStream> ExportAsync(OpenXmlChart chart)
+    private Task<MemoryStream> ExportAsync(OpenXmlChart chart) => ExportAsync(new Dictionary<string, object>
     {
-        var sheets = new Dictionary<string, object>
-        {
-            ["Raw"] = Readings,
-            ["Speed Graph"] = new OpenXmlChartSheet(chart)
-        };
+        ["Raw"] = Readings,
+        ["Speed Graph"] = new OpenXmlChartSheet(chart)
+    });
 
+    private async Task<MemoryStream> ExportAsync(Dictionary<string, object> sheets)
+    {
         var stream = new MemoryStream();
         await _exporter.ExportAsync(stream, sheets);
         stream.Position = 0;
         return stream;
+    }
+
+    // A chart sheet first, then data sheets
+    private Task<MemoryStream> ExportChartFirstAsync(params string[] dataSheets)
+    {
+        var sheets = new Dictionary<string, object> { ["Speed Graph"] = new OpenXmlChartSheet(SpeedChart()) };
+        foreach (var name in dataSheets)
+            sheets[name] = Readings;
+        return ExportAsync(sheets);
     }
 
     [Fact]
@@ -222,6 +233,113 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
         using var output = new MemoryStream();
 
         await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.CopyAndAddSheetAsync(stream, output, new OpenXmlChartSheet(SpeedChart()), sheetName: "Another"));
+    }
+
+    [Fact]
+    public async Task OverwritingAChartSheetIsRejectedAsync()
+    {
+        using var stream = await ExportAsync(SpeedChart());
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.InsertSheetAsync(stream, Readings, sheetName: "Speed Graph", overwriteSheet: true));
+    }
+
+    [Fact]
+    public async Task OverwritingAChartSheetInACopyIsRejectedAsync()
+    {
+        using var stream = await ExportAsync(SpeedChart());
+        using var output = new MemoryStream();
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.CopyAndAddSheetAsync(stream, output, Readings, sheetName: "Speed Graph", overwriteSheet: true));
+    }
+
+    [Fact]
+    public async Task QueryWithoutASheetNameSkipsTheChartSheetAsync()
+    {
+        using var stream = await ExportChartFirstAsync("A", "B");
+
+        var rows = await _importer.QueryAsync(stream, hasHeaderRow: true).ToListAsync();
+
+        Assert.Equal(6.5, (double)rows[2].Speed);
+    }
+
+    [Fact]
+    public async Task QueryingAChartSheetByNameIsRejectedAsync()
+    {
+        using var stream = await ExportAsync(SpeedChart());
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _importer.QueryAsync(stream, sheetName: "Speed Graph").ToListAsync().AsTask());
+        Assert.Contains("chart sheet", exception.Message);
+    }
+
+    [Fact]
+    public async Task DataTableWithoutASheetNameSkipsTheChartSheetAsync()
+    {
+        using var stream = await ExportChartFirstAsync("Data");
+
+        var table = await _importer.QueryAsDataTableAsync(stream);
+
+        Assert.Equal("Data", table.TableName);
+        Assert.Equal(3, table.Rows.Count);
+    }
+
+    [Fact]
+    public async Task DataReaderSkipsTheChartSheetAsync()
+    {
+        using var stream = await ExportAsync(SpeedChart());
+        await using var reader = await _importer.GetAsyncDataReader(stream, hasHeaderRow: true);
+
+        var rows = 0;
+        while (await reader.ReadAsync())
+            rows++;
+
+        Assert.Equal(3, rows);
+        Assert.False(await reader.NextResultAsync());
+    }
+
+    [Fact]
+    public async Task CommentsWithoutASheetNameSkipTheChartSheetAsync()
+    {
+        using var stream = await ExportChartFirstAsync("Data");
+
+        var comments = await _importer.RetrieveCommentsAsync(stream);
+
+        Assert.Equal("Data", comments.SheetName);
+    }
+
+    [Fact]
+    public async Task PictureWithoutASheetNameGoesOnTheFirstDataSheetAsync()
+    {
+        using var stream = await ExportChartFirstAsync("Data");
+        var picture = new MiniExcelPicture { ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")), CellAddress = "C3" };
+
+        await MiniExcelV2.Templaters.GetOpenXmlTemplater().AddPictureAsync(stream, images: picture);
+
+        // AddPicture closes the stream, which still gives its bytes
+        using var archive = new ZipArchive(new MemoryStream(stream.ToArray()), ZipArchiveMode.Read);
+        using var reader = new StreamReader(archive.GetEntry("xl/worksheets/sheet2.xml")!.Open());
+        Assert.Contains("drawing", await reader.ReadToEndAsync());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task MajorUnitMustBePositiveAsync(double majorUnit)
+    {
+        var chart = SpeedChart();
+        chart.YAxis.MajorUnit = majorUnit;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ExportAsync(chart));
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(10)]
+    public async Task AxisMinimumMustBeBelowTheMaximumAsync(double minimum)
+    {
+        var chart = SpeedChart();
+        chart.YAxis.Minimum = minimum;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ExportAsync(chart));
     }
 
     [Theory]
