@@ -140,6 +140,7 @@ function documentHtml({ path, title, description, active, body, docs = false, ch
   <meta name="description" content="${escape(description)}">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>${escape(title)} | Apache Luovell${chinese ? '（孵化中）' : ' (incubating)'}</title>
+  <link rel="icon" href="${base}favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="alternate" hreflang="en" href="${base}${path}">
   <link rel="alternate" hreflang="zh-CN" href="${base}zh-cn/${path}">
   <link rel="stylesheet" href="${base}styles.css">
