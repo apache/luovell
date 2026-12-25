@@ -128,9 +128,26 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                 Name = sheet.Name,
                 SheetIdx = (int)sheet.Id,
                 State = sheet.State,
-                IsChartSheet = sheet.Path?.Contains("chartsheets/") is true
+                IsChartSheet = sheet.IsChartSheet
             })
         );
+    }
+
+    // The existing sheet with the name being inserted, which is overwritten, or null for a new sheet
+    private SheetDto? GetSheetToOverwrite(bool overwriteSheet)
+    {
+        var existingSheetDto = _sheets.SingleOrDefault(s => s.Name == _sheetName);
+        if (existingSheetDto is null)
+            return null;
+
+        if (!overwriteSheet)
+            throw new InvalidOperationException($"Sheet \"{_sheetName}\" already exists");
+
+        // A chart sheet's part, relationships and content type differ from a worksheet's
+        if (existingSheetDto.IsChartSheet)
+            throw new NotSupportedException($"Sheet \"{_sheetName}\" is a chart sheet, which can't be overwritten with data");
+
+        return existingSheetDto;
     }
 
     [CreateSyncVersion]
@@ -154,9 +171,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
 
         AddExistingSheets(rels);
 
-        var existingSheetDto = _sheets.SingleOrDefault(s => s.Name == _sheetName);
-        if (existingSheetDto is not null && !overwriteSheet)
-            throw new InvalidOperationException($"Sheet \"{_sheetName}\" already exists");
+        var existingSheetDto = GetSheetToOverwrite(overwriteSheet);
 
         // GenerateStylesXml must be invoked after validating the overwritesheet parameter to avoid unnecessary style changes.
         var styleBuilder = await GetSheetStyleBuilderAsync(cancellationToken).ConfigureAwait(false);

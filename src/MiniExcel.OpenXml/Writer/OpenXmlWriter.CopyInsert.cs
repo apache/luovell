@@ -56,9 +56,7 @@ internal partial class OpenXmlWriter
 
         AddExistingSheets(rels);
 
-        var existingSheetDto = _sheets.SingleOrDefault(s => s.Name == _sheetName);
-        if (existingSheetDto is not null && !overwriteSheet)
-            throw new InvalidOperationException($"Sheet \"{_sheetName}\" already exists");
+        var existingSheetDto = GetSheetToOverwrite(overwriteSheet);
 
         var sheetStylesBuilderUtils = await CopySheetStylesAndGetBuilderUtilsAsync(cancellationToken).ConfigureAwait(false);
         await using var disposableSheetStylesBuilderUtils = sheetStylesBuilderUtils.ConfigureAwait(false);
