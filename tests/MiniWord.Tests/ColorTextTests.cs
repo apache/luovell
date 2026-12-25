@@ -80,22 +80,35 @@ public class ColorTextTests
         Assert.Equal("visible", document.MainDocumentPart!.Document.InnerText);
         Assert.Empty(new OpenXmlValidator().Validate(document));
     }
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ACollectionFollowingColoredTextStaysAfterIt(bool useAsync)
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public async Task CollectionsKeepTheirPositionRelativeToColoredText(
+        bool wordsFirst, bool useAsync, bool multipleWords)
     {
-        var template = WordTemplate.Create(new Paragraph(new Run(
-            new Text("{{Color}}"), new Text("{{Words}}"))));
+        var words = new Text("{{Words}}");
+        var color = new Text("{{Color}}");
+        var template = WordTemplate.Create(new Paragraph(
+            wordsFirst ? new Run(words, color) : new Run(color, words)));
         var bytes = await WordTemplate.Render(template, new
         {
             Color = new MiniWordColorText { Text = "red", FontColor = "#ff0000" },
-            Words = new[] { "word" }
+            Words = multipleWords ? new[] { "word", "next" } : new[] { "word" }
         }, useAsync);
         using var stream = new MemoryStream(bytes);
         using var document = WordprocessingDocument.Open(stream, false);
-        Assert.Equal("redword", document.MainDocumentPart!.Document.InnerText);
+        var elements = document.MainDocumentPart!.Document.Descendants()
+            .Where(e => e is Text or Break)
+            .Select(e => e is Break ? "\n" : e.InnerText);
+        var expectedWords = multipleWords ? "word\nnext" : "word";
+        Assert.Equal(wordsFirst ? expectedWords + "red" : "red" + expectedWords, string.Concat(elements));
         Assert.Empty(new OpenXmlValidator().Validate(document));
     }
-
 }
