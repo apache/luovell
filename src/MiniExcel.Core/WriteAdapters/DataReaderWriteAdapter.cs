@@ -12,7 +12,7 @@ internal class DataReaderWriteAdapter(IDataReader reader, MiniExcelBaseConfigura
     }
 
     public List<MiniExcelColumnMapping> GetColumns() =>
-        ColumnMappingsProvider.GetTabularMappings(_reader.FieldCount, _reader.GetName, _configuration, _configuration.DynamicColumnFirst);
+        ColumnMappingsProvider.GetColumnMappingsByOrdinal(_reader.FieldCount, _reader.GetName, _configuration, _configuration.DynamicColumnFirst);
 
     public IEnumerable<CellWriteInfo[]> GetRows(List<MiniExcelColumnMapping> mappings, CancellationToken cancellationToken = default)
     {

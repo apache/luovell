@@ -19,7 +19,7 @@ public class MemberAccessorCacheTests
         public string City { get; set; } = "Rome";
     }
 
-    // Some members have an explicit index, the others get theirs from SortMappings, which writes it onto the mapping.
+    // Some members have an explicit index, the others get theirs from ArrangeColumnMappings, which writes it onto the mapping.
     public class PartlyIndexed
     {
         [MiniExcelColumnIndex(3)] public string D { get; set; } = "d";
@@ -125,7 +125,7 @@ public class MemberAccessorCacheTests
             DynamicColumns = [new DynamicExcelColumn("City") { Index = 0 }]
         };
 
-        // SortMappings writes Name = 1 and Age = 2 onto the mappings of the first call
+        // ArrangeColumnMappings writes Name = 1 and Age = 2 onto the mappings of the first call
         Assert.Equal(["City", "Name", "Age"], Headers(rows, cityFirst));
         Assert.Equal(["Name", "Age", "City"], Headers(rows));
         Assert.Equal(["City", "Name", "Age"], Headers(rows, cityFirst));
@@ -321,7 +321,7 @@ public class MemberAccessorCacheTests
         Assert.NotSame(first[0], second[0]);
         Assert.Same(first[0]!.MemberAccessor, second[0]!.MemberAccessor);
 
-        // SortMappings writes the index onto the mapping; one call must not see what another did
+        // ArrangeColumnMappings writes the index onto the mapping; one call must not see what another did
         first[0]!.ExcelColumnIndex = 99;
         first[0]!.ExcelColumnName = "changed";
         Assert.True(ColumnMappingsProvider.TryGetColumnMappings(typeof(Person), configuration, out var third));

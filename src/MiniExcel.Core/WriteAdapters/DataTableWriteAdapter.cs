@@ -12,7 +12,7 @@ internal class DataTableWriteAdapter(DataTable dataTable, MiniExcelBaseConfigura
     }
 
     public List<MiniExcelColumnMapping> GetColumns() =>
-        ColumnMappingsProvider.GetTabularMappings(_dataTable.Columns.Count, i => _dataTable.Columns[i].Caption, _configuration);
+        ColumnMappingsProvider.GetColumnMappingsByOrdinal(_dataTable.Columns.Count, i => _dataTable.Columns[i].Caption, _configuration);
 
     public IEnumerable<CellWriteInfo[]> GetRows(List<MiniExcelColumnMapping> mappings, CancellationToken cancellationToken = default)
     {

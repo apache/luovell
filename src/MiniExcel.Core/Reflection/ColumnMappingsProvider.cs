@@ -55,10 +55,10 @@ internal static class ColumnMappingsProvider
         if (mappings.Count == 0)
             throw new InvalidMappingException($"{type.Name} must contain at least one mappable property or field.", type);
 
-        return SortMappings(mappings);
+        return ArrangeColumnMappings(mappings);
     }
 
-    private static List<MiniExcelColumnMapping?> SortMappings(List<MiniExcelColumnMapping?> mappings)
+    private static List<MiniExcelColumnMapping?> ArrangeColumnMappings(List<MiniExcelColumnMapping?> mappings)
     {
         //TODO: need optimize performance
 
@@ -176,7 +176,7 @@ internal static class ColumnMappingsProvider
             SetDictionaryColumnInfo(mappings, key, configuration);
         }
         
-        return SortMappings(mappings);
+        return ArrangeColumnMappings(mappings);
     }
 
     private static void SetDictionaryColumnInfo(List<MiniExcelColumnMapping?> mappings, object key, MiniExcelBaseConfiguration configuration)
@@ -255,7 +255,7 @@ internal static class ColumnMappingsProvider
         typeof(IDictionary<string, object>).IsAssignableFrom(type) ||
         typeof(IDictionary).IsAssignableFrom(type);
 
-    internal static List<MiniExcelColumnMapping> GetTabularMappings(int count, Func<int, string> getName,
+    internal static List<MiniExcelColumnMapping> GetColumnMappingsByOrdinal(int count, Func<int, string> getName,
         MiniExcelBaseConfiguration configuration, bool selectedOnly = false)
     {
         var mappings = new List<MiniExcelColumnMapping?>(count);
@@ -272,7 +272,7 @@ internal static class ColumnMappingsProvider
             mappings.Add(mapping);
         }
 
-        return SortMappings(mappings)!;
+        return ArrangeColumnMappings(mappings)!;
     }
 
     private static MiniExcelColumnMapping GetColumnMappingFromDynamicConfiguration(string columnName, DynamicExcelColumn? dynamicColumn)
