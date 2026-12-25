@@ -399,7 +399,15 @@ internal partial class OpenXmlWriter
         return drawing.ToString();
     }
 
-    private static readonly Regex TableNameRegex = new(@"^[A-Za-z_\][A-Za-z0-9_.]*$");
+    private static readonly Regex TableNameRegex = new(@"^[A-Za-z_\\][A-Za-z0-9_.]{0,254}$");
+
+    // Names that Excel reads as R1C1 references, such as R, C, RC, R5 and R1C1
+    private static readonly Regex R1C1ReferenceRegex = new(@"^(R\d*C?\d*|C\d*)$", RegexOptions.IgnoreCase);
+
+    private static bool IsValidTableName(string name)
+        => TableNameRegex.IsMatch(name)
+           && !R1C1ReferenceRegex.IsMatch(name)
+           && !CellReferenceConverter.TryParseCellReference(name, out _, out _);
 
     private string? GetTableXml(OpenXmlTableOptions options, List<MiniExcelColumnMapping?> mappings, int maxRowIndex, int maxColumnIndex)
     {
@@ -422,7 +430,7 @@ internal partial class OpenXmlWriter
         var name = options.Name is null ? $"Table{_currentSheetIndex}"
             : _currentSheetIndex == 1 ? options.Name
             : $"{options.Name}{_currentSheetIndex}";
-        if (!TableNameRegex.IsMatch(name))
+        if (!IsValidTableName(name))
             throw new ArgumentException($"'{name}' is not a valid table name");
 
         // A table needs at least one data row, so a header without data takes in the empty row below it
