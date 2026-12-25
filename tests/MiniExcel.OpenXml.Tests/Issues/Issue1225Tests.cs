@@ -15,6 +15,53 @@ public class Issue1225Tests
     private readonly OpenXmlExporter _excelExporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 
     [Theory]
+    [InlineData("reader")]
+    [InlineData("table")]
+    [InlineData("poco")]
+    [InlineData("dictionary")]
+    public async Task OutputLayoutPreservesHiddenColumnsAndIndexGaps(string source)
+    {
+        using var path = AutoDeletingPath.Create();
+        using var table = new DataTable();
+        table.Columns.Add("Id");
+        table.Columns.Add("Secret");
+        table.Columns.Add("Name");
+        table.Rows.Add("1", "private", "Ada");
+        using var reader = table.CreateDataReader();
+        object values = source switch
+        {
+            "reader" => reader,
+            "table" => table,
+            "poco" => new[] { new { Id = "1", Secret = "private", Name = "Ada" } },
+            _ => new[] { new Dictionary<string, object> { ["Id"] = "1", ["Secret"] = "private", ["Name"] = "Ada" } }
+        };
+        var configuration = new OpenXmlConfiguration
+        {
+            DynamicColumns =
+            [
+                new DynamicExcelColumn("Id") { Index = 2, Width = 20 },
+                new DynamicExcelColumn("Secret") { Ignore = true, Index = 4, Width = 40 },
+                new DynamicExcelColumn("Name") { Hidden = true, Width = 15 }
+            ],
+            AutoFilter = true,
+            FastMode = true,
+            EnableAutoWidth = true,
+            EnableWriteNullValueCell = false
+        };
+
+        await _excelExporter.ExportAsync(path.FilePath, values, configuration: configuration);
+
+        var sheet = LoadSheet(path.FilePath);
+        Assert.Equal("A1:C2", sheet.Descendants(Ns + "dimension").Single().Attribute("ref")?.Value);
+        Assert.Equal("A1:C2", sheet.Descendants(Ns + "autoFilter").Single().Attribute("ref")?.Value);
+        Assert.Equal(["1", "0", "0"], sheet.Descendants(Ns + "col").Select(c => c.Attribute("hidden")?.Value));
+        var widths = ReadWidths(path.FilePath);
+        Assert.Equal((1, 15d), widths[0]);
+        Assert.Equal((3, 20d), widths[2]);
+        Assert.Equal([["A1=Name", "C1=Id"], ["A2=Ada", "B2=", "C2=1"]], ReadCells(path.FilePath));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task IgnoredDataTableColumnIsLeftOutOfHeaderAndRows(bool useAsync)
@@ -55,15 +102,17 @@ public class Issue1225Tests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task IgnoredDataTableColumnWithAutoWidthAndFastModeGivesReadableFile(bool useAsync)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task IgnoredColumnWithAutoWidthAndFastModeGivesReadableFile(bool useAsync, bool useReader)
     {
         using var path = AutoDeletingPath.Create();
         var configuration = GetIssueConfiguration();
         configuration.EnableAutoWidth = true;
         configuration.FastMode = true;
-        await ExportAsync(path.FilePath, configuration, useAsync);
+        await ExportAsync(path.FilePath, configuration, useAsync, useReader);
 
         var rows = _excelImporter.Query(path.FilePath, hasHeaderRow: true).Cast<IDictionary<string, object>>().ToList();
         Assert.Equal(2, rows.Count);
@@ -142,7 +191,7 @@ public class Issue1225Tests
         AutoFilter = true
     };
 
-    private async Task ExportAsync(string path, OpenXmlConfiguration configuration, bool useAsync)
+    private async Task ExportAsync(string path, OpenXmlConfiguration configuration, bool useAsync, bool useReader = false)
     {
         using var table = new DataTable();
         table.Columns.Add("Column1", typeof(string));
@@ -151,9 +200,11 @@ public class Issue1225Tests
         table.Rows.Add("A00", "B01", "C02");
         table.Rows.Add("A01", "B02", "C03");
 
+        using var reader = useReader ? table.CreateDataReader() : null;
+        object source = useReader ? reader! : table;
         var rowsWritten = useAsync
-            ? await _excelExporter.ExportAsync(path, table, configuration: configuration)
-            : _excelExporter.Export(path, table, configuration: configuration);
+            ? await _excelExporter.ExportAsync(path, source, configuration: configuration)
+            : _excelExporter.Export(path, source, configuration: configuration);
 
         Assert.Equal([2], rowsWritten);
     }

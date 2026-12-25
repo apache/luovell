@@ -73,6 +73,9 @@ internal static class ColumnMappingsProvider
 
         if (firstDuplicateIndexGroup?.FirstOrDefault() is { } duplicate)
         {
+            if (duplicate.MemberAccessor is null)
+                throw new InvalidMappingException($"Duplicate column index: {duplicate.ExcelColumnIndex}", null);
+
             var type = duplicate.MemberAccessor.MemberInfo.DeclaringType;
             throw new InvalidMappingException($"Duplicate column index in type {type?.Name}: {duplicate.ExcelColumnIndex}", type, duplicate.MemberAccessor.MemberInfo);
         }
@@ -252,7 +255,27 @@ internal static class ColumnMappingsProvider
         typeof(IDictionary<string, object>).IsAssignableFrom(type) ||
         typeof(IDictionary).IsAssignableFrom(type);
 
-    internal static MiniExcelColumnMapping GetColumnMappingFromDynamicConfiguration(string columnName, MiniExcelBaseConfiguration configuration)
+    internal static List<MiniExcelColumnMapping> GetTabularMappings(int count, Func<int, string> getName,
+        MiniExcelBaseConfiguration configuration, bool selectedOnly = false)
+    {
+        var mappings = new List<MiniExcelColumnMapping?>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var name = getName(i);
+            var column = configuration.DynamicColumns?.SingleOrDefault(c =>
+                string.Equals(c.Key, name, StringComparison.OrdinalIgnoreCase));
+            if (column?.Ignore is true || (selectedOnly && column is null))
+                continue;
+
+            var mapping = GetColumnMappingFromDynamicConfiguration(name, column);
+            mapping.SourceOrdinal = i;
+            mappings.Add(mapping);
+        }
+
+        return SortMappings(mappings)!;
+    }
+
+    private static MiniExcelColumnMapping GetColumnMappingFromDynamicConfiguration(string columnName, DynamicExcelColumn? dynamicColumn)
     {
         var member = new MiniExcelColumnMapping
         {
@@ -260,17 +283,10 @@ internal static class ColumnMappingsProvider
             Key = columnName
         };
 
-        if (configuration.DynamicColumns is null or [])
-            return member;
-
-        var dynamicColumn = configuration.DynamicColumns
-            .SingleOrDefault(col => string.Equals(col.Key, columnName, StringComparison.OrdinalIgnoreCase));
-            
         if (dynamicColumn is null)
             return member;
 
         member.Nullable = true;
-        member.ExcelIgnoreColumn = dynamicColumn.Ignore;
         member.ExcelHiddenColumn = dynamicColumn.Hidden;
         member.ExcelColumnType = dynamicColumn.Type;
         member.ExcelColumnWidth = dynamicColumn.Width;
