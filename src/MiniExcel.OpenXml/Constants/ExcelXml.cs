@@ -132,7 +132,7 @@ internal static class ExcelXml
 
         sb.Append($"""<tableColumns count="{columnNames.Count}">""");
         for (var i = 0; i < columnNames.Count; i++)
-            sb.Append($"""<tableColumn id="{i + 1}" name="{XmlHelper.EncodeXml(columnNames[i])}" />""");
+            sb.Append($"""<tableColumn id="{i + 1}" name="{XmlHelper.EncodeXmlAttribute(columnNames[i])}" />""");
         sb.Append("</tableColumns>");
 
         sb.Append($"""<tableStyleInfo name="{XmlHelper.EncodeXml(options.Style)}" showFirstColumn="{Flag(options.ShowFirstColumn)}" showLastColumn="{Flag(options.ShowLastColumn)}" showRowStripes="{Flag(options.ShowRowStripes)}" showColumnStripes="{Flag(options.ShowColumnStripes)}" />""");

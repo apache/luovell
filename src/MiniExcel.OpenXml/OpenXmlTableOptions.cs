@@ -10,7 +10,7 @@ namespace MiniExcelLib.OpenXml;
 public class OpenXmlTableOptions
 {
     /// <summary>
-    /// The table name. The first sheet's table gets this name and later sheets append their sheet number.
+    /// The table name. The first sheet's table gets this name and later sheets append an underscore and their sheet number, as in Welds_2.
     /// Defaults to Table1, Table2 and so on.
     /// </summary>
     public string? Name { get; set; }

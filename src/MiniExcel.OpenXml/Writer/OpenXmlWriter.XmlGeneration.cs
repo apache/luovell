@@ -515,10 +515,11 @@ internal partial class OpenXmlWriter
     // Names that Excel reads as R1C1 references, such as R, C, RC, R5 and R1C1
     private static readonly Regex R1C1ReferenceRegex = new(@"^(R\d*C?\d*|C\d*)$", RegexOptions.IgnoreCase);
 
-    private static bool IsValidTableName(string name)
-        => TableNameRegex.IsMatch(name)
-           && !R1C1ReferenceRegex.IsMatch(name)
-           && !CellReferenceConverter.TryParseCellReference(name, out _, out _);
+    private static void ThrowIfInvalidTableName(string name)
+    {
+        if (!TableNameRegex.IsMatch(name) || R1C1ReferenceRegex.IsMatch(name) || CellReferenceConverter.TryParseCellReference(name, out _, out _))
+            throw new ArgumentException($"'{name}' is not a valid table name");
+    }
 
     private string? GetTableXml(OpenXmlTableOptions options, List<MiniExcelColumnMapping?> mappings, int maxRowIndex, int maxColumnIndex)
     {
@@ -538,11 +539,11 @@ internal partial class OpenXmlWriter
         if (columnNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != columnNames.Count)
             throw new InvalidOperationException("Table column names must be unique");
 
+        // The underscore keeps a suffixed name such as ID_2 from reading as a cell reference
         var name = options.Name is null ? $"Table{_currentSheetIndex}"
             : _currentSheetIndex == 1 ? options.Name
-            : $"{options.Name}{_currentSheetIndex}";
-        if (!IsValidTableName(name))
-            throw new ArgumentException($"'{name}' is not a valid table name");
+            : $"{options.Name}_{_currentSheetIndex}";
+        ThrowIfInvalidTableName(name);
 
         // A table needs at least one data row, so a header without data takes in the empty row below it
         var lastRow = _printHeader ? Math.Max(maxRowIndex, 2) : maxRowIndex;
