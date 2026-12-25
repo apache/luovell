@@ -146,6 +146,7 @@ public class MiniExcelOpenXmlTableExportAsyncTests
     [InlineData("")]
     [InlineData("1Welds")]
     [InlineData("Welds[")]
+    [InlineData("Welds\n")]
     [InlineData("R")]
     [InlineData("c")]
     [InlineData("A1")]
