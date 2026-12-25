@@ -141,12 +141,47 @@ public class MiniExcelOpenXmlTableExportAsyncTests
         await Assert.ThrowsAsync<NotSupportedException>(() => ExportAsync(rows, new OpenXmlConfiguration { Table = new OpenXmlTableOptions() }));
     }
 
-    [Fact]
-    public async Task InvalidTableNameIsRejectedAsync()
+    [Theory]
+    [InlineData("My Welds")]
+    [InlineData("")]
+    [InlineData("1Welds")]
+    [InlineData("Welds[")]
+    [InlineData("R")]
+    [InlineData("c")]
+    [InlineData("A1")]
+    [InlineData("xfd1048576")]
+    [InlineData("R1C1")]
+    [InlineData("RC")]
+    [InlineData("R5")]
+    [InlineData("C12")]
+    public async Task InvalidTableNameIsRejectedAsync(string name)
     {
-        var configuration = new OpenXmlConfiguration { Table = new OpenXmlTableOptions { Name = "My Welds" } };
+        var configuration = new OpenXmlConfiguration { Table = new OpenXmlTableOptions { Name = name } };
 
         await Assert.ThrowsAsync<ArgumentException>(() => ExportAsync(Welds, configuration));
+    }
+
+    [Fact]
+    public async Task TooLongTableNameIsRejectedAsync()
+    {
+        var configuration = new OpenXmlConfiguration { Table = new OpenXmlTableOptions { Name = new string('W', 256) } };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => ExportAsync(Welds, configuration));
+    }
+
+    [Theory]
+    [InlineData(@"\Welds")]
+    [InlineData("_Welds.2026")]
+    [InlineData("XFE1")]
+    [InlineData("A1Welds")]
+    [InlineData("Rows")]
+    public async Task ValidTableNameIsAcceptedAsync(string name)
+    {
+        var configuration = new OpenXmlConfiguration { Table = new OpenXmlTableOptions { Name = name } };
+
+        using var stream = await ExportAsync(Welds, configuration);
+        var rows = await _importer.QueryTableAsync(stream, tableName: name).ToListAsync();
+        Assert.Equal(2, rows.Count);
     }
 
     [Fact]
