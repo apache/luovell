@@ -14,8 +14,6 @@
 </div>
 
 
-<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
-
 Luovell is a .NET library for reading and writing spreadsheets, filling Word templates, and generating PDFs or converting supported Office documents to PDF.
 
 ## What you can do
@@ -99,8 +97,7 @@ flowchart LR
 ## Documentation for AI agents
 
 - [llms.txt](./llms.txt) provides a short index of documentation and source code.
-- [llms-full.txt](./llms-full.txt) bundles the v1 and v2 guides and migration notes in one file.
-- [AGENTS.md](./AGENTS.md) explains the repository layout, build and test commands, and contribution conventions for coding agents.
+- [llms-full.txt](./llms-full.txt) bundles the complete usage guide in one file.
 
 ## Usage
 ### Installation
@@ -204,10 +201,7 @@ await exporter.ExportAsync(outputPath, values);
 
 ### Release Notes
 
-If you're migrating from a `1.x` version, please check the [upgrade notes](V2-Upgrade-Notes.md).
-You can still consult the old readme for version `1.x` [here](README_V1.md).
-
-You can check the full release notes [here](docs).
+You can check the full release notes on the [GitHub releases page](https://github.com/apache/luovell/releases).
 
 ### TODO
 
@@ -843,6 +837,28 @@ exporter.Export("Book1.xlsx", values, configuration: config);
 ```
 
 > **Note**: `InsertSheet` and `CopyAndAddSheet` use the level too. `InsertSheet` compresses the parts it writes or replaces with it (among them `[Content_Types].xml`) and leaves the other parts of the file as they are. As in "Inserting sheets" above, a configuration passed to `InsertSheet` must also set `FastMode = true`.
+
+#### 15. Per-cell formulas and formatting
+
+Wrapping a value in `OpenXmlCellValue` sets a formula, number format or style for that one cell, overriding the column's settings:
+
+```csharp
+var rows = new[]
+{
+    new Dictionary<string, object?>
+    {
+        ["Input"] = 3,
+        ["Share"] = new OpenXmlCellValue(0.25) { NumberFormat = "0.0%", Style = { FontColor = Color.Red } },
+        ["Double"] = new OpenXmlCellValue(6) { Formula = "A2*2" }
+    }
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export("Book1.xlsx", rows);
+```
+
+The value given with a formula is written as its cached result, which Excel shows until it recalculates. Pass `null` to leave the result for Excel to calculate.
+A cell with only a style keeps the number format it would otherwise have had.
 
 ### Fill Data To Excel Template <a name="docs-template" />
 
