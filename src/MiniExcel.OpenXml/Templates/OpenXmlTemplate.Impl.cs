@@ -1449,7 +1449,7 @@ internal partial class OpenXmlTemplate
                         }
                         if (!xRowInfo.PropsMap.TryGetValue(propNames[1], out var prop))
                         {
-                            v?.Value = v.Value.Replace($"{{{{{propNames[0]}.{propNames[1]}}}}}", "");
+                            // Keep the placeholder so repeated rows retain the surrounding literal text.
                             continue;
                         }
 
