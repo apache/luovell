@@ -18,6 +18,7 @@ namespace MiniExcelLibs;
 /// We encourage the users to take advantage of the idiomatic <see cref="MiniExcelV2"/> class instead
 /// for a compartmentalized, richer and more flexible API.
 /// </summary>
+[Obsolete("MiniExcel is retained for compatibility and will stop receiving compatibility releases after the next three Luovell releases. Use Apache.Luovell.Excel instead.")]
 public static partial class MiniExcel
 {
     private static readonly OpenXmlExporter ExcelExporter = MiniExcelV2.Exporters.GetOpenXmlExporter();

@@ -8,6 +8,7 @@ namespace MiniExcelLib;
 /// <summary>
 /// Provides methods for converting between CSV and OpenXml (XLSX) documents.
 /// </summary>
+[Obsolete("MiniExcelConverter is retained for compatibility and will stop receiving compatibility releases after the next three Luovell releases. Use Apache.Luovell.Excel instead.")]
 public static partial class MiniExcelConverter
 {
     /// <summary>

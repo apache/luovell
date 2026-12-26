@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using System.Globalization;
 using System.Linq;
 using System.Text;
