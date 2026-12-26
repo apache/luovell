@@ -1,6 +1,6 @@
 using System.Dynamic;
 
-namespace MiniExcelLib.Csv.Tests.Issues;
+namespace Apache.Luovell.Csv.Tests.Issues;
 
 // https://github.com/apache/luovell/issues/1626
 public class Issue1626Tests

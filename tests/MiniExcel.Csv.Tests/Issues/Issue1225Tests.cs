@@ -1,4 +1,4 @@
-namespace MiniExcelLib.Csv.Tests.Issues;
+namespace Apache.Luovell.Csv.Tests.Issues;
 
 // https://github.com/apache/luovell/issues/1225
 public class Issue1225Tests
