@@ -9,6 +9,7 @@ namespace MiniSoftware
     using System.Collections;
     using System.Collections.Generic;
     using System.IO;
+    using System.IO.Compression;
     using System.Linq;
     using System.Text;
     using System.Text.RegularExpressions;
@@ -36,15 +37,18 @@ namespace MiniSoftware
             {
                 await ms.WriteAsync(template, 0, template.Length, token).ConfigureAwait(false);
                 ms.Position = 0;
-                using (var docx = WordprocessingDocument.Open(ms, true))
+                using (var docx = OpenTemplate(ms))
                 {
-                    var hc = docx.MainDocumentPart.HeaderParts.Count();
-                    var fc = docx.MainDocumentPart.FooterParts.Count();
+                    var main = docx.MainDocumentPart;
+                    main.Document ??= new Document();
+                    main.Document.Body ??= new Body(new Paragraph());
+                    var hc = main.HeaderParts.Count();
+                    var fc = main.FooterParts.Count();
                     for (int i = 0; i < hc; i++)
-                        docx.MainDocumentPart.HeaderParts.ElementAt(i).Header.Generate(docx, value);
+                        main.HeaderParts.ElementAt(i).Header.Generate(docx, value);
                     for (int i = 0; i < fc; i++)
-                        docx.MainDocumentPart.FooterParts.ElementAt(i).Footer.Generate(docx, value);
-                    docx.MainDocumentPart.Document.Body.Generate(docx, value);
+                        main.FooterParts.ElementAt(i).Footer.Generate(docx, value);
+                    main.Document.Body.Generate(docx, value);
                     docx.Save();
                 }
 
@@ -54,6 +58,29 @@ namespace MiniSoftware
             await stream.WriteAsync(bytes, 0, bytes.Length, token).ConfigureAwait(false);
         }
 
+
+        private static WordprocessingDocument OpenTemplate(MemoryStream stream)
+        {
+            if (stream.Length > 0)
+            {
+                var template = WordprocessingDocument.Open(stream, true);
+                if (template.MainDocumentPart != null)
+                    return template;
+
+                template.Dispose();
+                // A newly created package can be empty. Never discard entries from a damaged template.
+                stream.Position = 0;
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
+                {
+                    if (archive.Entries.Count != 0)
+                        throw new OpenXmlPackageException("The template is missing its main document part.");
+                }
+            }
+
+            var blank = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document);
+            blank.AddMainDocumentPart();
+            return blank;
+        }
 
         private static void Generate(this OpenXmlElement xmlElement, WordprocessingDocument docx,
             Dictionary<string, object> tags)
