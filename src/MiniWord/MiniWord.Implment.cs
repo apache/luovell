@@ -514,20 +514,17 @@ namespace Apache.Luovell
                             if (value is string[] || value is IList<string> || value is List<string>)
                             {
                                 var vs = value as IEnumerable;
-                                var currentT = t;
                                 var isFirst = true;
                                 foreach (var v in vs)
                                 {
                                     var newT = t.CloneNode(true) as Text;
-                                    // todo
                                     newT.Text = t.Text.Replace($"{{{{{key}}}}}", v?.ToString());
                                     if (isFirst)
                                         isFirst = false;
                                     else
-                                        run.Append(new Break());
+                                        t.InsertBeforeSelf(new Break());
                                     newT.Text = EvaluateIfStatement(newT.Text);
-                                    run.Append(newT);
-                                    currentT = newT;
+                                    t.InsertBeforeSelf(newT);
                                 }
 
                                 t.Remove();
@@ -661,29 +658,20 @@ namespace Apache.Luovell
 
                     t.Text = EvaluateIfStatement(t.Text);
 
-                    // add breakline
+                    // Word stores line breaks as elements, not characters in a text node.
+                    if (t.Parent != null && t.Text.IndexOf('\n') >= 0)
                     {
-                        var newText = t.Text;
-                        var splits = Regex.Split(newText, "(<[a-zA-Z/].*?>|\n|\r\n)")
-                            .Where(o => o != "\n" && o != "\r\n");
-                        var currentT = t;
-                        var isFirst = true;
-                        if (splits.Count() > 1)
+                        var lines = Regex.Split(t.Text, "\r\n|\n");
+                        for (var i = 0; i < lines.Length; i++)
                         {
-                            foreach (var v in splits)
-                            {
-                                var newT = t.CloneNode(true) as Text;
-                                newT.Text = v?.ToString();
-                                if (isFirst)
-                                    isFirst = false;
-                                else
-                                    run.Append(new Break());
-                                run.Append(newT);
-                                currentT = newT;
-                            }
-
-                            t.Remove();
+                            if (i > 0)
+                                t.InsertBeforeSelf(new Break());
+                            var line = (Text)t.CloneNode(true);
+                            line.Text = lines[i];
+                            t.InsertBeforeSelf(line);
                         }
+
+                        t.Remove();
                     }
                 }
             }
