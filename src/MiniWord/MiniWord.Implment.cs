@@ -661,29 +661,19 @@ namespace MiniSoftware
 
                     t.Text = EvaluateIfStatement(t.Text);
 
-                    // add breakline
-                    {
-                        var newText = t.Text;
-                        var splits = Regex.Split(newText, "(<[a-zA-Z/].*?>|\n|\r\n)")
-                            .Where(o => o != "\n" && o != "\r\n");
-                        var currentT = t;
-                        var isFirst = true;
-                        if (splits.Count() > 1)
-                        {
-                            foreach (var v in splits)
-                            {
-                                var newT = t.CloneNode(true) as Text;
-                                newT.Text = v?.ToString();
-                                if (isFirst)
-                                    isFirst = false;
-                                else
-                                    run.Append(new Break());
-                                run.Append(newT);
-                                currentT = newT;
-                            }
+                    if (t.Parent == null || (t.Text.IndexOf('\r') < 0 && t.Text.IndexOf('\n') < 0))
+                        continue;
 
-                            t.Remove();
-                        }
+                    // Keep the template's following breaks and text after the last line.
+                    var lines = Regex.Split(t.Text, "\r\n|\r|\n");
+                    t.Text = lines[0];
+                    var current = t;
+                    for (var i = 1; i < lines.Length; i++)
+                    {
+                        var line = (Text)t.CloneNode(true);
+                        line.Text = lines[i];
+                        var lineBreak = current.InsertAfterSelf(new Break());
+                        current = lineBreak.InsertAfterSelf(line);
                     }
                 }
             }
