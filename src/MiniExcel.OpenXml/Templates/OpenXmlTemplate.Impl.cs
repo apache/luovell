@@ -770,7 +770,17 @@ internal partial class OpenXmlTemplate
             else
             {
                 var replacements = new Dictionary<string, string>();
-                string MatchDelegate(Match x) => replacements.GetValueOrDefault(x.Groups[1].Value, "");
+                string MatchDelegate(Match match)
+                {
+                    var path = match.Groups[1].Value;
+                    if (replacements.TryGetValue(path, out var replacement))
+                        return replacement;
+
+                    if (rowInfo.IsDataTable || !path.StartsWith(rowInfo.IEnumerablePropName + ".", StringComparison.Ordinal))
+                        return string.Empty;
+
+                    return MissingParameterValue(path);
+                }
 
                 foreach (var prop in rowInfo.PropsMap)
                 {
@@ -794,7 +804,10 @@ internal partial class OpenXmlTemplate
                     }
 
                     if (cellValue is null)
+                    {
+                        replacements[key] = string.Empty;
                         continue;
+                    }
 
                     var type = isDictOrTable
                         ? prop.Value.UnderlyingMemberType
@@ -1285,6 +1298,30 @@ internal partial class OpenXmlTemplate
         }
     }
 
+    private string MissingParameterValue(string path)
+    {
+        if (!_configuration.IgnoreTemplateParameterMissing)
+            throw new KeyNotFoundException($"The parameter '{path}' was not found.");
+
+        return string.Empty;
+    }
+
+    private static bool IsDictionaryLookup(object value, string[] segments)
+    {
+        if (segments.Length < 2)
+            return false;
+
+        // Keep support for templates that enumerate dictionary entries as {{items.Key}} and {{items.Value}}.
+        var name = segments[1];
+        var isEntryMember = name is "Key" or "Value";
+        return value switch
+        {
+            IDictionary<string, object?> map => !isEntryMember || map.ContainsKey(name),
+            IDictionary dictionary => !isEntryMember || dictionary.Contains(name),
+            _ => false
+        };
+    }
+
     private void UpdateDimensionAndGetRowsInfo(IDictionary<string, object?> inputMaps, XElement worksheet, IEnumerable<XElement> rows, bool changeRowIndex = true)
     {
         string[] refs;
@@ -1353,18 +1390,14 @@ internal partial class OpenXmlTemplate
                     if (propNames[0].StartsWith("$")) //e.g:"$rowindex" it doesn't need to check cell value type
                         continue;
 
-                    // TODO: default if not contain property key, clean the template string
                     if (!inputMaps.TryGetValue(propNames[0], out var cellValue))
                     {
-                        if (!_configuration.IgnoreTemplateParameterMissing)
-                            throw new KeyNotFoundException($"The parameter '{propNames[0]}' was not found.");
-
-                        v?.Value = v.Value.Replace($"{{{{{propNames[0]}}}}}", "");
-                        break;
+                        v?.SetValue(v.Value.Replace($"{{{{{formatText}}}}}", MissingParameterValue(formatText)));
+                        continue;
                     }
 
                     //cellValue = inputMaps[propNames[0]] - 1. From left to right, only the first set is used as the basis for the list
-                    if (cellValue is IEnumerable value and not (string or byte[]))
+                    if (cellValue is IEnumerable value and not (string or byte[]) && !IsDictionaryLookup(value, propNames))
                     {
                         if (xRowInfo.IEnumerableMercell is null && _xMergeCellInfos.TryGetValue(r, out var info))
                         {
@@ -1447,11 +1480,9 @@ internal partial class OpenXmlTemplate
                             v.Value = v.Value.Replace($"{{{{{propNames[0]}}}}}", propNames[1]);
                             break;
                         }
+                        // Keep the placeholder until each row is filled so surrounding text repeats with it.
                         if (!xRowInfo.PropsMap.TryGetValue(propNames[1], out var prop))
-                        {
-                            v?.Value = v.Value.Replace($"{{{{{propNames[0]}.{propNames[1]}}}}}", "");
                             continue;
-                        }
 
                         // auto check type https://github.com/mini-software/MiniExcel/issues/177
                         var currentType = prop.UnderlyingMemberType;
@@ -1562,7 +1593,7 @@ internal partial class OpenXmlTemplate
                         // Resolve the full property path so that nested scalars such as {{Company.Logo}} work.
                         var resolvedValue = cellValue;
                         if (propNames.Length > 1 && !TryResolvePropertyPath(cellValue, propNames, out resolvedValue))
-                            continue;
+                            resolvedValue = MissingParameterValue(formatText);
 
                         if (GetImageMarker(resolvedValue) is { } imageMarker)
                         {

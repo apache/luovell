@@ -104,6 +104,23 @@ internal partial class OpenXmlTemplate
             if (value is null)
                 return false;
 
+            if (value is IDictionary<string, object?> map)
+            {
+                if (!map.TryGetValue(segments[i], out value))
+                    return false;
+
+                continue;
+            }
+
+            if (value is IDictionary dictionary)
+            {
+                if (!dictionary.Contains(segments[i]))
+                    return false;
+
+                value = dictionary[segments[i]];
+                continue;
+            }
+
             var type = value.GetType();
             var property = type.GetProperty(segments[i], BindingFlags.Public | BindingFlags.Instance);
             if (property is { CanRead: true } && property.GetIndexParameters().Length == 0)
