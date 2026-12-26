@@ -37,6 +37,30 @@ public class LiteralTextTests
         Assert.Equal(value.Count(c => c == '\n'), actual.Descendants<Break>().Count());
         Assert.Empty(new OpenXmlValidator().Validate(document));
     }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task CollectionAndMultilineTextKeepTheirOrder(bool itemsFirst, bool useAsync)
+    {
+        var items = new Text("{{Items}}");
+        var value = new Text("{{Value}}");
+        var template = WordTemplate.Create(new Paragraph(
+            itemsFirst ? new Run(items, value) : new Run(value, items)));
+        var bytes = await WordTemplate.Render(template,
+            new { Items = new[] { "one", "two" }, Value = "a\nb" }, useAsync);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var elements = document.MainDocumentPart!.Document.Descendants()
+            .Where(e => e is Text or Break)
+            .Select(e => e is Break ? "\n" : e.InnerText);
+        Assert.Equal(itemsFirst ? "one\ntwoa\nb" : "a\nbone\ntwo", string.Concat(elements));
+        Assert.Equal(2, document.MainDocumentPart.Document.Descendants<Break>().Count());
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+    }
+
     [Fact]
     public async Task RemovedCollectionPlaceholderIsNotSplitAgain()
     {

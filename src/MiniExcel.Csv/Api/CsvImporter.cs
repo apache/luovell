@@ -1,5 +1,5 @@
 // ReSharper disable once CheckNamespace
-namespace MiniExcelLib.Csv;
+namespace Apache.Luovell.Csv;
 
 public partial class CsvImporter
 {
@@ -214,11 +214,11 @@ public partial class CsvImporter
     public async Task<ICollection<string>> GetColumnNamesAsync(Stream stream, bool hasHeaderRow = false,
         CsvConfiguration? configuration = null, bool leaveOpen = false, CancellationToken cancellationToken = default)
     {
-        var enumerator = QueryAsync(stream, hasHeaderRow, configuration, leaveOpen: leaveOpen, cancellationToken).GetAsyncEnumerator(cancellationToken);
-        await using var disposableEnumerator = enumerator.ConfigureAwait(false);
+        var reader = new CsvReader(stream, configuration, leaveOpen);
+        await using var disposableReader = reader.ConfigureAwait(false);
 
-        if (await enumerator.MoveNextAsync().ConfigureAwait(false))
-            return (enumerator.Current as IDictionary<string, object>)?.Keys ?? [];
+        await foreach (var row in reader.QueryCoreAsync(hasHeaderRow, "A1", headerOnly: true, cancellationToken).ConfigureAwait(false))
+            return row.Keys;
 
         return [];
     }

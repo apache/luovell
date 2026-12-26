@@ -1,4 +1,4 @@
-namespace MiniSoftware
+namespace Apache.Luovell
 {
     using DocumentFormat.OpenXml;
     using DocumentFormat.OpenXml.Packaging;
@@ -514,20 +514,17 @@ namespace MiniSoftware
                             if (value is string[] || value is IList<string> || value is List<string>)
                             {
                                 var vs = value as IEnumerable;
-                                var currentT = t;
                                 var isFirst = true;
                                 foreach (var v in vs)
                                 {
                                     var newT = t.CloneNode(true) as Text;
-                                    // todo
                                     newT.Text = t.Text.Replace($"{{{{{key}}}}}", v?.ToString());
                                     if (isFirst)
                                         isFirst = false;
                                     else
-                                        run.Append(new Break());
+                                        t.InsertBeforeSelf(new Break());
                                     newT.Text = EvaluateIfStatement(newT.Text);
-                                    run.Append(newT);
-                                    currentT = newT;
+                                    t.InsertBeforeSelf(newT);
                                 }
 
                                 t.Remove();
