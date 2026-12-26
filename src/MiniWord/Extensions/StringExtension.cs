@@ -1,10 +1,40 @@
 namespace Apache.Luovell.Extensions
 {
+    using System.Text;
+    using System.Xml;
+
     public static class StringExtension
     {
         public static string FirstCharacterToLower(this string str)
         {
             return string.IsNullOrWhiteSpace(str) ? str : char.ToLowerInvariant(str[0]) + str.Substring(1);
+        }
+
+        /// <summary>
+        /// Removes control characters and other characters that are not allowed in XML 1.0. Surrogate pairs are kept.
+        /// </summary>
+        internal static string RemoveInvalidXmlChars(this string str)
+        {
+            StringBuilder sb = null;
+            for (var i = 0; i < str.Length; i++)
+            {
+                var length = XmlConvert.IsXmlChar(str[i]) ? 1
+                    : i + 1 < str.Length && XmlConvert.IsXmlSurrogatePair(str[i + 1], str[i]) ? 2
+                    : 0;
+
+                if (length == 0)
+                {
+                    // copy the string only if there is something to remove
+                    if (sb == null)
+                        sb = new StringBuilder(str, 0, i, str.Length);
+                    continue;
+                }
+
+                sb?.Append(str, i, length);
+                i += length - 1;
+            }
+
+            return sb?.ToString() ?? str;
         }
     }
 }
