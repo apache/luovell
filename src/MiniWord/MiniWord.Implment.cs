@@ -87,111 +87,81 @@ namespace MiniSoftware
         /// <param name="table"></param>
         /// <param name="docx"></param>
         /// <param name="tags"></param>
-        /// <exception cref="NotSupportedException"></exception>
         private static void GenerateTable(Table table, WordprocessingDocument docx, Dictionary<string, object> tags)
         {
-            var trs = table.Descendants<TableRow>().ToArray(); // remember toarray or system will loop OOM;
-
-            foreach (var tr in trs)
+            // Snapshot the template rows before inserting their replacements.
+            foreach (var row in table.Descendants<TableRow>().ToArray())
             {
-                var innerText = tr.InnerText.Replace("{{foreach", "").Replace("endforeach}}", "")
+                var innerText = row.InnerText.Replace("{{foreach", "").Replace("endforeach}}", "")
                     .Replace("{{if(", "").Replace(")if", "").Replace("endif}}", "");
+                if (!innerText.Contains("{{")) continue;
 
-                // Match list data using an Items.PropName path.
-                var matchs = (Regex.Matches(innerText, "(?<={{).*?\\..*?(?=}})")
-                    .Cast<Match>().GroupBy(x => x.Value).Select(varGroup => varGroup.First().Value)).ToArray();
-                if (matchs.Length > 0)
-                {
-                    //var listKeys = matchs.Select(s => s.Split('.')[0]).Distinct().ToArray();
-                    //// TODO:
-                    //// not support > 2 list in same tr
-                    //if (listKeys.Length > 2)
-                    //    throw new NotSupportedException("MiniWord doesn't support more than 2 list in same row");
-                    //var listKey = listKeys[0];
-
-                    var listLevelKeys = matchs.Select(s => s.Substring(0, s.LastIndexOf('.'))).Distinct().ToArray();
-                    // TODO:
-                    // not support > 2 list in same tr
-                    if (listLevelKeys.Length > 2)
-                        throw new NotSupportedException("MiniWord doesn't support more than 2 list in same row");
-
-                    var tagObj = GetObjVal(tags, listLevelKeys[0]);
-
-                    if (tagObj == null) continue;
-
-                    if (tagObj is IEnumerable)
+                // Keep each match inside one placeholder, even when a scalar tag precedes it.
+                var sources = Regex.Matches(innerText, @"(?<=\{\{)[^{}]+\.[^{}.]+(?=\}\})")
+                    .Cast<Match>().Select(match => match.Value).Distinct()
+                    .GroupBy(key => key.Substring(0, key.LastIndexOf('.')))
+                    .Select(group =>
                     {
-                        var attributeKey = matchs[0].Split('.')[0];
-                        var list = tagObj as IEnumerable;
-
-                        foreach (var item in list)
+                        var value = GetObjVal(tags, group.Key);
+                        return new
                         {
-                            var dic = new Dictionary<string, object>(); //TODO: optimize
+                            Value = value,
+                            Items = GetTableItems(value),
+                            Fields = group.ToDictionary(key => key, key => key.Substring(group.Key.Length + 1))
+                        };
+                    }).ToArray();
 
-
-                            var newTr = tr.CloneNode(true);
-                            if (item is IDictionary)
-                            {
-                                var es = (Dictionary<string, object>)item;
-                                foreach (var e in es)
-                                {
-                                    var dicKey = $"{listLevelKeys[0]}.{e.Key}";
-                                    dic[dicKey] = e.Value;
-                                }
-                            }
-                            else
-                            {
-                                var props = item.GetType().GetProperties();
-                                foreach (var p in props)
-                                {
-                                    var dicKey = $"{listLevelKeys[0]}.{p.Name}";
-                                    dic[dicKey] = p.GetValue(item);
-                                }
-                            }
-
-                            ReplaceIfStatements(newTr, tags: dic);
-
-                            ReplaceText(newTr, docx, tags: dic);
-                            //Fix #47 The table should be inserted at the template tag position instead of the last row
-                            if (table.Contains(tr))
-                            {
-                                table.InsertBefore(newTr, tr);
-                            }
-                            else
-                            {
-                                // If it is a nested table, temporarily append it to the end according to the original plan.
-                                table.Append(newTr);
-                            }
-                        }
-
-                        tr.Remove();
-                    }
-                    else
-                    {
-                        var dic = new Dictionary<string, object>(); //TODO: optimize
-
-                        var props = tagObj.GetType().GetProperties();
-                        foreach (var p in props)
-                        {
-                            var dicKey = $"{listLevelKeys[0]}.{p.Name}";
-                            dic[dicKey] = p.GetValue(tagObj);
-                        }
-
-                        ReplaceIfStatements(tr, tags: tagObj.ToDictionary());
-
-                        ReplaceText(tr, docx, tags: dic);
-                    }
-                }
-                else
+                if (sources.Length == 0)
                 {
-                    var matchTxtProp = new Regex(@"(?<={{).*?\.?.*?(?=}})").Match(innerText);
-                    if (!matchTxtProp.Success) continue;
-
-                    ReplaceText(tr, docx, tags);
+                    ReplaceText(row, docx, tags);
+                    continue;
                 }
+
+                var values = new Dictionary<string, object>();
+                foreach (var source in sources)
+                {
+                    if (source.Items != null || source.Value == null) continue;
+                    foreach (var field in source.Fields)
+                        values[field.Key] = GetPropertyValue(source.Value, field.Value);
+                }
+
+                var lists = sources.Where(source => source.Items != null).ToArray();
+                if (lists.Length == 0)
+                {
+                    if (sources[0].Value == null) continue;
+                    ReplaceIfStatements(row, sources[0].Value.ToDictionary());
+                    ReplaceText(row, docx, values);
+                    continue;
+                }
+
+                // Align lists by index. Explicitly clear fields when a shorter list runs out.
+                var rowCount = lists.Max(list => list.Items.Count);
+                for (var index = 0; index < rowCount; index++)
+                {
+                    foreach (var list in lists)
+                    {
+                        var item = index < list.Items.Count ? list.Items[index] : null;
+                        foreach (var field in list.Fields)
+                            values[field.Key] = GetPropertyValue(item, field.Value);
+                    }
+
+                    var replacement = row.CloneNode(true);
+                    ReplaceIfStatements(replacement, values);
+                    ReplaceText(replacement, docx, values);
+                    row.InsertBeforeSelf(replacement);
+                }
+
+                row.Remove();
             }
         }
 
+        private static IList GetTableItems(object value)
+        {
+            if (!(value is IEnumerable items) || value is string || value is IDictionary)
+                return null;
+
+            return items as IList ?? items.Cast<object>().ToList();
+        }
 
         /// <summary>
         /// Gets a property value from an object.
@@ -202,45 +172,17 @@ namespace MiniSoftware
         /// <exception cref="Exception"></exception>
         private static object GetObjVal(object objSource, string propNames)
         {
-            return GetObjVal(objSource, propNames.Split('.'));
+            foreach (var name in propNames.Split('.'))
+                objSource = GetPropertyValue(objSource, name);
+            return objSource;
         }
 
-        /// <summary>
-        /// Gets a property value from an object.
-        /// </summary>
-        /// <param name="objSource">The data source.</param>
-        /// <param name="propNames">The property path segments, such as A and B for A.B.</param>
-        /// <returns></returns>
-        /// <exception cref="Exception"></exception>
-        private static object GetObjVal(object objSource, string[] propNames)
+        private static object GetPropertyValue(object source, string name)
         {
-            if (objSource == null) return null;
+            if (source is IDictionary dictionary)
+                return dictionary.Contains(name) ? dictionary[name] : null;
 
-            var nextPropNames = propNames.Skip(1).ToArray();
-            if (objSource is IDictionary)
-            {
-                var dict = objSource as IDictionary;
-                if (dict.Contains(propNames[0]))
-                {
-                    var val = dict[propNames[0]];
-                    if (propNames.Length > 1)
-                        return GetObjVal(dict[propNames[0]], nextPropNames);
-                    else
-                        return val;
-                }
-
-                return null;
-            }
-
-            // todo objSource = list
-            var prop1 = objSource.GetType().GetProperty(propNames[0]);
-            if (prop1 == null)
-                return null;
-
-            var prop1Val = prop1.GetValue(objSource);
-            if (propNames.Length == 1)
-                return prop1Val;
-            return GetObjVal(prop1Val, nextPropNames);
+            return source?.GetType().GetProperty(name)?.GetValue(source);
         }
 
         private static void AvoidSplitTagText(OpenXmlElement xmlElement)
