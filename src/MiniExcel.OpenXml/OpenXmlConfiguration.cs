@@ -21,6 +21,13 @@ public class OpenXmlConfiguration : MiniExcelBaseConfiguration
     public bool EnableConvertByteArray { get; set; } = true;
     public bool EnableWriteFilePath{ get; set; } = true;
     public bool IgnoreTemplateParameterMissing { get; set; } = true;
+
+    /// <summary>
+    /// Name of the template collection to fill from left to right, one item per column.
+    /// Place its placeholders in a single column on each worksheet. By default collections fill down.
+    /// </summary>
+    public string? HorizontalTemplateCollection { get; set; }
+
     public bool EnableWriteNullValueCell { get; set; } = true;
     public bool WriteEmptyStringAsNull { get; set; } = false;
     public bool TrimColumnNames { get; set; } = true;

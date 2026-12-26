@@ -1381,6 +1381,42 @@ setting a row height in the template controls how large the picture is rendered.
 explicit height keep a default anchor size of 64x20 pixels.
 
 
+#### 14. Fill a collection horizontally
+
+To keep each subject on a fixed row and give each student a column, put all `Students` placeholders
+in column B of the template. Set `HorizontalTemplateCollection` to the collection name. Other
+collections use the default vertical fill.
+
+| Row | A | B | C |
+| --- | --- | --- | --- |
+| 1 | Subject | `{{Students.Name}}` | Average |
+| 2 | Math | `{{Students.Math}}` | `$=AVERAGE(B2:B2)` |
+| 3 | English | `{{Students.English}}` | `$=AVERAGE(B3:B3)` |
+| 4 | Total | `$=SUM(B2:B3)` | |
+
+```csharp
+var value = new
+{
+    Students = new[]
+    {
+        new { Name = "Alice", Math = 95, English = 87 },
+        new { Name = "Bob", Math = 80, English = 99 }
+    }
+};
+var config = new OpenXmlConfiguration { HorizontalTemplateCollection = nameof(value.Students) };
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, value, configuration: config);
+```
+
+Alice fills column B and Bob fills column C, including the template's cell styles and column width.
+Bob's total becomes `SUM(C2:C3)`. The averages move to D, where the math formula becomes
+`AVERAGE(B2:C2)`. An empty collection leaves the student placeholders blank in column B.
+
+Use one template column per sheet for the selected collection. Formulas in that column repeat for
+each item. Use `$` to anchor a column when copying a formula. Reference adjustments cover ordinary
+A1 cell references and ranges on the same sheet. Sheet-qualified references are kept as written.
+
+
 ### Editing existing workbooks <a name="docs-editing" />
 
 > Warning: this feature is a work in progress and currently very limited!
