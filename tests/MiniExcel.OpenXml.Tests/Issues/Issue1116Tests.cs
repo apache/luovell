@@ -1,10 +1,11 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
-using MiniExcelLib.OpenXml.FluentMapping;
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.OpenXml.FluentMapping;
+using Apache.Luovell.Tests.Common.Utils;
+using SpreadsheetCellValues = DocumentFormat.OpenXml.Spreadsheet.CellValues;
 
-namespace MiniExcelLib.OpenXml.Tests.Issues;
+namespace Apache.Luovell.OpenXml.Tests.Issues;
 
 public class Issue1116Tests
 {
@@ -280,7 +281,7 @@ public class Issue1116Tests
         Cell cell = new()
         {
             CellValue = new CellValue(value),
-            DataType = new EnumValue<CellValues>(CellValues.String)
+            DataType = new EnumValue<SpreadsheetCellValues>(SpreadsheetCellValues.String)
         };
 
         // assigning a null string would write r="" instead of leaving the attribute out
