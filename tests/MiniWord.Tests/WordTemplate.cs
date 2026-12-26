@@ -1,7 +1,6 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
-using MiniSoftware;
 
 namespace MiniWord.Tests;
 
@@ -27,9 +26,9 @@ internal static class WordTemplate
     {
         using var output = new MemoryStream();
         if (useAsync)
-            await MiniSoftware.MiniWord.SaveAsByTemplateAsync(output, template, values);
+            await Apache.Luovell.MiniWord.SaveAsByTemplateAsync(output, template, values);
         else
-            MiniSoftware.MiniWord.SaveAsByTemplate(output, template, values);
+            Apache.Luovell.MiniWord.SaveAsByTemplate(output, template, values);
         return output.ToArray();
     }
 }

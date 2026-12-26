@@ -1,8 +1,8 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
-using MiniSoftware;
-using MiniSoftware.Common.Enums;
+using Apache.Luovell;
+using Apache.Luovell.Common.Enums;
 using Xunit;
 using A = DocumentFormat.OpenXml.Drawing;
 
@@ -11,7 +11,7 @@ namespace MiniWord.Tests;
 public class ImageRelationshipTests
 {
     private static readonly byte[] Png = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
 
     public static IEnumerable<object[]> ImageCases()
     {
