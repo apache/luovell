@@ -68,6 +68,10 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
 #else
         using var disposableArchive = _archive;
 #endif
+        // Checked before any sheet is written; a later sheet only adds a suffix to the name
+        if (_configuration.Table?.Name is { } tableName)
+            ThrowIfInvalidTableName(tableName);
+
         await CreateZipEntryAsync(ExcelFileNames.Rels, ExcelContentTypes.Relationships, ExcelXml.DefaultRels, cancellationToken).ConfigureAwait(false);
 
         await using var sbc = _sheetStyleBuilderContext.ConfigureAwait(false);
@@ -460,7 +464,8 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                     continue;
 
                 var r = CellReferenceConverter.GetCellFromCoordinates(xIndex, yIndex);
-                await writer.WriteAsync(WorksheetXml.Cell(r, ExcelDataTypes.InlineString, HeaderCellStyleIndex, map.ExcelColumnName), cancellationToken).ConfigureAwait(false);
+                var preserveSpace = XmlHelper.HasLeadingOrTrailingWhiteSpace(map.ExcelColumnName);
+                await writer.WriteAsync(WorksheetXml.Cell(r, ExcelDataTypes.InlineString, HeaderCellStyleIndex, map.ExcelColumnName, preserveSpace), cancellationToken).ConfigureAwait(false);
             }
             xIndex++;
         }
@@ -680,6 +685,10 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         var (workbookXml, workbookRelsXml, sheetsRelsXml) = GenerateWorkbookItems();
         foreach (var (index, contents) in sheetsRelsXml)
         {
+            // Inserting a sheet keeps the relationships of the others, such as their tables and comments
+            if (removeOriginalEntry && index != _currentSheetIndex)
+                continue;
+
             var sheetRelsXmlPath = ExcelFileNames.SheetRels(index);
             if (removeOriginalEntry)
                 _archive.Entries.SingleOrDefault(s => s.FullName == sheetRelsXmlPath)?.Delete();

@@ -70,4 +70,13 @@ internal static partial class XmlHelper
             .Replace("\"", "&quot;")
             .Replace("'", "&apos;")
             .ToString() ?? "";
+
+    /// <summary>
+    /// Encode for an attribute Excel decodes as text, such as a table column name. A parser turns line breaks and tabs
+    /// in an attribute into spaces, so they're escaped the way Excel stores them.
+    /// </summary>
+    public static string EncodeXmlAttribute(string? value) => EncodeXml(value)
+        .Replace("\r", "_x000d_")
+        .Replace("\n", "_x000a_")
+        .Replace("\t", "_x0009_");
 }

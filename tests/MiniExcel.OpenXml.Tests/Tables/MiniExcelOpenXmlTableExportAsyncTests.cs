@@ -1,3 +1,5 @@
+using System.Xml;
+using System.Xml.Linq;
 using ClosedXML.Excel;
 using MiniExcelLib.Core.Enums;
 using MiniExcelLib.OpenXml.Styles;
@@ -201,5 +203,53 @@ public class MiniExcelOpenXmlTableExportAsyncTests
         var configuration = new OpenXmlConfiguration { Table = new OpenXmlTableOptions() };
 
         await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.CopyAndAddSheetAsync(stream, new MemoryStream(), Welds, "Second", configuration: configuration));
+    }
+
+    [Fact]
+    public async Task HeadersWithLineBreaksAndBlanksMatchTheirTableColumnsAsync()
+    {
+        string[] headers = ["Weld\nDepth", " Lead", "Tab\tbed "];
+        var rows = new[] { headers.ToDictionary(h => h, object (h) => h.Length) };
+
+        using var stream = await ExportAsync(rows, new OpenXmlConfiguration { Table = new OpenXmlTableOptions() });
+        using var archive = new ZipArchive(stream);
+        XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        XDocument Part(string name)
+        {
+            using var entry = archive.GetEntry(name)!.Open();
+            return XDocument.Load(entry);
+        }
+
+        // Excel trims a <t> without xml:space="preserve", and turns line breaks and tabs in an attribute into spaces,
+        // like XDocument does, so a column name keeps them only escaped
+        var headerCells = Part("xl/worksheets/sheet1.xml").Descendants(main + "row").First().Descendants(main + "t").ToList();
+        Assert.Equal(headers, headerCells.Select(t => t.Value));
+        Assert.All(headerCells.Skip(1), t => Assert.Equal("preserve", (string?)t.Attribute(XNamespace.Xml + "space")));
+
+        var columnNames = Part("xl/tables/table1.xml").Descendants(main + "tableColumn").Select(c => XmlConvert.DecodeName((string)c.Attribute("name")!));
+        Assert.Equal(headers, columnNames);
+    }
+
+    [Fact]
+    public async Task CustomTableNameIsSuffixedOnLaterSheetsAsync()
+    {
+        var sheets = new Dictionary<string, object> { ["First"] = Welds, ["Second"] = Welds };
+
+        using var stream = await ExportAsync(sheets, new OpenXmlConfiguration { Table = new OpenXmlTableOptions { Name = "ID" } });
+        using var workbook = new XLWorkbook(stream);
+
+        Assert.Equal(["ID", "ID_2"], workbook.Worksheets.Select(w => w.Tables.Single().Name));
+    }
+
+    [Fact]
+    public async Task InsertingASheetKeepsTheExistingTablesAsync()
+    {
+        using var stream = await ExportAsync(Welds, new OpenXmlConfiguration { Table = new OpenXmlTableOptions() });
+
+        await _exporter.InsertSheetAsync(stream, Welds, "Second", configuration: new OpenXmlConfiguration { FastMode = true });
+
+        stream.Position = 0;
+        var rows = await _importer.QueryTableAsync(stream, tableName: "Table1").ToListAsync();
+        Assert.Equal(2, rows.Count);
     }
 }
