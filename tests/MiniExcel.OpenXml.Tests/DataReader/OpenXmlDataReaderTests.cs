@@ -1,6 +1,6 @@
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.Tests.Common.Utils;
 
-namespace MiniExcelLib.OpenXml.Tests.DataReader;
+namespace Apache.Luovell.OpenXml.Tests.DataReader;
 
 public class OpenXmlDataReaderTests
 {
@@ -167,6 +167,37 @@ public class OpenXmlDataReaderTests
         Assert.True(reader.Read());
         Assert.Equal(3d, reader.GetValue(0));
         Assert.False(reader.NextResult());
+    }
+
+    [Fact]
+    public void NextResult_ResetsColumnsAndReadsFirstRowAfterEmptySheet()
+    {
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        workbook.Worksheets.Add("First").Cell("A1").Value = "one";
+        workbook.Worksheets.Add("Empty");
+        workbook.Worksheets.Add("Last").Cell("A1").Value = "three";
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        stream.Position = 0;
+        using var reader = _excelImporter.GetDataReader(stream);
+
+        Assert.True(reader.Read());
+        Assert.Equal("one", reader.GetString(0));
+        Assert.Single(reader.GetSchemaTable().Rows);
+        Assert.Equal(0, reader.GetOrdinal("A"));
+
+        Assert.True(reader.NextResult());
+        Assert.False(reader.Read());
+        Assert.Equal(0, reader.FieldCount);
+        Assert.Empty(reader.GetSchemaTable().Rows);
+        Assert.Equal(-1, reader.GetOrdinal("A"));
+
+        Assert.True(reader.NextResult());
+        Assert.Single(reader.GetSchemaTable().Rows);
+        Assert.Equal(0, reader.GetOrdinal("A"));
+        Assert.True(reader.Read());
+        Assert.Equal("three", reader.GetString(0));
+        Assert.False(reader.Read());
     }
 
     [Fact]

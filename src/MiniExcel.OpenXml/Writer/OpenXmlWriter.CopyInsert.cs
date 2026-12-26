@@ -1,7 +1,7 @@
-using MiniExcelLib.OpenXml.Reader;
-using MiniExcelLib.OpenXml.Styles.Builder;
+using Apache.Luovell.OpenXml.Reader;
+using Apache.Luovell.OpenXml.Styles.Builder;
 
-namespace MiniExcelLib.OpenXml.Writer;
+namespace Apache.Luovell.OpenXml.Writer;
 
 internal partial class OpenXmlWriter
 {
@@ -32,6 +32,7 @@ internal partial class OpenXmlWriter
         var conf = configuration as OpenXmlConfiguration ?? OpenXmlConfiguration.Default;
         if (conf is { EnableAutoWidth: true, FastMode: false })
             throw new InvalidOperationException("Auto width requires fast mode to be enabled");
+        ThrowIfTableInExistingWorkbook(conf);
 
         var oldArchive = await ZipArchive.CreateAsync(inStream, ZipArchiveMode.Read, true, Utf8WithBom, cancellationToken).ConfigureAwait(false);
         var newArchive = await ZipArchive.CreateAsync(outStream, ZipArchiveMode.Create, true, Utf8WithBom, cancellationToken).ConfigureAwait(false);
@@ -53,19 +54,9 @@ internal partial class OpenXmlWriter
 
         var rels = await OpenXmlReader.GetWorkbookRelsAsync(_oldArchive!.Entries, cancellationToken).ConfigureAwait(false) ?? [];
 
-        _sheets.AddRange(rels
-            .OrderBy(sheet => sheet.Id)
-            .Select(sheet => new SheetDto
-            {
-                Name = sheet.Name,
-                SheetIdx = (int)sheet.Id,
-                State = sheet.State
-            })
-        );
+        AddExistingSheets(rels);
 
-        var existingSheetDto = _sheets.SingleOrDefault(s => s.Name == _sheetName);
-        if (existingSheetDto is not null && !overwriteSheet)
-            throw new InvalidOperationException($"Sheet \"{_sheetName}\" already exists");
+        var existingSheetDto = GetSheetToOverwrite(overwriteSheet);
 
         var sheetStylesBuilderUtils = await CopySheetStylesAndGetBuilderUtilsAsync(cancellationToken).ConfigureAwait(false);
         await using var disposableSheetStylesBuilderUtils = sheetStylesBuilderUtils.ConfigureAwait(false);
@@ -185,7 +176,7 @@ internal partial class OpenXmlWriter
             oldStylesContext = new SheetStyleBuilderContext(_zipContentsMap, copiedArchive, Utf8WithBom, CompressionLevel.Fastest);
             SheetStyleBuilderBase builder = _configuration.TableStyles switch
             {
-                TableStyles.None => new MinimalSheetStyleBuilder(oldStylesContext),
+                TableStyles.None => new MinimalSheetStyleBuilder(oldStylesContext, _configuration.StyleOptions),
                 TableStyles.Default => new DefaultSheetStyleBuilder(oldStylesContext, _configuration.StyleOptions),
                 _ => throw new InvalidEnumArgumentException(nameof(_configuration.TableStyles), (int)_configuration.TableStyles, typeof(TableStyles))
             };

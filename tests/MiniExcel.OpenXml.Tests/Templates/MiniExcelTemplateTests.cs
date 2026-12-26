@@ -1,10 +1,11 @@
 using System.Xml.Linq;
-using MiniExcelLib.Core.Enums;
-using MiniExcelLib.OpenXml.Picture;
-using MiniExcelLib.OpenXml.Tests.Utils;
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.Core.Enums;
+using Apache.Luovell.OpenXml.Picture;
+using Apache.Luovell.OpenXml.Tests.Utils;
+using Apache.Luovell.Tests.Common.Utils;
+using XLWorkbook = ClosedXML.Excel.XLWorkbook;
 
-namespace MiniExcelLib.OpenXml.Tests.Templates;
+namespace Apache.Luovell.OpenXml.Tests.Templates;
 
 public class MiniExcelTemplateTests
 {
@@ -622,7 +623,7 @@ public class MiniExcelTemplateTests
     {
         var block = string.Join(lineBreak, "@if(name == Jack)", "yes", "@else", "no", "@endif");
 
-        var lines = MiniExcelLib.OpenXml.Templates.OpenXmlTemplate.SplitIfBlock(block);
+        var lines = Apache.Luovell.OpenXml.Templates.OpenXmlTemplate.SplitIfBlock(block);
 
         Assert.Equal(["@if(name == Jack)", "yes", "@else", "no", "@endif"], lines);
     }
@@ -1351,5 +1352,46 @@ public class MiniExcelTemplateTests
         Assert.Equal(new DateOnly(2026, 1, 1).ToString(CultureInfo.CurrentCulture), CellText(sheets[^1].Xml, "B5"));
         Assert.Equal("1", CellText(sheets[^1].Xml, "C1"));
         Assert.Equal("1", CellText(sheets[^1].Xml, "C5"));
+    }
+
+    // https://github.com/apache/luovell/issues/1125
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DictionariesWithDifferentKeysTest(bool firstItemHasAllKeys)
+    {
+        using var template = new MemoryStream();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("Sheet1");
+            sheet.Cell("A1").Value = "{{items.Name}}";
+            sheet.Cell("B1").Value = "{{items.Age}}";
+            sheet.Cell("C1").Value = "{{items.City}}";
+            workbook.SaveAs(template);
+        }
+
+        List<Dictionary<string, object?>> items =
+        [
+            new() { ["Name"] = "Jack" },
+            new() { ["Name"] = "Lisa", ["Age"] = 18 },
+            new() { ["Name"] = "Henry", ["Age"] = 20, ["City"] = "Taipei" }
+        ];
+        if (firstItemHasAllKeys)
+            items.Reverse();
+
+        using var filled = new MemoryStream();
+        var value = new Dictionary<string, object?> { ["items"] = items };
+        _excelTemplater.FillTemplate(filled, template, value);
+
+        filled.Seek(0, SeekOrigin.Begin);
+        using var output = new XLWorkbook(filled);
+        var rows = output.Worksheet(1).Rows(1, 3).ToDictionary(row => row.Cell(1).GetString());
+
+        Assert.Equal("", rows["Jack"].Cell(2).GetString());
+        Assert.Equal("", rows["Jack"].Cell(3).GetString());
+        Assert.Equal(18, rows["Lisa"].Cell(2).GetDouble());
+        Assert.Equal("", rows["Lisa"].Cell(3).GetString());
+        Assert.Equal(20, rows["Henry"].Cell(2).GetDouble());
+        Assert.Equal("Taipei", rows["Henry"].Cell(3).GetString());
     }
 }

@@ -1,6 +1,6 @@
-using MiniExcelLib.OpenXml.Reader;
+using Apache.Luovell.OpenXml.Reader;
 
-namespace MiniExcelLib.OpenXml;
+namespace Apache.Luovell.OpenXml;
 
 public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
 {
@@ -37,7 +37,9 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
             if (string.IsNullOrEmpty(sheetName))
             {
                 var sheets = OpenXmlReader.GetWorkbookRels(reader.Archive.EntryCollection);
-                sheetNames = sheets?.Select(s => s.Name).ToArray() ?? [];
+                sheetNames = sheets?.Where(s => !s.IsChartSheet).Select(s => s.Name).ToArray() ?? [];
+                if (sheetNames.Length == 0)
+                    throw new InvalidOperationException("The workbook contains no worksheets to read.");
             }
             else
             {
@@ -49,15 +51,7 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
                 Source = reader.Query(hasHeaderRow, sheetName, startCell).GetEnumerator(),
             };
 
-            if (dataReader.Source!.MoveNext())
-            {
-                dataReader.Columns = dataReader.Source.Current?.Keys.ToList() ?? [];
-                dataReader.FieldCount = dataReader.Columns.Count;
-            }
-            else
-            {
-                dataReader.IsEmpty = true;
-            }
+            dataReader.InitializeResult(dataReader.Source.MoveNext() ? dataReader.Source.Current : null);
 
             var result = dataReader;
             dataReader = null;
@@ -91,7 +85,9 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
             if (string.IsNullOrEmpty(sheetName))
             {
                 var sheets = await OpenXmlReader.GetWorkbookRelsAsync(reader.Archive.EntryCollection, cancellationToken).ConfigureAwait(false);
-                sheetNames = sheets?.Select(s => s.Name).ToArray() ?? [];
+                sheetNames = sheets?.Where(s => !s.IsChartSheet).Select(s => s.Name).ToArray() ?? [];
+                if (sheetNames.Length == 0)
+                    throw new InvalidOperationException("The workbook contains no worksheets to read.");
             }
             else
             {
@@ -103,15 +99,8 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
                 AsyncSource = reader.QueryAsync(hasHeaderRow, sheetName, startCell, cancellationToken).GetAsyncEnumerator(cancellationToken),
             };
 
-            if (await dataReader.AsyncSource.MoveNextAsync().ConfigureAwait(false))
-            {
-                dataReader.Columns = dataReader.AsyncSource.Current?.Keys.ToList() ?? [];
-                dataReader.FieldCount = dataReader.Columns.Count;
-            }
-            else
-            {
-                dataReader.IsEmpty = true;
-            }
+            var hasRow = await dataReader.AsyncSource.MoveNextAsync().ConfigureAwait(false);
+            dataReader.InitializeResult(hasRow ? dataReader.AsyncSource.Current : null);
 
             var result = dataReader;
             dataReader = null;
@@ -138,20 +127,22 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
     /// </summary>
     public string GetWorksheetName() => _currentSheetName;
     
+    private void InitializeResult(IDictionary<string, object?>? firstRow)
+    {
+        IsFirstRow = true;
+        IsEmpty = firstRow is null;
+        Columns = firstRow?.Keys.ToList() ?? [];
+        FieldCount = Columns.Count;
+        Schema = null;
+        Ordinals.Clear();
+    }
+
     private void NextResultCore()
     {
         Source!.Dispose();
         Source = MiniExcelReader.Query(HasHeaderRow, _sheetNames[_currentSheetIndex], _startCell).GetEnumerator();
  
-        if (Source!.MoveNext())
-        {
-            Columns = Source.Current?.Keys.ToList() ?? [];
-            FieldCount = Columns.Count;
-        }
-        else
-        {
-            IsEmpty = true;
-        }
+        InitializeResult(Source.MoveNext() ? Source.Current : null);
     }
 
     public override bool NextResult()
@@ -164,9 +155,6 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
 
         if (_expectsSingleResult || _currentSheetIndex + 1 >= _sheetNames.Length)
             return false;
-
-        Schema = null;
-        Ordinals.Clear();
 
         _currentSheetIndex++;
         _currentSheetName = _sheetNames[_currentSheetIndex];
@@ -183,9 +171,6 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
         if (_expectsSingleResult || _currentSheetIndex + 1 >= _sheetNames.Length)
             return false;
 
-        Schema = null;
-        Ordinals.Clear();
-
         _currentSheetIndex++;
         _currentSheetName = _sheetNames[_currentSheetIndex];
 
@@ -198,15 +183,8 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
         await AsyncSource!.DisposeAsync().ConfigureAwait(false);
         AsyncSource = MiniExcelReader.QueryAsync(HasHeaderRow, _sheetNames[_currentSheetIndex], _startCell, cancellationToken).GetAsyncEnumerator(cancellationToken);
 
-        if (await AsyncSource!.MoveNextAsync().ConfigureAwait(false))
-        {
-            Columns = AsyncSource.Current?.Keys.ToList() ?? [];
-            FieldCount = Columns.Count;
-        }
-        else
-        {
-            IsEmpty = true;
-        }
+        var hasRow = await AsyncSource.MoveNextAsync().ConfigureAwait(false);
+        InitializeResult(hasRow ? AsyncSource.Current : null);
 
         return true;
     }

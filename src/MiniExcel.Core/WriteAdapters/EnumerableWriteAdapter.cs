@@ -1,6 +1,6 @@
-﻿namespace MiniExcelLib.Core.WriteAdapters;
+namespace Apache.Luovell.Core.WriteAdapters;
 
-internal class EnumerableWriteAdapter(IEnumerable values, MiniExcelBaseConfiguration configuration) : IMiniExcelWriteAdapter
+internal class EnumerableWriteAdapter(IEnumerable values, MiniExcelBaseConfiguration configuration) : IMiniExcelWriteAdapter, IDisposable
 {
     private readonly IEnumerable _values = values;
     private readonly MiniExcelBaseConfiguration _configuration = configuration;
@@ -37,8 +37,7 @@ internal class EnumerableWriteAdapter(IEnumerable values, MiniExcelBaseConfigura
         }
         finally
         {
-            (_enumerator as IDisposable)?.Dispose();
-            _enumerator = null;
+            Dispose();
         }
     }
 
@@ -65,9 +64,15 @@ internal class EnumerableWriteAdapter(IEnumerable values, MiniExcelBaseConfigura
         }
         finally
         {
-            (_enumerator as IDisposable)?.Dispose();
-            _enumerator = null;
+            Dispose();
         }
+    }
+
+    public void Dispose()
+    {
+        var enumerator = _enumerator;
+        _enumerator = null;
+        (enumerator as IDisposable)?.Dispose();
     }
 
     private static CellWriteInfo[] GetRowValues(object currentValue, List<MiniExcelColumnMapping?> mappings)
@@ -81,7 +86,7 @@ internal class EnumerableWriteAdapter(IEnumerable values, MiniExcelBaseConfigura
             var cellValue = currentValue switch
             {
                 _ when map is null => null,
-                IDictionary<string, object> genericDictionary => genericDictionary[map.Key.ToString()],
+                IDictionary<string, object> genericDictionary => genericDictionary.TryGetValue(map.Key.ToString(), out var value) ? value : null,
                 IDictionary dictionary => dictionary[map.Key],
                 _ => map.MemberAccessor.GetValue(currentValue)
             };

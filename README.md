@@ -14,8 +14,6 @@
 </div>
 
 
-<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
-
 Luovell is a .NET library for reading and writing spreadsheets, filling Word templates, and generating PDFs or converting supported Office documents to PDF.
 
 ## What you can do
@@ -26,19 +24,25 @@ Luovell is a .NET library for reading and writing spreadsheets, filling Word tem
 | **Word** | Fill DOCX templates with application data to generate Word documents. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
 | **PDF** | Generate PDFs or convert supported Excel, Word, and PowerPoint documents to PDF in your application process. | [Quick start](#pdf-module) · [Full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) |
 
-Install the package for the module you need. A single NuGet package for all three modules is not yet available.
+Install the unified package for Excel, Word, and PDF:
+
+```shell
+dotnet add package Apache.Luovell
+```
+
+The former `MiniExcel`, `MiniWord`, and `MiniPdf` packages are compatibility packages only. They are not recommended for new projects and may be removed in a future release.
 
 ## Word module
 
 Put placeholders such as `{{title}}` in a DOCX template, then pass values with matching keys. The template controls the formatting of the generated document.
 
 ```shell
-dotnet add package MiniWord
+dotnet add package Apache.Luovell
 ```
 
 ```csharp
 using System.Collections.Generic;
-using MiniSoftware;
+using Apache.Luovell;
 
 var values = new Dictionary<string, object> { ["title"] = "Monthly report" };
 MiniWord.SaveAsByTemplate("report.docx", "template.docx", values);
@@ -51,11 +55,11 @@ The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main
 Convert XLSX, DOCX, and PPTX files to PDF directly from .NET without installing Microsoft Office.
 
 ```shell
-dotnet add package MiniPdf
+dotnet add package Apache.Luovell
 ```
 
 ```csharp
-using MiniSoftware;
+using Apache.Luovell;
 
 MiniPdf.ConvertToPdf("workbook.xlsx", "workbook.pdf");
 MiniPdf.ConvertToPdf("report.docx", "report.pdf");
@@ -99,29 +103,19 @@ flowchart LR
 ## Documentation for AI agents
 
 - [llms.txt](./llms.txt) provides a short index of documentation and source code.
-- [llms-full.txt](./llms-full.txt) bundles the v1 and v2 guides and migration notes in one file.
-- [AGENTS.md](./AGENTS.md) explains the repository layout, build and test commands, and contribution conventions for coding agents.
+- [llms-full.txt](./llms-full.txt) bundles the complete usage guide in one file.
 
 ## Usage
 ### Installation
 
-You can download the full package from [NuGet](https://www.nuget.org/packages/MiniExcel):
+Install the unified package from [NuGet](https://www.nuget.org/packages/Apache.Luovell):
 
 ```bash
-dotnet add package MiniExcel
+dotnet add package Apache.Luovell
 ```
 
-This package will contain the assemblies with both Excel and Csv functionalities,
-along with the `MiniExcelConverter` utility class and the original `v1.x` methods' signatures.
-If you don't care for those you can also install the OpenXml and Csv packages separately:
-
-```bash
-dotnet add package MiniExcel.OpenXml
-```
-
-```bash
-dotnet add package MiniExcel.Csv
-```
+The `MiniExcel`, `MiniExcel.OpenXml`, `MiniExcel.Csv`, `MiniWord`, and `MiniPdf` packages are compatibility packages.
+Do not use them for new projects because they may be removed in a future release.
 
 ### Quickstart
 
@@ -204,10 +198,7 @@ await exporter.ExportAsync(outputPath, values);
 
 ### Release Notes
 
-If you're migrating from a `1.x` version, please check the [upgrade notes](V2-Upgrade-Notes.md).
-You can still consult the old readme for version `1.x` [here](README_V1.md).
-
-You can check the full release notes [here](docs).
+You can check the full release notes on the [GitHub releases page](https://github.com/apache/luovell/releases).
 
 ### TODO
 
@@ -843,6 +834,92 @@ exporter.Export("Book1.xlsx", values, configuration: config);
 ```
 
 > **Note**: `InsertSheet` and `CopyAndAddSheet` use the level too. `InsertSheet` compresses the parts it writes or replaces with it (among them `[Content_Types].xml`) and leaves the other parts of the file as they are. As in "Inserting sheets" above, a configuration passed to `InsertSheet` must also set `FastMode = true`.
+
+#### 15. Per-cell formulas and formatting
+
+Wrapping a value in `OpenXmlCellValue` sets a formula, number format or style for that one cell, overriding the column's settings:
+
+```csharp
+var rows = new[]
+{
+    new Dictionary<string, object?>
+    {
+        ["Input"] = 3,
+        ["Share"] = new OpenXmlCellValue(0.25) { NumberFormat = "0.0%", Style = { FontColor = Color.Red } },
+        ["Double"] = new OpenXmlCellValue(6) { Formula = "A2*2" }
+    }
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export("Book1.xlsx", rows);
+```
+
+The value given with a formula is written as its cached result, which Excel shows until it recalculates. Pass `null` to leave the result for Excel to calculate.
+A cell with only a style keeps the number format it would otherwise have had.
+
+#### 16. Drop-down lists for enum and bool columns
+
+Set `DropDown = true` on the `MiniExcelColumn` attribute of an enum or bool property (nullable ones included) and Excel offers the allowed values as a drop-down list in the data cells of that column:
+
+```csharp
+public enum Status { Fail, Pass, Good, Excellent }
+
+public class Dto
+{
+    public string Name { get; set; }
+
+    [MiniExcelColumn(DropDown = true)]
+    public Status Result { get; set; }
+
+    [MiniExcelColumn(DropDown = true)]
+    public bool Active { get; set; }
+}
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export("Book1.xlsx", rows);
+```
+
+The drop-down covers the exported data rows, so rows added to the sheet later do not get one. The setting is ignored, without an error, on a column of any other type and on the columns of dictionary, `DataTable` and `IDataReader` sources, whose type is not known. A `DynamicExcelColumn` replaces the `MiniExcelColumn` attribute of its property as a whole, so set `DropDown = true` on it as well to keep the drop-down. The export throws an `InvalidMappingException` when the column cannot be offered as a single-choice list:
+
+- the enum is a `[Flags]` enum, whose combinations (e.g. `Read, Write`) are not items of the list
+- the column has a `CustomFormatter`, because the cells would hold the formatted values and not the items of the list
+- an enum member has an empty or blank `Description`, which would be an empty item of the list
+- an enum member has a `Description` that starts or ends with whitespace, because Excel does not keep it reliably in an item of the list and would flag the exported cell as invalid
+- two enum members with different values have the same text (their `Description`, or their name when they have none), because a picked item reads back as the first of them. Members that share a value (aliases) are not a conflict: each of their names stays on the list, and aliases with the same text are listed once.
+- an item contains a comma, which separates the items of an Excel list
+- the list is longer than the 255 characters Excel documents for it (shorten the `Description` texts or remove `DropDown`)
+
+#### 17. Chart sheets
+
+A chart sheet holds only a chart. Add an `OpenXmlChartSheet` to the sheets of a workbook, next to the sheets its series read from:
+
+```csharp
+var chart = new OpenXmlChart { Title = "Speed", LegendPosition = OpenXmlChartLegendPosition.Bottom };
+chart.XAxis.Title = "Distance (m)";
+chart.YAxis.Title = "Speed (m/s)";
+chart.Plots.Add(new OpenXmlChartPlot(OpenXmlChartType.ScatterLines)
+{
+    Series =
+    {
+        new OpenXmlChartSeries(OpenXmlChartData.FromRange("Readings", "B2:B500"), OpenXmlChartData.FromRange("Readings", "A2:A500"))
+        {
+            Name = "Speed",
+            Color = Color.Black
+        }
+    }
+});
+
+var sheets = new Dictionary<string, object>
+{
+    ["Readings"] = readings,
+    ["Speed Graph"] = new OpenXmlChartSheet(chart)
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export("speed.xlsx", sheets);
+```
+
+Series read from a cell range or from literal values (`OpenXmlChartData.FromValues`). A chart can combine several plots, such as stacked columns on the secondary axes behind a line on the primary ones, and each axis can set its title, bounds, number format, label rotation, tick marks and gridlines. Colors with an alpha channel are drawn transparent, and `ShowInLegend = false` leaves a series out of the legend.
 
 ### Fill Data To Excel Template <a name="docs-template" />
 

@@ -1,0 +1,46 @@
+<Solution>
+
+  <Folder Name="/Docs and settings/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path=".runsettings" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+    <File Path="CONTRIBUTING.md" />
+    <File Path="src\icon.png" />
+  </Folder>
+  <Folder Name="/Docs and settings/github/" />
+  <Folder Name="/Docs and settings/github/templates/">
+    <File Path=".github/ISSUE_TEMPLATE/bug_report.md" />
+    <File Path=".github/ISSUE_TEMPLATE/feature_request.md" />
+  </Folder>
+  <Folder Name="/Docs and settings/github/workflows/">
+    <File Path=".github\workflows\codeql-analysis.yml" />
+    <File Path=".github\workflows\dotnet.yml" />
+  </Folder>
+
+  <Folder Name="/src/">
+    <File Path="src/.editorconfig" />
+    <File Path="src\Directory.Build.props" />
+    <File Path="src\Directory.Packages.props" />
+    <Project Path="src\MiniExcel.Core\MiniExcel.Core.csproj" />
+    <Project Path="src\MiniExcel.Csv\MiniExcel.Csv.csproj" />
+    <Project Path="src\MiniExcel.OpenXml/MiniExcel.OpenXml.csproj" />
+    <Project Path="src/MiniExcel.OpenXml.FluentMapping/MiniExcel.OpenXml.FluentMapping.csproj" />
+    <Project Path="src\MiniExcel\MiniExcel.csproj" />
+    <Project Path="src\Luovell\Luovell.csproj" />
+    <Project Path="src/MiniWord/MiniWord.csproj" />
+    <Project Path="src/MiniPdf/MiniPdf.csproj" />
+    <Project Path="src\Package.MiniExcel\Package.MiniExcel.csproj" />
+    <Project Path="src\Package.MiniWord\Package.MiniWord.csproj" />
+    <Project Path="src\Package.MiniPdf\Package.MiniPdf.csproj" />
+  </Folder>
+
+  <Folder Name="/tests/">
+    <Project Path="tests/MiniExcel.Csv.Tests/MiniExcel.Csv.Tests.csproj" />
+    <Project Path="tests/MiniExcel.OpenXml.Tests/MiniExcel.OpenXml.Tests.csproj" />
+    <Project Path="tests/MiniExcel.Tests.Common/MiniExcel.Tests.Common.csproj" />
+  </Folder>
+
+</Solution>
