@@ -593,60 +593,15 @@ namespace MiniSoftware
                             {
                                 foreach (var pic in pictures)
                                 {
-                                    byte[] l_Data = null;
-                                    if (pic.Path != null) l_Data = File.ReadAllBytes(pic.Path);
-                                    if (pic.Bytes != null) l_Data = pic.Bytes;
-
-                                    var mainPart = docx.MainDocumentPart;
-                                    var imagePart = mainPart.AddImagePart(pic.GetImagePartType);
-                                    using (var stream = new MemoryStream(l_Data))
-                                    {
-                                        imagePart.FeedData(stream);
-                                        if (pic.WrappingType == MiniWordPictureWrappingType.Anchor)
-                                        {
-                                            AddPictureAnchor(run, mainPart.GetIdOfPart(imagePart), pic);
-                                        }
-                                        else
-                                        {
-                                            AddPicture(run, mainPart.GetIdOfPart(imagePart), pic);
-                                        }
-                                        // Keep images on the same line.
-                                        run.Append(new Text(" "));
-                                    }
+                                    InsertPicture(docx.MainDocumentPart, run, pic);
+                                    // Keep images on the same line.
+                                    run.Append(new Text(" "));
                                 }
                                 t.Remove();
                             }
-                            else if (value is MiniWordPicture)
+                            else if (value is MiniWordPicture picture)
                             {
-                                var pic = (MiniWordPicture)value;
-                                byte[] l_Data = null;
-                                if (pic.Path != null)
-                                {
-                                    l_Data = File.ReadAllBytes(pic.Path);
-                                }
-
-                                if (pic.Bytes != null)
-                                {
-                                    l_Data = pic.Bytes;
-                                }
-
-                                var mainPart = docx.MainDocumentPart;
-
-                                var imagePart = mainPart.AddImagePart(pic.GetImagePartType);
-                                using (var stream = new MemoryStream(l_Data))
-                                {
-                                    imagePart.FeedData(stream);
-                                    if (pic.WrappingType == MiniWordPictureWrappingType.Anchor)
-                                    {
-                                        AddPictureAnchor(run, mainPart.GetIdOfPart(imagePart), pic);
-                                    }
-                                    else
-                                    {
-                                        AddPicture(run, mainPart.GetIdOfPart(imagePart), pic);
-                                    }
-                                    
-                                }
-
+                                InsertPicture(docx.MainDocumentPart, run, picture);
                                 t.Remove();
                             }
                             else
@@ -954,13 +909,28 @@ namespace MiniSoftware
             }
         }
 
-        private static void AddPicture(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic)
+        private static void InsertPicture(MainDocumentPart mainPart, Run run, MiniWordPicture pic)
+        {
+            var bytes = pic.Bytes ?? File.ReadAllBytes(pic.Path);
+            var imagePart = mainPart.AddImagePart(pic.GetImagePartType);
+            using (var stream = new MemoryStream(bytes))
+                imagePart.FeedData(stream);
+
+            var relationshipId = mainPart.GetIdOfPart(imagePart);
+            pic.GetExtent(bytes, out var cx, out var cy);
+            if (pic.WrappingType == MiniWordPictureWrappingType.Anchor)
+                AddPictureAnchor(run, relationshipId, pic, cx, cy);
+            else
+                AddPicture(run, relationshipId, pic, cx, cy);
+        }
+
+        private static void AddPicture(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic, long cx, long cy)
         {
             // Define the reference of the image.
             var element =
                 new Drawing(
                     new DW.Inline(
-                        new DW.Extent() { Cx = pic.Cx, Cy = pic.Cy },
+                        new DW.Extent() { Cx = cx, Cy = cy },
                         new DW.EffectExtent()
                         {
                             LeftEdge = 0L,
@@ -1004,7 +974,7 @@ namespace MiniSoftware
                                         new PIC.ShapeProperties(
                                             new A.Transform2D(
                                                 new A.Offset() { X = 0L, Y = 0L },
-                                                new A.Extents() { Cx = pic.Cx, Cy = pic.Cy }),
+                                                new A.Extents() { Cx = cx, Cy = cy }),
                                             new A.PresetGeometry(
                                                     new A.AdjustValueList()
                                                 )
@@ -1022,7 +992,7 @@ namespace MiniSoftware
             appendElement.Append((element));
         }
 
-        private static void AddPictureAnchor(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic)
+        private static void AddPictureAnchor(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic, long cx, long cy)
         {
             Drawing drawing13 = new Drawing();
 
@@ -1048,7 +1018,7 @@ namespace MiniSoftware
             positionOffset6.Text = $"{pic.VerticalPositionOffset * 9525}";
 
             verticalPosition3.Append(positionOffset6);
-            DW.Extent extent13 = new DW.Extent() { Cx = pic.Cx, Cy = pic.Cy };
+            DW.Extent extent13 = new DW.Extent() { Cx = cx, Cy = cy };
 
 
             DW.EffectExtent effectExtent13 = new DW.EffectExtent()
@@ -1110,7 +1080,7 @@ namespace MiniSoftware
 
             A.Transform2D transform2D13 = new A.Transform2D();
             A.Offset offset13 = new A.Offset() { X = 0L, Y = 0L };
-            A.Extents extents13 = new A.Extents() { Cx = pic.Cx, Cy = pic.Cy };
+            A.Extents extents13 = new A.Extents() { Cx = cx, Cy = cy };
 
             transform2D13.Append(offset13);
             transform2D13.Append(extents13);

@@ -28,6 +28,7 @@
 		<RepositoryType>git</RepositoryType>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\MiniExcel.Core\Helpers\ImageSize.cs" Link="Utility\ImageSize.cs" />
 		<None Update="icon.png">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
