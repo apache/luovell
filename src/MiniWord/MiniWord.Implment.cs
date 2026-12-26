@@ -286,7 +286,8 @@ namespace MiniSoftware
                         {
                             var first = pool.First();
                             var newText = first.Clone() as Text;
-                            newText.Text = s;
+                            // Keep the original indentation when reassembling the tag.
+                            newText.Text = sb.ToString();
                             first.Parent.InsertBefore(newText, first);
                             foreach (var t in pool)
                             {
@@ -486,6 +487,7 @@ namespace MiniSoftware
                 var texts = run.Descendants<Text>().ToArray();
                 if (texts.Length == 0)
                     continue;
+                var hasTemplate = texts.Any(text => text.Text.Contains("{{"));
                 foreach (Text t in texts)
                 {
                     foreach (var tag in tags)
@@ -685,6 +687,17 @@ namespace MiniSoftware
                             t.Remove();
                         }
                     }
+                }
+
+                if (!hasTemplate)
+                    continue;
+
+                // Lists and line breaks can replace the original text with multiple nodes.
+                foreach (var text in run.Descendants<Text>())
+                {
+                    var value = text.Text;
+                    if (value.Length > 0 && (value[0] == ' ' || value[value.Length - 1] == ' '))
+                        text.Space = SpaceProcessingModeValues.Preserve;
                 }
             }
         }
