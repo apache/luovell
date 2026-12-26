@@ -505,7 +505,16 @@ internal partial class OpenXmlTemplate
                 generateCellValuesContext = await GenerateCellValuesAsync(generateCellValuesContext, rowEndTag, addedRowPrefix, writer, serializer, rowXml, mergeRowCount, isHeaderRow, rowInfo, row, groupingRowDiff, innerXml, rowStartTag, row, cancellationToken).ConfigureAwait(false);
 
                 rowIndexDiff = generateCellValuesContext.RowIndexDiff;
-                headerDiff = generateCellValuesContext.HeaderDiff;
+                // Only active groups need skipped-item counts. Outside a group,
+                // RowIndexDiff already accounts for emitted rows; a fully skipped header removes one template row.
+                if (!groupingStarted)
+                {
+                    if (generateCellValuesContext.IsFirst && generateCellValuesContext.HeaderDiff > headerDiff)
+                        rowIndexDiff--;
+                }
+                else
+                    headerDiff = generateCellValuesContext.HeaderDiff;
+
                 prevHeader = generateCellValuesContext.PrevHeader;
                 newRowIndex = generateCellValuesContext.NewRowIndex;
 
@@ -664,6 +673,12 @@ internal partial class OpenXmlTemplate
         var iEnumerableIndex = generateCellValuesContext.EnumerableIndex;
         var currentHeader = generateCellValuesContext.CurrentHeader;
         var canRemoveEmptyValuesDirectly = CanRemoveEmptyCellValuesDirectly(rowElement);
+        var headerPlaceholders = isHeaderRow
+            ? row.Elements(SpreadsheetNs + "c")
+                .SelectMany(cell => LiteralTemplateRegex.Matches(cell.Value).Cast<Match>())
+                .Select(match => match.Groups[1].Value)
+                .ToArray()
+            : [];
 
         // https://github.com/mini-software/MiniExcel/issues/771 Saving by template introduces unintended value replication in each row #771
         var notFirstRowElement = new XElement(rowElement);
@@ -814,7 +829,10 @@ internal partial class OpenXmlTemplate
 
                     rowXml.Replace($"@header{{{{{key}}}}}", replacementValue);
 
-                    if (isHeaderRow && row.Value.Contains(key))
+                    // A resolved nested placeholder still contributes through its owning member.
+                    if (isHeaderRow && headerPlaceholders.Any(placeholder =>
+                        string.Equals(placeholder, key, StringComparison.Ordinal) ||
+                        (placeholder.StartsWith(key + ".", StringComparison.Ordinal) && replacements.ContainsKey(placeholder))))
                     {
                         currentHeader += replacementValue;
                     }
@@ -1449,7 +1467,7 @@ internal partial class OpenXmlTemplate
                         }
                         if (!xRowInfo.PropsMap.TryGetValue(propNames[1], out var prop))
                         {
-                            v?.Value = v.Value.Replace($"{{{{{propNames[0]}.{propNames[1]}}}}}", "");
+                            // Keep the placeholder so repeated rows retain the surrounding literal text.
                             continue;
                         }
 
