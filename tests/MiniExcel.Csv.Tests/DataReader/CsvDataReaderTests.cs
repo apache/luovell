@@ -26,7 +26,7 @@ public class CsvDataReaderTests
         using var stream = File.OpenRead(path);
         var configuration = new MiniExcelLibs.Csv.CsvConfiguration { Seperator = ';' };
         using (var reader = MiniExcelLibs.MiniExcel.GetReader(
-            stream, useHeaderRow: true, excelType: MiniExcelLibs.ExcelType.CSV, configuration: configuration))
+            stream, useHeaderRow: true, excelType: Apache.Luovell.ExcelType.CSV, configuration: configuration))
         {
             Assert.Equal(2, reader.FieldCount);
             Assert.Equal("Name", reader.GetName(0));
