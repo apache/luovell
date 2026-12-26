@@ -245,24 +245,23 @@ namespace MiniSoftware
 
         private static void AvoidSplitTagText(OpenXmlElement xmlElement)
         {
-            var texts = xmlElement.Descendants<Text>().ToList();
+            const string tagStart = "{{";
+            const string tagEnd = "}}";
+            var texts = xmlElement.Descendants<Text>().Where(t => t.Text.Length > 0).ToList();
             var pool = new List<Text>();
             var sb = new StringBuilder();
-            var needAppend = false;
-            foreach (var text in texts)
+            for (var i = 0; i < texts.Count; i++)
             {
-                var clear = false;
-                if (text.InnerText.TrimStart().StartsWith("{"))
-                {
-                    needAppend = true;
-                }
-
-                if (needAppend)
+                var text = texts[i];
+                // Word can split the opening braces themselves across runs.
+                var splitOpening = text.Text.EndsWith("{", StringComparison.Ordinal) &&
+                                   i + 1 < texts.Count && texts[i + 1].Text.StartsWith("{", StringComparison.Ordinal);
+                if (pool.Count > 0 || text.Text.Contains(tagStart) || splitOpening)
                 {
                     sb.Append(text.InnerText);
                     pool.Add(text);
 
-                    var s = sb.ToString().TrimStart(); //TODO:
+                    var s = sb.ToString();
                     // TODO: check tag exist
                     // TODO: record tag text if without tag then system need to clear them
                     // TODO: every {{tag}} one <t>for them</t> and add text before first text and copy first one and remove {{, tagname, }}
@@ -271,14 +270,14 @@ namespace MiniSoftware
                     const string endForeachTag = "endforeach}}";
                     const string ifTag = "{{if";
                     const string endifTag = "endif}}";
-                    const string tagStart = "{{";
-                    const string tagEnd = "}}";
 
                     var foreachTagContains = s.Split(new[] { foreachTag }, StringSplitOptions.None).Length - 1 ==
                                              s.Split(new[] { endForeachTag }, StringSplitOptions.None).Length - 1;
                     var ifTagContains = s.Split(new[] { ifTag }, StringSplitOptions.None).Length - 1 ==
                                         s.Split(new[] { endifTag }, StringSplitOptions.None).Length - 1;
-                    var tagContains = s.StartsWith(tagStart) && s.Contains(tagEnd);
+                    var lastOpening = s.LastIndexOf(tagStart, StringComparison.Ordinal);
+                    var tagContains = !splitOpening && lastOpening >= 0 &&
+                                      s.LastIndexOf(tagEnd, StringComparison.Ordinal) > lastOpening;
 
                     if (foreachTagContains && ifTagContains && tagContains)
                     {
@@ -294,15 +293,9 @@ namespace MiniSoftware
                             }
                         }
 
-                        clear = true;
+                        sb.Clear();
+                        pool.Clear();
                     }
-                }
-
-                if (clear)
-                {
-                    sb.Clear();
-                    pool.Clear();
-                    needAppend = false;
                 }
             }
         }
@@ -480,6 +473,7 @@ namespace MiniSoftware
         private static void ReplaceText(Paragraph p, WordprocessingDocument docx, Dictionary<string, object> tags)
         {
             var runs = p.Descendants<Run>().ToArray();
+            var replaced = false;
 
             foreach (var run in runs)
             {
@@ -508,6 +502,7 @@ namespace MiniSoftware
 
                         if (isFullMatch || partMatch.Success)
                         {
+                            replaced = true;
                             var key = isFullMatch ? tag.Key : partMatch.Groups[1].Value;
                             var value = isFullMatch ? tag.Value : GetObjVal(tags, key);
 
@@ -686,6 +681,17 @@ namespace MiniSoftware
                         }
                     }
                 }
+            }
+
+            if (!replaced)
+                return;
+
+            // Word can put the spaces around a placeholder in a separate run.
+            foreach (var text in p.Descendants<Text>())
+            {
+                var value = text.Text;
+                if (value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[value.Length - 1])))
+                    text.Space = SpaceProcessingModeValues.Preserve;
             }
         }
 
