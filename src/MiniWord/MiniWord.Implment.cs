@@ -282,7 +282,10 @@ namespace MiniSoftware
 
                     if (foreachTagContains && ifTagContains && tagContains)
                     {
-                        if (sb.Length <= 1000) // avoid too big tag
+                        // Keep the runs until the row's foreach data is available.
+                        var formattedLoop = pool.Count > 1 && s.Contains(foreachTag) && pool[0].Parent != text.Parent &&
+                            pool[0].Ancestors<Paragraph>().FirstOrDefault() == text.Ancestors<Paragraph>().FirstOrDefault();
+                        if (!formattedLoop && sb.Length <= 1000) // avoid too big tag
                         {
                             var first = pool.First();
                             var newText = first.Clone() as Text;
@@ -471,6 +474,128 @@ namespace MiniSoftware
             return value;
         }
 
+        // Word can split both the loop markers and the field names at run boundaries.
+        private static void ReplaceFormattedForeach(Paragraph paragraph, WordprocessingDocument docx,
+            Dictionary<string, object> tags)
+        {
+            var texts = paragraph.Descendants<Text>().ToArray();
+            var source = string.Concat(texts.Select(t => t.Text));
+            if (!source.Contains("{{foreach"))
+                return;
+
+            // Track the source text for each character, including split braces and field names.
+            var textAt = texts.SelectMany(t => Enumerable.Repeat(t, t.Text.Length)).ToArray();
+            var loops = Regex.Matches(source, @"\{\{foreach(.*?)endforeach\}\}", RegexOptions.Singleline);
+            foreach (var loop in loops.Cast<Match>().Reverse())
+            {
+                var first = textAt[loop.Index];
+                var last = textAt[loop.Index + loop.Length - 1];
+                if (first.Parent == last.Parent)
+                    continue;
+
+                var body = loop.Groups[1];
+                var tag = tags.FirstOrDefault(pair => pair.Value is List<MiniWordForeach> &&
+                    body.Value.Contains("{{" + pair.Key + "."));
+                if (!(tag.Value is List<MiniWordForeach> items))
+                    continue;
+
+                var anchor = (Run)last.Parent;
+                var tokens = Regex.Matches(body.Value, @"\{\{if\((.*?)\)if|endif\}\}|\{\{([^{}]+)\}\}");
+                string separator = null;
+                foreach (var item in items)
+                {
+                    var fields = item.Value.ToDictionary(pair => tag.Key + "." + pair.Key, pair => pair.Value);
+                    var copy = RenderForeachItem(body, tokens, textAt, fields, docx);
+                    if (copy.InnerText.Length == 0 && !copy.Descendants<Drawing>().Any())
+                        continue;
+
+                    if (!string.IsNullOrEmpty(separator))
+                        anchor.InsertBeforeSelf(FormattedRun((Run)first.Parent, separator));
+                    foreach (var run in copy.Elements<Run>().ToArray())
+                    {
+                        run.Remove();
+                        anchor.InsertBeforeSelf(run);
+                    }
+                    separator = item.Separator;
+                }
+
+                // Remove just the matched text, keeping any prefix and suffix in their original runs.
+                var offset = loop.Index;
+                var start = offset - Array.IndexOf(textAt, first);
+                while (offset < loop.Index + loop.Length)
+                {
+                    var text = textAt[offset];
+                    var run = (Run)text.Parent;
+                    var count = Math.Min(text.Text.Length - start, loop.Index + loop.Length - offset);
+                    text.Text = text.Text.Remove(start, count);
+                    text.Space = SpaceProcessingModeValues.Preserve;
+                    if (text.Text.Length == 0)
+                        text.Remove();
+                    if (run.Elements().All(e => e is RunProperties))
+                        run.Remove();
+                    offset += count;
+                    start = 0;
+                }
+            }
+        }
+
+        private static Paragraph RenderForeachItem(Group body, MatchCollection tokens, Text[] textAt,
+            Dictionary<string, object> fields, WordprocessingDocument docx)
+        {
+            var paragraph = new Paragraph();
+            var index = 0;
+            var visible = true;
+            foreach (Match token in tokens)
+            {
+                if (visible)
+                    AppendLiteral(paragraph, body, textAt, index, token.Index);
+                if (token.Groups[1].Success)
+                {
+                    var condition = token.Groups[1].Value;
+                    foreach (var field in fields)
+                        condition = condition.Replace("{{" + field.Key + "}}", field.Value?.ToString());
+                    var statement = condition.Split(',');
+                    visible = EvaluateStatement(statement[0], statement[1], statement[2]);
+                }
+                else if (token.Value == "endif}}")
+                {
+                    visible = true;
+                }
+                else if (visible)
+                {
+                    // Use the field name's style even if the opening braces are in another run.
+                    var run = (Run)textAt[body.Index + token.Groups[2].Index].Parent;
+                    paragraph.Append(FormattedRun(run, token.Value));
+                }
+                index = token.Index + token.Length;
+            }
+            AppendLiteral(paragraph, body, textAt, index, body.Length);
+            ReplaceText(paragraph, docx, fields);
+            return paragraph;
+        }
+
+        private static void AppendLiteral(Paragraph paragraph, Group body, Text[] textAt, int start, int end)
+        {
+            while (start < end)
+            {
+                var run = (Run)textAt[body.Index + start].Parent;
+                var next = start + 1;
+                while (next < end && textAt[body.Index + next].Parent == run)
+                    next++;
+                paragraph.Append(FormattedRun(run, body.Value.Substring(start, next - start)));
+                start = next;
+            }
+        }
+
+        private static Run FormattedRun(Run source, string text)
+        {
+            var run = new Run();
+            if (source.RunProperties != null)
+                run.Append(source.RunProperties.CloneNode(true));
+            run.Append(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+            return run;
+        }
+
         /// <summary>
         /// Replaces property placeholders in a paragraph.
         /// </summary>
@@ -480,6 +605,8 @@ namespace MiniSoftware
         private static void ReplaceText(Paragraph p, WordprocessingDocument docx, Dictionary<string, object> tags)
         {
             var runs = p.Descendants<Run>().ToArray();
+            if (tags.Values.Any(value => value is List<MiniWordForeach>))
+                ReplaceFormattedForeach(p, docx, tags);
 
             foreach (var run in runs)
             {
