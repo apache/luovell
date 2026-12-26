@@ -152,16 +152,7 @@ namespace MiniSoftware
                             ReplaceIfStatements(newTr, tags: dic);
 
                             ReplaceText(newTr, docx, tags: dic);
-                            //Fix #47 The table should be inserted at the template tag position instead of the last row
-                            if (table.Contains(tr))
-                            {
-                                table.InsertBefore(newTr, tr);
-                            }
-                            else
-                            {
-                                // If it is a nested table, temporarily append it to the end according to the original plan.
-                                table.Append(newTr);
-                            }
+                            tr.InsertBeforeSelf(newTr);
                         }
 
                         tr.Remove();
