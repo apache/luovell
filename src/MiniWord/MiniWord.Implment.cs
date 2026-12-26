@@ -532,44 +532,10 @@ namespace MiniSoftware
 
                                 t.Remove();
                             }
-                            // TODO: Verify rendering for nested objects.
-                            else if (value is List<MiniWordForeach> vs)
+                            else if (value is List<MiniWordForeach> items)
                             {
-                                var currentT = t;
-                                var generatedText = new Text();
-                                currentT.Text = currentT.Text.Replace(@"{{foreach", "").Replace(@"endforeach}}", "");
-
-                                var newTexts = new Dictionary<int, string>();
-                                for (var i = 0; i < vs.Count; i++)
-                                {
-                                    var newT = t.CloneNode(true) as Text;
-
-                                    foreach (var vv in vs[i].Value)
-                                    {
-                                        // todo tag,Key
-                                        newT.Text = newT.Text.Replace("{{" + tag.Key + "." + vv.Key + "}}",
-                                            vv.Value.ToString());
-                                    }
-
-                                    newT.Text = EvaluateIfStatement(newT.Text);
-
-                                    if (!string.IsNullOrEmpty(newT.Text))
-                                        newTexts.Add(i, newT.Text);
-                                }
-
-                                for (var i = 0; i < newTexts.Count; i++)
-                                {
-                                    var dict = newTexts.ElementAt(i);
-                                    generatedText.Text += dict.Value;
-
-                                    if (i != newTexts.Count - 1)
-                                    {
-                                        generatedText.Text += vs[dict.Key].Separator;
-                                    }
-                                }
-
-                                run.Append(generatedText);
-                                t.Remove();
+                                ReplaceForeachItems(t, docx.MainDocumentPart, tag.Key, items);
+                                break;
                             }
                             else if (IsHyperLink(value))
                             {
@@ -593,60 +559,15 @@ namespace MiniSoftware
                             {
                                 foreach (var pic in pictures)
                                 {
-                                    byte[] l_Data = null;
-                                    if (pic.Path != null) l_Data = File.ReadAllBytes(pic.Path);
-                                    if (pic.Bytes != null) l_Data = pic.Bytes;
-
-                                    var mainPart = docx.MainDocumentPart;
-                                    var imagePart = mainPart.AddImagePart(pic.GetImagePartType);
-                                    using (var stream = new MemoryStream(l_Data))
-                                    {
-                                        imagePart.FeedData(stream);
-                                        if (pic.WrappingType == MiniWordPictureWrappingType.Anchor)
-                                        {
-                                            AddPictureAnchor(run, mainPart.GetIdOfPart(imagePart), pic);
-                                        }
-                                        else
-                                        {
-                                            AddPicture(run, mainPart.GetIdOfPart(imagePart), pic);
-                                        }
-                                        // Keep images on the same line.
-                                        run.Append(new Text(" "));
-                                    }
+                                    run.Append(CreatePicture(docx.MainDocumentPart, pic));
+                                    // Keep images on the same line.
+                                    run.Append(new Text(" "));
                                 }
                                 t.Remove();
                             }
-                            else if (value is MiniWordPicture)
+                            else if (value is MiniWordPicture picture)
                             {
-                                var pic = (MiniWordPicture)value;
-                                byte[] l_Data = null;
-                                if (pic.Path != null)
-                                {
-                                    l_Data = File.ReadAllBytes(pic.Path);
-                                }
-
-                                if (pic.Bytes != null)
-                                {
-                                    l_Data = pic.Bytes;
-                                }
-
-                                var mainPart = docx.MainDocumentPart;
-
-                                var imagePart = mainPart.AddImagePart(pic.GetImagePartType);
-                                using (var stream = new MemoryStream(l_Data))
-                                {
-                                    imagePart.FeedData(stream);
-                                    if (pic.WrappingType == MiniWordPictureWrappingType.Anchor)
-                                    {
-                                        AddPictureAnchor(run, mainPart.GetIdOfPart(imagePart), pic);
-                                    }
-                                    else
-                                    {
-                                        AddPicture(run, mainPart.GetIdOfPart(imagePart), pic);
-                                    }
-                                    
-                                }
-
+                                run.Append(CreatePicture(docx.MainDocumentPart, picture));
                                 t.Remove();
                             }
                             else
@@ -658,6 +579,9 @@ namespace MiniSoftware
                             }
                         }
                     }
+
+                    if (t.Parent == null)
+                        continue;
 
                     t.Text = EvaluateIfStatement(t.Text);
 
@@ -954,7 +878,72 @@ namespace MiniSoftware
             }
         }
 
-        private static void AddPicture(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic)
+        private static void ReplaceForeachItems(Text source, MainDocumentPart mainPart, string key,
+            IEnumerable<MiniWordForeach> items)
+        {
+            var template = source.Text.Replace("{{foreach", "").Replace("endforeach}}", "");
+            var placeholder = new Regex(@"\{\{" + Regex.Escape(key) + @"\.([^{}]+)\}\}");
+            var text = new StringBuilder();
+            string separator = null;
+
+            foreach (var item in items)
+            {
+                var content = template;
+                foreach (var field in item.Value)
+                {
+                    if (!(field.Value is MiniWordPicture))
+                        content = content.Replace("{{" + key + "." + field.Key + "}}", field.Value?.ToString());
+                }
+
+                content = EvaluateIfStatement(content);
+                if (content.Length == 0)
+                    continue;
+
+                text.Append(separator);
+                separator = item.Separator;
+
+                // Resolve pictures in template order after removing hidden content.
+                var offset = 0;
+                foreach (Match match in placeholder.Matches(content))
+                {
+                    if (!item.Value.TryGetValue(match.Groups[1].Value, out var value) || !(value is MiniWordPicture picture))
+                        continue;
+
+                    text.Append(content, offset, match.Index - offset);
+                    FlushText();
+                    source.InsertBeforeSelf(CreatePicture(mainPart, picture));
+                    offset = match.Index + match.Length;
+                }
+                text.Append(content, offset, content.Length - offset);
+            }
+
+            FlushText();
+            source.Remove();
+
+            void FlushText()
+            {
+                if (text.Length == 0)
+                    return;
+
+                source.InsertBeforeSelf(new Text(text.ToString()) { Space = SpaceProcessingModeValues.Preserve });
+                text.Clear();
+            }
+        }
+
+        private static Drawing CreatePicture(MainDocumentPart mainPart, MiniWordPicture pic)
+        {
+            var data = pic.Bytes ?? File.ReadAllBytes(pic.Path);
+            var imagePart = mainPart.AddImagePart(pic.GetImagePartType);
+            using (var stream = new MemoryStream(data))
+                imagePart.FeedData(stream);
+
+            var relationshipId = mainPart.GetIdOfPart(imagePart);
+            return pic.WrappingType == MiniWordPictureWrappingType.Anchor
+                ? CreatePictureAnchor(relationshipId, pic)
+                : CreateInlinePicture(relationshipId, pic);
+        }
+
+        private static Drawing CreateInlinePicture(string relationshipId, MiniWordPicture pic)
         {
             // Define the reference of the image.
             var element =
@@ -1019,10 +1008,10 @@ namespace MiniSoftware
                         DistanceFromRight = (UInt32Value)0U,
                         EditId = "50D07946"
                     });
-            appendElement.Append((element));
+            return element;
         }
 
-        private static void AddPictureAnchor(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic)
+        private static Drawing CreatePictureAnchor(string relationshipId, MiniWordPicture pic)
         {
             Drawing drawing13 = new Drawing();
 
@@ -1142,7 +1131,7 @@ namespace MiniSoftware
             anchor3.Append(graphic13);
 
             drawing13.Append(anchor3);
-            appendElement.Append((drawing13));
+            return drawing13;
         }
 
         private static byte[] GetBytes(string path)
