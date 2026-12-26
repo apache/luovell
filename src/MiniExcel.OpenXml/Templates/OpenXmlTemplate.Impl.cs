@@ -505,7 +505,12 @@ internal partial class OpenXmlTemplate
                 generateCellValuesContext = await GenerateCellValuesAsync(generateCellValuesContext, rowEndTag, addedRowPrefix, writer, serializer, rowXml, mergeRowCount, isHeaderRow, rowInfo, row, groupingRowDiff, innerXml, rowStartTag, row, cancellationToken).ConfigureAwait(false);
 
                 rowIndexDiff = generateCellValuesContext.RowIndexDiff;
-                headerDiff = generateCellValuesContext.HeaderDiff;
+                // Before any group, remove a fully skipped header from the worksheet row count.
+                if (!hasEverGroupStarted && generateCellValuesContext.IsFirst && generateCellValuesContext.HeaderDiff > headerDiff)
+                    rowIndexDiff--;
+                else
+                    headerDiff = generateCellValuesContext.HeaderDiff;
+
                 prevHeader = generateCellValuesContext.PrevHeader;
                 newRowIndex = generateCellValuesContext.NewRowIndex;
 
@@ -664,6 +669,12 @@ internal partial class OpenXmlTemplate
         var iEnumerableIndex = generateCellValuesContext.EnumerableIndex;
         var currentHeader = generateCellValuesContext.CurrentHeader;
         var canRemoveEmptyValuesDirectly = CanRemoveEmptyCellValuesDirectly(rowElement);
+        var headerPlaceholders = isHeaderRow
+            ? row.Elements(SpreadsheetNs + "c")
+                .SelectMany(cell => LiteralTemplateRegex.Matches(cell.Value).Cast<Match>())
+                .Select(match => match.Groups[1].Value)
+                .ToArray()
+            : [];
 
         // https://github.com/mini-software/MiniExcel/issues/771 Saving by template introduces unintended value replication in each row #771
         var notFirstRowElement = new XElement(rowElement);
@@ -814,7 +825,10 @@ internal partial class OpenXmlTemplate
 
                     rowXml.Replace($"@header{{{{{key}}}}}", replacementValue);
 
-                    if (isHeaderRow && row.Value.Contains(key))
+                    // A resolved nested placeholder still contributes through its owning member.
+                    if (isHeaderRow && headerPlaceholders.Any(placeholder =>
+                        string.Equals(placeholder, key, StringComparison.Ordinal) ||
+                        (placeholder.StartsWith(key + ".", StringComparison.Ordinal) && replacements.ContainsKey(placeholder))))
                     {
                         currentHeader += replacementValue;
                     }
