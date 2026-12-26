@@ -44,6 +44,26 @@ MiniWord.SaveAsByTemplate("report.docx", "template.docx", values);
 
 The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) covers template tags for images, hyperlinks, and repeating data, as well as file and stream inputs and outputs.
 
+### Nested Word tables
+
+In `template.docx`, put `{{Orders.Name}}` in the first cell of a row. Insert a table in the second cell and put `{{Lines.Item}}` in its detail row.
+
+```csharp
+using MiniSoftware;
+
+MiniWord.SaveAsByTemplate("orders.docx", "template.docx", new
+{
+    Orders = new object[]
+    {
+        new { Name = "A", Lines = new[] { new { Item = "Pen" }, new { Item = "Paper" } } },
+        new { Name = "B", Lines = System.Array.Empty<object>() },
+        new { Name = "C", Lines = new[] { new { Item = "Ink" } } }
+    }
+});
+```
+
+Order A gets two detail rows, B gets none, and C gets one. Each detail row keeps the template's formatting and stays between any header and footer rows in the inner table.
+
 ## PDF module
 
 Convert XLSX, DOCX, and PPTX files to PDF directly from .NET without installing Microsoft Office.

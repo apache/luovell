@@ -66,15 +66,11 @@ namespace MiniSoftware
             // Render @foreach blocks.
             ReplaceForeachStatements(xmlElement, docx, tags);
 
-            //Tables
-            // Skip tables without {{}} placeholders.
-            var tables = xmlElement.Descendants<Table>().Where(t => t.InnerText.Contains("{{")).ToArray();
-            {
-                foreach (var table in tables)
-                {
-                    GenerateTable(table, docx, tags);
-                }
-            }
+            // Nested tables are rendered with the data of their enclosing row.
+            var tables = xmlElement.Descendants<Table>()
+                .Where(t => !t.Ancestors<Table>().Any() && t.InnerText.Contains("{{")).ToArray();
+            foreach (var table in tables)
+                GenerateTable(table, docx, tags);
 
             ReplaceIfStatements(xmlElement, tags);
 
@@ -90,108 +86,79 @@ namespace MiniSoftware
         /// <exception cref="NotSupportedException"></exception>
         private static void GenerateTable(Table table, WordprocessingDocument docx, Dictionary<string, object> tags)
         {
-            var trs = table.Descendants<TableRow>().ToArray(); // remember toarray or system will loop OOM;
-
-            foreach (var tr in trs)
+            // Take a snapshot so inserted rows are never used as templates.
+            foreach (var row in table.Elements<TableRow>().ToArray())
             {
-                var innerText = tr.InnerText.Replace("{{foreach", "").Replace("endforeach}}", "")
+                var text = string.Concat(row.Descendants<Paragraph>()
+                    .Where(p => p.Ancestors<TableRow>().First() == row).Select(p => p.InnerText));
+                var innerText = text.Replace("{{foreach", "").Replace("endforeach}}", "")
                     .Replace("{{if(", "").Replace(")if", "").Replace("endif}}", "");
+                // In {{Orders.Lines.Item}}, the collection path is Orders.Lines.
+                var paths = Regex.Matches(innerText, @"\{\{([^{}]+)\.[^{}.]+\}\}")
+                    .Cast<Match>().Select(match => match.Groups[1].Value).Distinct().ToArray();
+                if (paths.Length > 2)
+                    throw new NotSupportedException("MiniWord doesn't support more than 2 list in same row");
 
-                // Match list data using an Items.PropName path.
-                var matchs = (Regex.Matches(innerText, "(?<={{).*?\\..*?(?=}})")
-                    .Cast<Match>().GroupBy(x => x.Value).Select(varGroup => varGroup.First().Value)).ToArray();
-                if (matchs.Length > 0)
+                var path = paths.FirstOrDefault();
+                object value = null;
+                if (path != null && !tags.TryGetValue(path, out value))
+                    value = GetObjVal(tags, path);
+
+                if (value is IEnumerable list && !(value is IDictionary))
                 {
-                    //var listKeys = matchs.Select(s => s.Split('.')[0]).Distinct().ToArray();
-                    //// TODO:
-                    //// not support > 2 list in same tr
-                    //if (listKeys.Length > 2)
-                    //    throw new NotSupportedException("MiniWord doesn't support more than 2 list in same row");
-                    //var listKey = listKeys[0];
-
-                    var listLevelKeys = matchs.Select(s => s.Substring(0, s.LastIndexOf('.'))).Distinct().ToArray();
-                    // TODO:
-                    // not support > 2 list in same tr
-                    if (listLevelKeys.Length > 2)
-                        throw new NotSupportedException("MiniWord doesn't support more than 2 list in same row");
-
-                    var tagObj = GetObjVal(tags, listLevelKeys[0]);
-
-                    if (tagObj == null) continue;
-
-                    if (tagObj is IEnumerable)
+                    foreach (var item in list)
                     {
-                        var attributeKey = matchs[0].Split('.')[0];
-                        var list = tagObj as IEnumerable;
-
-                        foreach (var item in list)
-                        {
-                            var dic = new Dictionary<string, object>(); //TODO: optimize
-
-
-                            var newTr = tr.CloneNode(true);
-                            if (item is IDictionary)
-                            {
-                                var es = (Dictionary<string, object>)item;
-                                foreach (var e in es)
-                                {
-                                    var dicKey = $"{listLevelKeys[0]}.{e.Key}";
-                                    dic[dicKey] = e.Value;
-                                }
-                            }
-                            else
-                            {
-                                var props = item.GetType().GetProperties();
-                                foreach (var p in props)
-                                {
-                                    var dicKey = $"{listLevelKeys[0]}.{p.Name}";
-                                    dic[dicKey] = p.GetValue(item);
-                                }
-                            }
-
-                            ReplaceIfStatements(newTr, tags: dic);
-
-                            ReplaceText(newTr, docx, tags: dic);
-                            //Fix #47 The table should be inserted at the template tag position instead of the last row
-                            if (table.Contains(tr))
-                            {
-                                table.InsertBefore(newTr, tr);
-                            }
-                            else
-                            {
-                                // If it is a nested table, temporarily append it to the end according to the original plan.
-                                table.Append(newTr);
-                            }
-                        }
-
-                        tr.Remove();
+                        var copy = (TableRow)row.CloneNode(true);
+                        GenerateRow(copy, docx, tags, path, item);
+                        table.InsertBefore(copy, row);
                     }
-                    else
-                    {
-                        var dic = new Dictionary<string, object>(); //TODO: optimize
-
-                        var props = tagObj.GetType().GetProperties();
-                        foreach (var p in props)
-                        {
-                            var dicKey = $"{listLevelKeys[0]}.{p.Name}";
-                            dic[dicKey] = p.GetValue(tagObj);
-                        }
-
-                        ReplaceIfStatements(tr, tags: tagObj.ToDictionary());
-
-                        ReplaceText(tr, docx, tags: dic);
-                    }
+                    row.Remove();
                 }
                 else
                 {
-                    var matchTxtProp = new Regex(@"(?<={{).*?\.?.*?(?=}})").Match(innerText);
-                    if (!matchTxtProp.Success) continue;
-
-                    ReplaceText(tr, docx, tags);
+                    GenerateRow(row, docx, tags, path, value);
                 }
             }
         }
 
+        private static void GenerateRow(TableRow row, WordprocessingDocument docx,
+            Dictionary<string, object> tags, string path, object item)
+        {
+            var rowTags = tags;
+            var nestedTags = tags;
+            var hasNestedTables = row.Descendants<Table>().Any();
+            if (item != null)
+            {
+                var properties = item.ToDictionary();
+                rowTags = new Dictionary<string, object>();
+                foreach (var property in properties)
+                    rowTags[path + "." + property.Key] = property.Value;
+
+                if (hasNestedTables)
+                {
+                    // Both Lines.Item and Orders.Lines.Item refer to this order's lines.
+                    nestedTags = new Dictionary<string, object>(tags) { [path] = properties };
+                    foreach (var property in properties)
+                        nestedTags[property.Key] = property.Value;
+                    foreach (var tag in rowTags)
+                        nestedTags[tag.Key] = tag.Value;
+                }
+            }
+
+            if (hasNestedTables)
+            {
+                foreach (var cell in row.Elements<TableCell>())
+                    ReplaceForeachStatements(cell, docx, nestedTags);
+
+                var nestedTables = row.Descendants<Table>().Where(t => t.Ancestors<TableRow>().First() == row);
+                foreach (var nested in nestedTables.Where(t => t.InnerText.Contains("{{")).ToArray())
+                    GenerateTable(nested, docx, nestedTags);
+            }
+
+            if (item != null)
+                ReplaceIfStatements(row, rowTags);
+            ReplaceText(row, docx, rowTags);
+        }
 
         /// <summary>
         /// Gets a property value from an object.
@@ -713,9 +680,9 @@ namespace MiniSoftware
             while (betweenEles?.Any() == true)
             {
                 var beginParagraph =
-                    xmlElement.Descendants<Paragraph>().FirstOrDefault(p => p.InnerText.Contains(beginKey));
+                    xmlElement.Elements<Paragraph>().FirstOrDefault(p => p.InnerText.Contains(beginKey));
                 var endParagraph =
-                    xmlElement.Descendants<Paragraph>().FirstOrDefault(p => p.InnerText.Contains(endKey));
+                    xmlElement.Elements<Paragraph>().FirstOrDefault(p => p.InnerText.Contains(endKey));
                 var match = new Regex(@".*{{(\w+(\.\w+)*)}}.*").Match(beginParagraph.InnerText);
                 if (!match.Success) throw new Exception("No matching data was found for the @foreach loop.");
                 var foreachDataKey = match.Groups[1].Value;
@@ -725,7 +692,8 @@ namespace MiniSoftware
                 // Use the last element of the loop body as the insertion point.
                 var lastEleInLoop = betweenEles.LastOrDefault();
                 var copyLoopEles = betweenEles.Select(e => e.CloneNode(true)).ToList();
-                var foreachList = GetObjVal(data, foreachDataKey);
+                if (!data.TryGetValue(foreachDataKey, out var foreachList))
+                    foreachList = GetObjVal(data, foreachDataKey);
 
                 if (foreachList is IList list && list.Count > 0)
                 {
@@ -785,7 +753,7 @@ namespace MiniSoftware
             string endKey, bool isCopyEle = true)
         {
             var beginParagraph =
-                sourceElement.Descendants<Paragraph>().FirstOrDefault(p => p.InnerText.Contains(beginKey));
+                sourceElement.Elements<Paragraph>().FirstOrDefault(p => p.InnerText.Contains(beginKey));
             var beginIndex = sourceElement.Elements().ToList().IndexOf(beginParagraph);
             if (beginIndex < 0) return null;
 
