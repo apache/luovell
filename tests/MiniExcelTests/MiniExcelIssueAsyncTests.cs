@@ -2058,4 +2058,22 @@ public class MiniExcelIssueAsyncTests(ITestOutputHelper output)
         Assert.Equal("1550432695793487872", cell.GetValue<string>());
         Assert.Equal("@", cell.Style.Numberformat.Format);
     }
+
+    [Fact]
+    public async Task TestIssue1661()
+    {
+        using var path = AutoDeletingPath.Create();
+        var value = new[]
+        {
+            new { id = 1, file = File.ReadAllBytes(PathHelper.GetFile("images/TestIssue327.png")) }
+        };
+        await MiniExcel.SaveAsAsync(path.ToString(), value, overwriteFile: true);
+
+        var sheetXml = Helpers.GetZipFileContent(path.ToString(), "xl/worksheets/sheet1.xml");
+        var sheetDataEnd = sheetXml.IndexOf("</x:sheetData>", StringComparison.Ordinal);
+        var autoFilter = sheetXml.IndexOf("<x:autoFilter", StringComparison.Ordinal);
+        var drawing = sheetXml.IndexOf("<x:drawing", StringComparison.Ordinal);
+
+        Assert.True(sheetDataEnd >= 0 && autoFilter > sheetDataEnd && drawing > autoFilter, sheetXml);
+    }
 }
