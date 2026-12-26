@@ -505,9 +505,13 @@ internal partial class OpenXmlTemplate
                 generateCellValuesContext = await GenerateCellValuesAsync(generateCellValuesContext, rowEndTag, addedRowPrefix, writer, serializer, rowXml, mergeRowCount, isHeaderRow, rowInfo, row, groupingRowDiff, innerXml, rowStartTag, row, cancellationToken).ConfigureAwait(false);
 
                 rowIndexDiff = generateCellValuesContext.RowIndexDiff;
-                // Before any group, remove a fully skipped header from the worksheet row count.
-                if (!hasEverGroupStarted && generateCellValuesContext.IsFirst && generateCellValuesContext.HeaderDiff > headerDiff)
-                    rowIndexDiff--;
+                // Only active groups need skipped-item counts. Outside a group,
+                // RowIndexDiff already accounts for emitted rows; a fully skipped header removes one template row.
+                if (!groupingStarted)
+                {
+                    if (generateCellValuesContext.IsFirst && generateCellValuesContext.HeaderDiff > headerDiff)
+                        rowIndexDiff--;
+                }
                 else
                     headerDiff = generateCellValuesContext.HeaderDiff;
 
