@@ -11,50 +11,24 @@ internal class DataReaderWriteAdapter(IDataReader reader, MiniExcelBaseConfigura
         return false;
     }
 
-    public List<MiniExcelColumnMapping> GetColumns()
-    {
-        var mappings = new List<MiniExcelColumnMapping>();
-        for (var i = 0; i < _reader.FieldCount; i++)
-        {
-            var columnName = _reader.GetName(i);
-            if (!_configuration.DynamicColumnFirst || 
-                _configuration.DynamicColumns?.Any(d => string.Equals(d.Key, columnName, StringComparison.OrdinalIgnoreCase)) is true)
-            {
-                var map = ColumnMappingsProvider.GetColumnMappingFromDynamicConfiguration(columnName, _configuration);
-                mappings.Add(map);
-            }
-        }
-        return mappings;
-    }
+    public List<MiniExcelColumnMapping> GetColumns() =>
+        ColumnMappingsProvider.GetColumnMappingsByOrdinal(_reader.FieldCount, _reader.GetName, _configuration, _configuration.DynamicColumnFirst);
 
     public IEnumerable<CellWriteInfo[]> GetRows(List<MiniExcelColumnMapping> mappings, CancellationToken cancellationToken = default)
     {
+        // Sequential readers require source order even when output indexes are reordered.
+        var readOrder = Enumerable.Range(0, mappings.Count).OrderBy(i => mappings[i]?.SourceOrdinal).ToArray();
         while (_reader.Read())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return GetRowValues(mappings);
-        }
-    }
-
-    private CellWriteInfo[] GetRowValues(List<MiniExcelColumnMapping> mappings)
-    {
-        var column = 1;
-        var result = new List<CellWriteInfo>(mappings.Count);
-    
-        for (int i = 0; i < mappings.Count; i++)
-        {
-            var map = mappings[i];
-            if (map is not { ExcelIgnoreColumn: true })
+            var row = new CellWriteInfo[mappings.Count];
+            foreach (var i in readOrder)
             {
-                var columnIndex = _configuration.DynamicColumnFirst 
-                    ? _reader.GetOrdinal(map.Key.ToString())
-                    : i;
-
-                result.Add(new CellWriteInfo(_reader.GetValue(columnIndex), column, map));
-                column++;
+                var map = mappings[i];
+                var value = map is null ? null : _reader.GetValue(map.SourceOrdinal);
+                row[i] = new CellWriteInfo(value, i + 1, map);
             }
+            yield return row;
         }
-
-        return result.ToArray();
     }
 }

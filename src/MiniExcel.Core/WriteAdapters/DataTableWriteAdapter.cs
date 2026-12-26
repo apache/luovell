@@ -5,32 +5,14 @@ internal class DataTableWriteAdapter(DataTable dataTable, MiniExcelBaseConfigura
     private readonly DataTable _dataTable = dataTable;
     private readonly MiniExcelBaseConfiguration _configuration = configuration;
 
-    // Ordinal in the DataTable of each mapping returned by GetColumns, ignored columns are left out of both.
-    // Filled by GetColumns, so that has to be called before GetRows.
-    private readonly List<int> _columnOrdinals = [];
-
     public bool TryGetKnownCount(out int count)
     {
         count = _dataTable.Rows.Count;
         return true;
     }
 
-    public List<MiniExcelColumnMapping> GetColumns()
-    {
-        _columnOrdinals.Clear();
-        var mappings = new List<MiniExcelColumnMapping>();
-        for (var i = 0; i < _dataTable.Columns.Count; i++)
-        {
-            var columnName = _dataTable.Columns[i].Caption;
-            var map = ColumnMappingsProvider.GetColumnMappingFromDynamicConfiguration(columnName, _configuration);
-            if (map.ExcelIgnoreColumn)
-                continue;
-
-            mappings.Add(map);
-            _columnOrdinals.Add(i);
-        }
-        return mappings;
-    }
+    public List<MiniExcelColumnMapping> GetColumns() =>
+        ColumnMappingsProvider.GetColumnMappingsByOrdinal(_dataTable.Columns.Count, i => _dataTable.Columns[i].Caption, _configuration);
 
     public IEnumerable<CellWriteInfo[]> GetRows(List<MiniExcelColumnMapping> mappings, CancellationToken cancellationToken = default)
     {
@@ -43,11 +25,13 @@ internal class DataTableWriteAdapter(DataTable dataTable, MiniExcelBaseConfigura
 
     private CellWriteInfo[] GetRowValues(int row, List<MiniExcelColumnMapping> mappings)
     {
-        var result = new List<CellWriteInfo>(mappings.Count);
-        for (int i = 0, column = 1; i < mappings.Count; i++, column++)
+        var result = new CellWriteInfo[mappings.Count];
+        for (var i = 0; i < mappings.Count; i++)
         {
-            result.Add(new CellWriteInfo(_dataTable.Rows[row][_columnOrdinals[i]], column, mappings[i]));
+            var map = mappings[i];
+            var value = map is null ? null : _dataTable.Rows[row][map.SourceOrdinal];
+            result[i] = new CellWriteInfo(value, i + 1, map);
         }
-        return result.ToArray();
+        return result;
     }
 }

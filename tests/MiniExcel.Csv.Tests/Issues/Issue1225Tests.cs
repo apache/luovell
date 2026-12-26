@@ -6,6 +6,55 @@ public class Issue1225Tests
     private readonly CsvExporter _csvExporter = MiniExcelV2.Exporters.GetCsvExporter();
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReaderOmitsIgnoredHeaderAndReadsOriginalOrdinals(bool selectColumns)
+    {
+        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var table = new DataTable();
+        table.Columns.Add("Id");
+        table.Columns.Add("Secret");
+        table.Columns.Add("Name");
+        table.Rows.Add("1", "private", "Ada");
+        using var reader = table.CreateDataReader();
+        var configuration = new CsvConfiguration
+        {
+            DynamicColumnFirst = selectColumns,
+            DynamicColumns =
+            [
+                new DynamicExcelColumn("Id"),
+                new DynamicExcelColumn("Secret") { Ignore = true },
+                new DynamicExcelColumn("Name") { Hidden = true }
+            ]
+        };
+
+        _csvExporter.Export(path.FilePath, reader, configuration: configuration);
+
+        Assert.Equal(["Id,Name", "1,Ada"], File.ReadAllLines(path.FilePath));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExplicitIndexesPreserveEmptyFields(bool useReader)
+    {
+        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var table = new DataTable();
+        table.Columns.Add("Id");
+        table.Columns.Add("Name");
+        table.Rows.Add("1", "Ada");
+        using var reader = table.CreateDataReader();
+        var configuration = new CsvConfiguration
+        {
+            DynamicColumns = [new DynamicExcelColumn("Id") { Index = 2 }]
+        };
+
+        await _csvExporter.ExportAsync(path.FilePath, useReader ? reader : table, configuration: configuration);
+
+        Assert.Equal(["Name,,Id", "Ada,,1"], await File.ReadAllLinesAsync(path.FilePath));
+    }
+
+    [Theory]
     [InlineData("Column1", false, "Column2,Column3\r\nB01,C02\r\nB02,C03\r\n")]
     [InlineData("Column1", true, "Column2,Column3\r\nB01,C02\r\nB02,C03\r\n")]
     [InlineData("Column2", false, "Column1,Column3\r\nA00,C02\r\nA01,C03\r\n")]
