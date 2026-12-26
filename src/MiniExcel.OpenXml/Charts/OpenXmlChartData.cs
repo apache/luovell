@@ -1,4 +1,4 @@
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 /// <summary>
 /// The values or categories of a chart series: either a range of cells or literal values stored in the chart itself.

@@ -1,4 +1,4 @@
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 public enum OpenXmlChartType
 {

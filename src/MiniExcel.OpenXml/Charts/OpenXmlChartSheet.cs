@@ -1,4 +1,4 @@
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 /// <summary>
 /// A sheet that holds only a chart. Export it as one of the sheets of a workbook, next to the sheets with its data.

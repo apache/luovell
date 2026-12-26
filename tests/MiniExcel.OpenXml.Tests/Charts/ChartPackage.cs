@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-namespace MiniExcelLib.OpenXml.Tests.Charts;
+namespace Apache.Luovell.OpenXml.Tests.Charts;
 
 /// <summary>
 /// Reads the sheet and chart parts of a workbook straight from the package

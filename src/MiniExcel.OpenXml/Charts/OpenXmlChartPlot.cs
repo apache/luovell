@@ -1,4 +1,4 @@
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 /// <summary>
 /// A group of series drawn the same way on the same axes. A chart with several plots combines them, for example columns

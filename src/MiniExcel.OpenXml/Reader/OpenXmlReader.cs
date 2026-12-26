@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
-using MiniExcelLib.OpenXml.Styles;
-using MiniExcelMapper = MiniExcelLib.Core.Reflection.MiniExcelMapper;
-using XmlReaderHelper = MiniExcelLib.OpenXml.Utils.XmlReaderHelper;
+using Apache.Luovell.OpenXml.Styles;
+using MiniExcelMapper = Apache.Luovell.Core.Reflection.MiniExcelMapper;
+using XmlReaderHelper = Apache.Luovell.OpenXml.Utils.XmlReaderHelper;
 
-namespace MiniExcelLib.OpenXml.Reader;
+namespace Apache.Luovell.OpenXml.Reader;
 
 internal partial class OpenXmlReader : IMiniExcelReader
 {
@@ -334,10 +334,11 @@ internal partial class OpenXmlReader : IMiniExcelReader
         }
 
         // row -> c, must after `if (nextRowIndex < rowIndex)` condition code, eg. The first empty row has no xml element,and the second row xml element is <row r="2"/>
-        if (!await reader.ReadFirstContentAsync(cancellationToken).ConfigureAwait(false) && !_config.IgnoreEmptyRows)
+        if (!await reader.ReadFirstContentAsync(cancellationToken).ConfigureAwait(false))
         {
             //Fill in case of self closed empty row tag eg. <row r="1"/>
-            yield return GetHeaders(hasHeaderRow, maxColumnIndex, headRows, startColumnIndex);
+            if (!_config.IgnoreEmptyRows)
+                yield return GetHeaders(hasHeaderRow, maxColumnIndex, headRows, startColumnIndex);
             yield break;
         }
 
@@ -850,7 +851,7 @@ internal partial class OpenXmlReader : IMiniExcelReader
                         maxRowIndex = row;
 
                         startCell = rs[0];
-                        endCell = rs[1];
+                        endCell = rs.Length > 1 ? rs[1] : rs[0];
 
                         break;
                     }

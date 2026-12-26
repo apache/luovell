@@ -1,6 +1,6 @@
-using MiniExcelLib.OpenXml.Reader;
+using Apache.Luovell.OpenXml.Reader;
 
-namespace MiniExcelLib.OpenXml;
+namespace Apache.Luovell.OpenXml;
 
 public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
 {
@@ -38,6 +38,8 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
             {
                 var sheets = OpenXmlReader.GetWorkbookRels(reader.Archive.EntryCollection);
                 sheetNames = sheets?.Where(s => !s.IsChartSheet).Select(s => s.Name).ToArray() ?? [];
+                if (sheetNames.Length == 0)
+                    throw new InvalidOperationException("The workbook contains no worksheets to read.");
             }
             else
             {
@@ -84,6 +86,8 @@ public sealed class OpenXmlDataReader : MiniExcelDataReaderBase
             {
                 var sheets = await OpenXmlReader.GetWorkbookRelsAsync(reader.Archive.EntryCollection, cancellationToken).ConfigureAwait(false);
                 sheetNames = sheets?.Where(s => !s.IsChartSheet).Select(s => s.Name).ToArray() ?? [];
+                if (sheetNames.Length == 0)
+                    throw new InvalidOperationException("The workbook contains no worksheets to read.");
             }
             else
             {

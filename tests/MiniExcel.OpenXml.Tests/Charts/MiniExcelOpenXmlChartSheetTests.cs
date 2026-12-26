@@ -1,7 +1,7 @@
-using MiniExcelLib.OpenXml.Charts;
-using static MiniExcelLib.OpenXml.Tests.Charts.ChartPackage;
+using Apache.Luovell.OpenXml.Charts;
+using static Apache.Luovell.OpenXml.Tests.Charts.ChartPackage;
 
-namespace MiniExcelLib.OpenXml.Tests.Charts;
+namespace Apache.Luovell.OpenXml.Tests.Charts;
 
 public class MiniExcelOpenXmlChartSheetTests
 {

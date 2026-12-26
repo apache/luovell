@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 /// <summary>
 /// The style of a line in a chart: an axis, gridlines or the chart border.

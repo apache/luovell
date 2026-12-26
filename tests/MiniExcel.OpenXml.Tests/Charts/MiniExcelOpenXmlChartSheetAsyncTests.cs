@@ -1,11 +1,11 @@
 using System.Drawing;
 using System.Xml.Linq;
-using MiniExcelLib.OpenXml.Charts;
-using MiniExcelLib.OpenXml.Picture;
-using MiniExcelLib.Tests.Common.Utils;
-using static MiniExcelLib.OpenXml.Tests.Charts.ChartPackage;
+using Apache.Luovell.OpenXml.Charts;
+using Apache.Luovell.OpenXml.Picture;
+using Apache.Luovell.Tests.Common.Utils;
+using static Apache.Luovell.OpenXml.Tests.Charts.ChartPackage;
 
-namespace MiniExcelLib.OpenXml.Tests.Charts;
+namespace Apache.Luovell.OpenXml.Tests.Charts;
 
 public class MiniExcelOpenXmlChartSheetAsyncTests
 {
@@ -208,6 +208,71 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
         await AssertChartSheetIsKeptBesideTheNotesAsync(output);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SheetOperationsKeepTheOriginalChartRelationshipTargetAsync(bool copy)
+    {
+        using var stream = await ExportAsync(SpeedChart());
+        await MoveChartSheetPartAsync(stream, "xl/chartsheets/sheet2.xml", "xl/chartsheets/sheet1.xml");
+
+        using var output = new MemoryStream();
+        Stream result;
+        if (copy)
+        {
+            await _exporter.CopyAndAddSheetAsync(stream, output, new[] { new { Note = "added" } }, sheetName: "Notes");
+            result = output;
+        }
+        else
+        {
+            await _exporter.InsertSheetAsync(stream, new[] { new { Note = "added" } }, sheetName: "Notes");
+            result = stream;
+        }
+
+        using (var package = new ChartPackage(result))
+        {
+            Assert.Equal("chartsheet", package.SheetType("Speed Graph"));
+            Assert.NotNull(package.ChartOf("Speed Graph"));
+        }
+    }
+
+    private static async Task MoveChartSheetPartAsync(Stream stream, string oldPart, string newPart)
+    {
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true);
+        await MoveEntryAsync(archive, oldPart, newPart);
+        await MoveEntryAsync(
+            archive,
+            $"xl/chartsheets/_rels/{Path.GetFileName(oldPart)}.rels",
+            $"xl/chartsheets/_rels/{Path.GetFileName(newPart)}.rels");
+
+        var workbookRelsEntry = archive.GetEntry("xl/_rels/workbook.xml.rels")!;
+        var workbookRelsPath = workbookRelsEntry.FullName;
+        XDocument workbookRels;
+        await using (var workbookRelsStream = workbookRelsEntry.Open())
+            workbookRels = await XDocument.LoadAsync(workbookRelsStream, LoadOptions.None, default);
+
+        var chartRelationship = workbookRels.Root!.Elements()
+            .Single(element => element.Attribute("Type")!.Value.EndsWith("/chartsheet", StringComparison.Ordinal));
+        chartRelationship.SetAttributeValue("Target", $"/{newPart}");
+
+        workbookRelsEntry.Delete();
+        await using (var newWorkbookRelsStream = archive.CreateEntry(workbookRelsPath).Open())
+            await workbookRels.SaveAsync(newWorkbookRelsStream, SaveOptions.DisableFormatting, default);
+    }
+
+    private static async Task MoveEntryAsync(ZipArchive archive, string oldPath, string newPath)
+    {
+        var oldEntry = archive.GetEntry(oldPath)!;
+        using var contents = new MemoryStream();
+        await using (var oldStream = oldEntry.Open())
+            await oldStream.CopyToAsync(contents);
+        oldEntry.Delete();
+
+        contents.Position = 0;
+        await using var newStream = archive.CreateEntry(newPath).Open();
+        await contents.CopyToAsync(newStream);
+    }
+
     private async Task AssertChartSheetIsKeptBesideTheNotesAsync(Stream stream)
     {
         using (var package = new ChartPackage(stream))
@@ -294,6 +359,27 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
 
         Assert.Equal(3, rows);
         Assert.False(await reader.NextResultAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DataReaderRejectsAChartOnlyWorkbook(bool useAsync)
+    {
+        using var stream = await ExportChartFirstAsync();
+
+        if (useAsync)
+        {
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                async () => await _importer.GetAsyncDataReader(stream));
+            Assert.Contains("no worksheets to read", exception.Message);
+        }
+        else
+        {
+            var exception = Assert.Throws<InvalidOperationException>(
+                () => _importer.GetDataReader(stream));
+            Assert.Contains("no worksheets to read", exception.Message);
+        }
     }
 
     [Fact]

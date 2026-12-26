@@ -1,4 +1,4 @@
-﻿namespace MiniExcelLib.OpenXml.Models;
+namespace Apache.Luovell.OpenXml.Models;
 
 internal class SheetDto
 {
@@ -8,5 +8,7 @@ internal class SheetDto
     internal bool IsChartSheet { get; set; }
     internal string Path => IsChartSheet ? ExcelFileNames.ChartSheet(SheetIdx) : ExcelFileNames.Worksheet(SheetIdx);
     internal string RelsPath => IsChartSheet ? ExcelFileNames.ChartSheetRels(SheetIdx) : ExcelFileNames.SheetRels(SheetIdx);
+    internal string? RelationshipTarget { get; set; }
+    internal string Target => RelationshipTarget ?? $"/{Path}";
     internal string State { get; set; }
 }

@@ -1,9 +1,9 @@
-using MiniExcelLib.Core.WriteAdapters;
-using MiniExcelLib.OpenXml.Charts;
-using MiniExcelLib.OpenXml.Reader;
-using MiniExcelLib.OpenXml.Styles.Builder;
+using Apache.Luovell.Core.WriteAdapters;
+using Apache.Luovell.OpenXml.Charts;
+using Apache.Luovell.OpenXml.Reader;
+using Apache.Luovell.OpenXml.Styles.Builder;
 
-namespace MiniExcelLib.OpenXml.Writer;
+namespace Apache.Luovell.OpenXml.Writer;
 
 internal sealed partial class OpenXmlWriter : IMiniExcelWriter
 {
@@ -128,7 +128,8 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                 Name = sheet.Name,
                 SheetIdx = (int)sheet.Id,
                 State = sheet.State,
-                IsChartSheet = sheet.IsChartSheet
+                IsChartSheet = sheet.IsChartSheet,
+                RelationshipTarget = sheet.Path
             })
         );
     }

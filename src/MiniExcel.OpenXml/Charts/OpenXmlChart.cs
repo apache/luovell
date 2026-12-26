@@ -1,4 +1,4 @@
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 /// <summary>
 /// A chart made of one or more plots that share primary and, optionally, secondary axes.

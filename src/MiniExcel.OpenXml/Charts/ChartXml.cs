@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace MiniExcelLib.OpenXml.Charts;
+namespace Apache.Luovell.OpenXml.Charts;
 
 internal static class ChartXml
 {
