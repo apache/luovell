@@ -21,12 +21,14 @@ Luovell is a .NET library for reading and writing spreadsheets, filling Word tem
 | Module | Capabilities | Get started |
 | --- | --- | --- |
 | **Excel** | Read and write XLSX and CSV files. Stream rows, map rows to .NET objects, and fill Excel templates. | [Guide and examples](#excel-module) |
-| **Word** | Fill DOCX templates with application data to generate Word documents. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
+| **Word** | Fill DOCX templates or create Word documents from Markdown. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
 | **PDF** | Generate PDFs or convert supported Excel, Word, and PowerPoint documents to PDF in your application process. | [Quick start](#pdf-module) · [Full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) |
 
 Install the package for the module you need. A single NuGet package for all three modules is not yet available.
 
 ## Word module
+
+### 1. Fill a DOCX template
 
 Put placeholders such as `{{title}}` in a DOCX template, then pass values with matching keys. The template controls the formatting of the generated document.
 
@@ -43,6 +45,33 @@ MiniWord.SaveAsByTemplate("report.docx", "template.docx", values);
 ```
 
 The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) covers template tags for images, hyperlinks, and repeating data, as well as file and stream inputs and outputs.
+
+### 2. Create a DOCX from Markdown
+
+Pass Markdown text directly to `MiniWord.SaveAsByMarkdown`. The output can be a file path or a writable stream. MiniWord leaves the stream open.
+
+```csharp
+using MiniSoftware;
+
+var markdown = @"# Release notes
+
+The **first draft** is ready for *review*. See the [project](https://github.com/apache/luovell).
+
+- Updated examples
+- New tests
+
+1. Review the changes
+2. Publish the notes
+
+| Task | Owner |
+| --- | --- |
+| Review | Sam |
+| Publish | Alex |";
+
+MiniWord.SaveAsByMarkdown("release.docx", markdown);
+```
+
+Blank lines separate paragraphs. The writer supports `#` through `######` headings, bold and italic text, HTTP and HTTPS links, single-level lists, and pipe tables with a header, a divider row and at least two columns. Use the same column count in every row. Nested formatting, images, and HTML rendering are outside this subset. `SaveAsByTemplate` treats Markdown markers in string values as literal text.
 
 ## PDF module
 
