@@ -14,6 +14,7 @@ namespace MiniSoftware
     using System.Text.RegularExpressions;
     using A = DocumentFormat.OpenXml.Drawing;
     using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
+    using M = DocumentFormat.OpenXml.Math;
     using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
     using System.Xml;
     using System.Xml.Linq;
@@ -651,10 +652,7 @@ namespace MiniSoftware
                             }
                             else
                             {
-                                var newText = value is DateTime
-                                    ? ((DateTime)value).ToString("yyyy-MM-dd HH:mm:ss")
-                                    : value?.ToString();
-                                t.Text = t.Text.Replace($"{{{{{key}}}}}", newText);
+                                t.Text = t.Text.Replace($"{{{{{key}}}}}", FormatTextValue(value));
                             }
                         }
                     }
@@ -686,6 +684,71 @@ namespace MiniSoftware
                         }
                     }
                 }
+            }
+
+            ReplaceEquationText(p, tags);
+        }
+
+        private static string FormatTextValue(object value)
+        {
+            return value is DateTime date ? date.ToString("yyyy-MM-dd HH:mm:ss") : value?.ToString();
+        }
+
+        private static void ReplaceEquationText(Paragraph paragraph, Dictionary<string, object> tags)
+        {
+            var texts = new List<M.Text>();
+            foreach (var run in paragraph.Descendants<M.Run>())
+            {
+                texts.AddRange(run.Elements<M.Text>());
+
+                // Only join adjacent runs within one equation part, e.g. the numerator.
+                if (run.NextSibling() is M.Run)
+                    continue;
+
+                ReplaceMathPlaceholders(texts, tags);
+                texts.Clear();
+            }
+        }
+
+        private static void ReplaceMathPlaceholders(List<M.Text> texts, Dictionary<string, object> tags)
+        {
+            var content = string.Concat(texts.Select(t => t.Text));
+            if (!content.Contains("{{"))
+                return;
+
+            // Work backwards so earlier matches keep their original offsets.
+            var index = texts.Count - 1;
+            var start = content.Length - texts[index].Text.Length;
+            foreach (Match match in Regex.Matches(content, @"\{\{([^{}]+)\}\}", RegexOptions.RightToLeft))
+            {
+                var key = match.Groups[1].Value;
+                if (!tags.TryGetValue(key, out var value))
+                {
+                    var dot = key.IndexOf('.');
+                    if (dot < 0 || !tags.ContainsKey(key.Substring(0, dot)))
+                        continue;
+
+                    value = GetObjVal(tags, key);
+                }
+
+                // Keep the replacement in the opening run and any suffix in its original run.
+                var end = match.Index + match.Length;
+                while (start > match.Index)
+                {
+                    if (start < end)
+                    {
+                        texts[index].Text = texts[index].Text.Substring(end - start);
+                        end = start;
+                    }
+
+                    index--;
+                    start -= texts[index].Text.Length;
+                }
+
+                var text = texts[index];
+                text.Text = text.Text.Substring(0, match.Index - start)
+                    + FormatTextValue(value)
+                    + text.Text.Substring(end - start);
             }
         }
 
