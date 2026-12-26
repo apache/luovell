@@ -488,6 +488,7 @@ namespace MiniSoftware
                     continue;
                 foreach (Text t in texts)
                 {
+                    Dictionary<string, MiniWordHyperLink[]> hyperlinks = null;
                     foreach (var tag in tags)
                     {
                         var isFullMatch = t.Text.Contains($"{{{{{tag.Key}}}}}");
@@ -571,10 +572,14 @@ namespace MiniSoftware
                                 run.Append(generatedText);
                                 t.Remove();
                             }
-                            else if (IsHyperLink(value))
+                            else if (value is MiniWordHyperLink || value is IEnumerable<MiniWordHyperLink>)
                             {
-                                AddHyperLink(docx, run, value);
-                                t.Remove();
+                                // Resolve other tags in this text before splitting the run in template order.
+                                if (hyperlinks == null)
+                                    hyperlinks = new Dictionary<string, MiniWordHyperLink[]>();
+                                hyperlinks[key] = value is MiniWordHyperLink link
+                                    ? new[] { link }
+                                    : ((IEnumerable<MiniWordHyperLink>)value).ToArray();
                             }
                             else if (value is MiniWordColorText || value is MiniWordColorText[])
                             {
@@ -660,6 +665,8 @@ namespace MiniSoftware
                     }
 
                     t.Text = EvaluateIfStatement(t.Text);
+                    if (hyperlinks != null && t.Parent is Run parentRun)
+                        ReplaceHyperlinks(docx, parentRun, t, hyperlinks);
 
                     // add breakline
                     {
@@ -893,49 +900,63 @@ namespace MiniSoftware
             return text;
         }
 
-        private static bool IsHyperLink(object value)
+        private static void ReplaceHyperlinks(WordprocessingDocument docx, Run run, Text text,
+            Dictionary<string, MiniWordHyperLink[]> hyperlinks)
         {
-            return value is MiniWordHyperLink ||
-                   value is IEnumerable<MiniWordHyperLink>;
+            var part = run.Ancestors<OpenXmlPartRootElement>().FirstOrDefault()?.OpenXmlPart ?? docx.MainDocumentPart;
+            var start = 0;
+            foreach (Match match in Regex.Matches(text.Text, @"{{([^{}]+)}}"))
+            {
+                if (!hyperlinks.TryGetValue(match.Groups[1].Value, out var links))
+                    continue;
+
+                // Keep the original run for the suffix and any following text, tabs or drawings.
+                var preceding = text.ElementsBefore().Where(child => !(child is RunProperties)).ToArray();
+                if (preceding.Length > 0 || match.Index > start)
+                {
+                    var prefix = (Run)run.CloneNode(false);
+                    if (run.RunProperties != null)
+                        prefix.Append(run.RunProperties.CloneNode(true));
+                    foreach (var child in preceding)
+                    {
+                        child.Remove();
+                        prefix.Append(child);
+                    }
+                    if (match.Index > start)
+                    {
+                        var content = text.Text.Substring(start, match.Index - start);
+                        prefix.Append(new Text(content) { Space = SpaceProcessingModeValues.Preserve });
+                    }
+                    run.InsertBeforeSelf(prefix);
+                }
+
+                for (var i = 0; i < links.Length; i++)
+                {
+                    if (i > 0)
+                        run.InsertBeforeSelf(new Run(new Break()));
+                    run.InsertBeforeSelf(GetHyperLink(part, links[i]));
+                }
+                start = match.Index + match.Length;
+            }
+
+            text.Text = text.Text.Substring(start);
+            text.Space = SpaceProcessingModeValues.Preserve;
         }
 
-        private static void AddHyperLink(WordprocessingDocument docx, Run run, object value)
+        private static Hyperlink GetHyperLink(OpenXmlPart part, MiniWordHyperLink linkInfo)
         {
-            List<MiniWordHyperLink> links = new List<MiniWordHyperLink>();
-
-            if (value is MiniWordHyperLink)
-            {
-                links.Add((MiniWordHyperLink)value);
-            }
-            else
-            {
-                links.AddRange((IEnumerable<MiniWordHyperLink>)value);
-            }
-
-            foreach (var linkInfo in links)
-            {
-                var mainPart = docx.MainDocumentPart;
-                var hyperlink = GetHyperLink(mainPart, linkInfo);
-                run.Append(hyperlink);
-                run.Append(new Break());
-            }
-        }
-
-        private static Hyperlink GetHyperLink(MainDocumentPart mainPart, MiniWordHyperLink linkInfo)
-        {
-            var hr = mainPart.AddHyperlinkRelationship(new Uri(linkInfo.Url), true);
-            Hyperlink xmlHyperLink = new Hyperlink(new RunProperties(
-                    new RunStyle { Val = "Hyperlink", },
-                    new Underline { Val = linkInfo.UnderLineValue },
-                    new Color { ThemeColor = ThemeColorValues.Hyperlink }),
-                new Text(linkInfo.Text)
-            )
+            var relationship = part.AddHyperlinkRelationship(new Uri(linkInfo.Url), true);
+            var properties = new RunProperties(
+                new RunStyle { Val = "Hyperlink" },
+                new Color { Val = "0000FF", ThemeColor = ThemeColorValues.Hyperlink },
+                new Underline { Val = linkInfo.UnderLineValue });
+            var text = new Text(linkInfo.Text) { Space = SpaceProcessingModeValues.Preserve };
+            return new Hyperlink(new Run(properties, text))
             {
                 DocLocation = linkInfo.Url,
-                Id = hr.Id,
+                Id = relationship.Id,
                 TargetFrame = linkInfo.GetTargetFrame()
             };
-            return xmlHyperLink;
         }
 
         private static void AddColorText(Run run, MiniWordColorText[] miniWordColorTextArray)
