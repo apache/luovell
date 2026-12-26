@@ -54,6 +54,31 @@ internal sealed class ChartPackage : IDisposable
         return Load(chartPath).Root!.Element(Chart + "chart")!;
     }
 
+    /// <summary>
+    /// Relationship parts whose source part, or one of whose internal targets, isn't in the package; Excel won't open such a file
+    /// </summary>
+    public IEnumerable<string> BrokenRelationships()
+    {
+        var parts = _archive.Entries.Select(e => e.FullName).ToHashSet();
+        foreach (var rels in parts.Where(p => p.EndsWith(".rels") && p != "_rels/.rels"))
+        {
+            var directory = Path.GetDirectoryName(Path.GetDirectoryName(rels))!.Replace('\\', '/');
+            var source = $"{directory}/{Path.GetFileNameWithoutExtension(rels)}";
+            if (!parts.Contains(source))
+                yield return $"{rels}: no {source}";
+
+            foreach (var relationship in Load(rels).Root!.Elements(PackageRelationships + "Relationship"))
+            {
+                if ((string?)relationship.Attribute("TargetMode") == "External")
+                    continue;
+
+                var target = Resolve(source, relationship.Attribute("Target")!.Value);
+                if (!parts.Contains(target))
+                    yield return $"{rels}: no {target}";
+            }
+        }
+    }
+
     public void Dispose() => _archive.Dispose();
 
     private (string Type, string Path) SheetRelationship(string sheetName)

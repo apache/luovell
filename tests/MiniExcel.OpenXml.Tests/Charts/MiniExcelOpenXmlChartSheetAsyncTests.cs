@@ -234,23 +234,74 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
         await MoveChartSheetPartAsync(stream, "xl/chartsheets/sheet2.xml", "xl/chartsheets/sheet1.xml");
 
         using var output = new MemoryStream();
-        Stream result;
-        if (copy)
-        {
-            await _exporter.CopyAndAddSheetAsync(stream, output, new[] { new { Note = "added" } }, sheetName: "Notes");
-            result = output;
-        }
-        else
-        {
-            await _exporter.InsertSheetAsync(stream, new[] { new { Note = "added" } }, sheetName: "Notes");
-            result = stream;
-        }
+        var result = await AddSheetAsync(stream, output, copy, new[] { new { Note = "added" } }, "Notes");
 
         using (var package = new ChartPackage(result))
         {
             Assert.Equal("chartsheet", package.SheetType("Speed Graph"));
             Assert.NotNull(package.ChartOf("Speed Graph"));
         }
+    }
+
+    // Excel numbers sheet parts on its own: this workbook's Raw sheet has id 2 but is xl/worksheets/sheet1.xml
+    private static MemoryStream WorkbookSavedByExcel()
+    {
+        var stream = new MemoryStream();
+        stream.Write(File.ReadAllBytes(PathHelper.GetFile("xlsx/ChartSheetSavedByExcel.xlsx")));
+        stream.Position = 0;
+        return stream;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddingASheetToAWorkbookSavedByExcelKeepsItWholeAsync(bool copy)
+    {
+        using var stream = WorkbookSavedByExcel();
+        using var output = new MemoryStream();
+
+        var result = await AddSheetAsync(stream, output, copy, new[] { new { Note = "added" } }, "Notes");
+
+        using (var package = new ChartPackage(result))
+        {
+            Assert.Empty(package.BrokenRelationships());
+            Assert.Equal("Speed", TitleText(package.ChartOf("Speed Graph")));
+        }
+
+        result.Position = 0;
+        var raw = await _importer.QueryAsync(result, hasHeaderRow: true, sheetName: "Raw").ToListAsync();
+        Assert.Equal(6.5, (double)raw[2].Speed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OverwritingASheetOfAWorkbookSavedByExcelReplacesItsDataAsync(bool copy)
+    {
+        using var stream = WorkbookSavedByExcel();
+        using var output = new MemoryStream();
+
+        var result = await AddSheetAsync(stream, output, copy, new[] { new { Odometer = 5.0, Speed = 2.0 } }, "Raw", overwriteSheet: true);
+
+        using (var package = new ChartPackage(result))
+            Assert.Empty(package.BrokenRelationships());
+
+        result.Position = 0;
+        var raw = await _importer.QueryAsync(result, hasHeaderRow: true, sheetName: "Raw").ToListAsync();
+        Assert.Equal(2.0, (double)raw.Single().Speed);
+    }
+
+    // Inserts the sheet into the stream, or copies the stream to the output with the sheet added, and returns the result
+    private async Task<Stream> AddSheetAsync(MemoryStream stream, MemoryStream output, bool copy, object value, string sheetName, bool overwriteSheet = false)
+    {
+        if (copy)
+        {
+            await _exporter.CopyAndAddSheetAsync(stream, output, value, sheetName: sheetName, overwriteSheet: overwriteSheet);
+            return output;
+        }
+
+        await _exporter.InsertSheetAsync(stream, value, sheetName: sheetName, overwriteSheet: overwriteSheet);
+        return stream;
     }
 
     private static async Task MoveChartSheetPartAsync(Stream stream, string oldPart, string newPart)
@@ -397,6 +448,15 @@ public class MiniExcelOpenXmlChartSheetAsyncTests
                 () => _importer.GetDataReader(stream));
             Assert.Contains("no worksheets to read", exception.Message);
         }
+    }
+
+    [Fact]
+    public async Task QueryOnAChartOnlyWorkbookIsRejectedAsync()
+    {
+        using var stream = await ExportChartFirstAsync();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _importer.QueryAsync(stream).ToListAsync().AsTask());
+        Assert.Contains("no worksheets to read", exception.Message);
     }
 
     [Fact]
