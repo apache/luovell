@@ -146,7 +146,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                 SheetIdx = (int)sheet.Id,
                 State = sheet.State,
                 IsChartSheet = sheet.IsChartSheet,
-                RelationshipTarget = sheet.Path
+                ExistingPath = sheet.Path is { } target ? ExcelFileNames.FromWorkbookTarget(target) : null
             })
         );
     }
@@ -741,8 +741,14 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
     private async Task GenerateWorkbookAsync(bool removeOriginalEntry = false, CancellationToken cancellationToken = default)
     {
         var (workbookXml, workbookRelsXml, sheetsRelsXml) = GenerateWorkbookItems();
+
+        // Inserting a sheet keeps the relationships of the others, such as a chart sheet's drawing
+        var insertedRelsPath = removeOriginalEntry ? _sheets.Single(s => s.SheetIdx == _currentSheetIndex).RelsPath : null;
         foreach (var (sheetRelsXmlPath, contents) in sheetsRelsXml)
         {
+            if (insertedRelsPath is not null && sheetRelsXmlPath != insertedRelsPath)
+                continue;
+
             if (removeOriginalEntry)
                 _archive.Entries.SingleOrDefault(s => s.FullName == sheetRelsXmlPath)?.Delete();
 

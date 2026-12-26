@@ -34,10 +34,19 @@ internal static class ExcelFileNames
     internal static string Worksheet(int sheetId) => $"xl/worksheets/sheet{sheetId}.xml";
     internal static string SheetRels(int sheetId) => $"xl/worksheets/_rels/sheet{sheetId}.xml.rels";
     internal static string ChartSheet(int sheetId) => $"xl/chartsheets/sheet{sheetId}.xml";
-    internal static string ChartSheetRels(int sheetId) => $"xl/chartsheets/_rels/sheet{sheetId}.xml.rels";
     internal static string Chart(int chartIndex) => $"xl/charts/chart{chartIndex}.xml";
     internal static string Drawing(int sheetIndex) => $"xl/drawings/drawing{sheetIndex}.xml";
     internal static string DrawingRels(int sheetIndex) => $"xl/drawings/_rels/drawing{sheetIndex}.xml.rels";
     internal static string DrawingRels(string drawingFileName) => $"xl/drawings/_rels/{drawingFileName}.rels";
     internal static string Table(int tableIndex) => $"xl/tables/table{tableIndex}.xml";
+
+    // A part from a workbook relationship target, which is absolute or relative to xl/
+    internal static string FromWorkbookTarget(string target) => target.StartsWith("/") ? target.Substring(1) : $"xl/{target}";
+
+    // The relationships of a part, as in xl/worksheets/_rels/sheet1.xml.rels
+    internal static string RelsOf(string partPath)
+    {
+        var slash = partPath.LastIndexOf('/');
+        return $"{partPath.Substring(0, slash)}/_rels/{partPath.Substring(slash + 1)}.rels";
+    }
 }

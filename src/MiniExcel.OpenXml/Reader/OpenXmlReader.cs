@@ -436,10 +436,10 @@ internal partial class OpenXmlReader : IMiniExcelReader
             ThrowIfChartSheet(sheetRecord);
             sheetEntry = sheets.Single(w => w.FullName.TrimStart('/') == $"xl/{sheetRecord?.Path}" || w.FullName == sheetRecord?.Path?.TrimStart('/'));
         }
-        else if (sheets.Length > 1)
+        else if (sheets.Length != 1)
         {
             SetWorkbookRels(Archive.EntryCollection);
-            var s = GetDefaultSheet(_sheetRecords)!;
+            var s = GetDefaultSheet(_sheetRecords) ?? throw NoWorksheets();
             sheetEntry = sheets.Single(w => w.FullName.TrimStart('/') == $"xl/{s.Path}" || w.FullName.TrimStart('/') == s.Path?.TrimStart('/'));
         }
         else
@@ -518,6 +518,15 @@ internal partial class OpenXmlReader : IMiniExcelReader
 
     // The sheet read when no name is given: the first one with cells
     internal static SheetRecord? GetDefaultSheet(List<SheetRecord>? sheetRecords) => sheetRecords?.Find(s => !s.IsChartSheet);
+
+    // The names of the sheets with cells to read, leaving out chart sheets
+    internal static string[] GetWorksheetNames(List<SheetRecord>? sheetRecords)
+    {
+        var names = sheetRecords?.Where(s => !s.IsChartSheet).Select(s => s.Name).ToArray() ?? [];
+        return names.Length > 0 ? names : throw NoWorksheets();
+    }
+
+    private static InvalidOperationException NoWorksheets() => new("The workbook contains no worksheets to read.");
 
     // The sheet with the given name, or the default sheet without a name
     internal static SheetRecord? GetSheet(List<SheetRecord>? sheetRecords, string? sheetName, StringComparison comparison)

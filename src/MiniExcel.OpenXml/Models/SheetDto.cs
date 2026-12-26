@@ -23,9 +23,9 @@ internal class SheetDto
     internal string Id => $"rSheetId{SheetIdx}";
     internal string? Name { get; set; }
     internal bool IsChartSheet { get; set; }
-    internal string Path => IsChartSheet ? ExcelFileNames.ChartSheet(SheetIdx) : ExcelFileNames.Worksheet(SheetIdx);
-    internal string RelsPath => IsChartSheet ? ExcelFileNames.ChartSheetRels(SheetIdx) : ExcelFileNames.SheetRels(SheetIdx);
-    internal string? RelationshipTarget { get; set; }
-    internal string Target => RelationshipTarget ?? $"/{Path}";
+    // The part of a sheet read from an existing workbook, whose number needn't match its sheet id
+    internal string? ExistingPath { get; set; }
+    internal string Path => ExistingPath ?? (IsChartSheet ? ExcelFileNames.ChartSheet(SheetIdx) : ExcelFileNames.Worksheet(SheetIdx));
+    internal string RelsPath => ExcelFileNames.RelsOf(Path);
     internal string State { get; set; }
 }
