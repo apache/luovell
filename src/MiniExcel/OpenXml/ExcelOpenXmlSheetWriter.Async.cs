@@ -283,7 +283,6 @@ internal partial class ExcelOpenXmlSheetWriter
 
             maxRowIndex = currentRowIndex;
 
-            await writer.WriteAsync(WorksheetXml.Drawing(_currentSheetIndex));
             await writer.WriteAsync(WorksheetXml.EndSheetData);
 
             if (_configuration.AutoFilter)
@@ -291,6 +290,7 @@ internal partial class ExcelOpenXmlSheetWriter
                 await writer.WriteAsync(WorksheetXml.Autofilter(GetDimensionRef(maxRowIndex, maxColumnIndex)));
             }
 
+            await writer.WriteAsync(WorksheetXml.Drawing(_currentSheetIndex));
             await writer.WriteAsync(WorksheetXml.EndWorksheet);
 
             if (_configuration.FastMode && dimensionPlaceholderPostition != 0)
