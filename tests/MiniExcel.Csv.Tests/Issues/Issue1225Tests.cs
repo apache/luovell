@@ -37,7 +37,7 @@ public class Issue1225Tests
 
     private async Task<string> ExportAsync(CsvConfiguration configuration, bool useAsync)
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         using var table = new DataTable();
         table.Columns.Add("Column1", typeof(string));
         table.Columns.Add("Column2", typeof(string));

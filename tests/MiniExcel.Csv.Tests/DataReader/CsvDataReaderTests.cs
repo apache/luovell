@@ -8,8 +8,8 @@ public class CsvDataReaderTests
     public void GetReader_WithCustomSeparatorFromPath_AppliesConfiguration()
     {
         var path = PathHelper.GetFile("csv/TestDataReaderCustomSeparator.csv");
-        var configuration = new Apache.Luovell.Csv.CsvConfiguration { Seperator = ';' };
-        using var reader = Apache.Luovell.MiniExcel.GetReader(path, useHeaderRow: true, configuration: configuration);
+        var configuration = new MiniExcelLibs.Csv.CsvConfiguration { Seperator = ';' };
+        using var reader = MiniExcelLibs.MiniExcel.GetReader(path, useHeaderRow: true, configuration: configuration);
 
         Assert.Equal(2, reader.FieldCount);
         Assert.Equal("Name", reader.GetName(0));
@@ -24,9 +24,9 @@ public class CsvDataReaderTests
     {
         var path = PathHelper.GetFile("csv/TestDataReaderCustomSeparator.csv");
         using var stream = File.OpenRead(path);
-        var configuration = new Apache.Luovell.Csv.CsvConfiguration { Seperator = ';' };
-        using (var reader = Apache.Luovell.MiniExcel.GetReader(
-            stream, useHeaderRow: true, excelType: Apache.Luovell.ExcelType.CSV, configuration: configuration))
+        var configuration = new MiniExcelLibs.Csv.CsvConfiguration { Seperator = ';' };
+        using (var reader = MiniExcelLibs.MiniExcel.GetReader(
+            stream, useHeaderRow: true, excelType: MiniExcelLibs.ExcelType.CSV, configuration: configuration))
         {
             Assert.Equal(2, reader.FieldCount);
             Assert.Equal("Name", reader.GetName(0));
