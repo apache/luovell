@@ -6,6 +6,9 @@ public class OpenXmlConfiguration : MiniExcelBaseConfiguration
 {
     internal static OpenXmlConfiguration Default => new();
     
+    /// <summary>Creates a pivot table from two columns after the template rows have been filled.</summary>
+    public OpenXmlPivotTable? PivotTable { get; set; }
+
     public bool FillMergedCells { get; set; }
     public TableStyles TableStyles { get; set; } = TableStyles.Default;
     public bool AutoFilter { get; set; } = true;

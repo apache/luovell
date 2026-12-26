@@ -48,6 +48,28 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
         if (!templateStream.CanSeek)
             throw new ArgumentException("The template stream must be seekable");
 
+        if (_configuration.PivotTable is not { } pivotTable)
+        {
+            await RenderTemplateAsync(templateStream, _outputFileStream, value, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // The source and destination refer to the final coordinates, after row and sheet expansion.
+        // Stage the package so validation also works for write-only output streams.
+        using var rendered = new MemoryStream();
+        await RenderTemplateAsync(templateStream, rendered, value, cancellationToken).ConfigureAwait(false);
+        using (var archive = new ZipArchive(rendered, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            await AddPivotTableAsync(archive, pivotTable, cancellationToken).ConfigureAwait(false);
+        }
+
+        rendered.Position = 0;
+        await rendered.CopyToAsync(_outputFileStream, 81920, cancellationToken).ConfigureAwait(false);
+    }
+
+    [CreateSyncVersion]
+    private async Task RenderTemplateAsync(Stream templateStream, Stream output, object value, CancellationToken cancellationToken)
+    {
         ResetImageState();
         using var imageStateScope = new ImageStateScope(this);
 
@@ -55,7 +77,7 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
         var templateReader = await OpenXmlReader.CreateAsync(templateStream, null, cancellationToken: cancellationToken).ConfigureAwait(false);
         await using var disposableTemplateReader = templateReader.ConfigureAwait(false);
 
-        var outputFileArchive = await OpenXmlZip.CreateAsync(_outputFileStream, mode: ZipArchiveMode.Create, true, Encoding.UTF8, isUpdateMode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var outputFileArchive = await OpenXmlZip.CreateAsync(output, mode: ZipArchiveMode.Create, true, Encoding.UTF8, isUpdateMode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
         await using var disposableOutputFileArchive = outputFileArchive.ConfigureAwait(false);
 
         try

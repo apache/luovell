@@ -1381,6 +1381,43 @@ setting a row height in the template controls how large the picture is rendered.
 explicit height keep a default anchor size of 64x20 pixels.
 
 
+#### 14. Pivot tables
+
+To sum sales by region, put `Region` and `Amount` in `A1:B1` on a sheet named `Sales`.
+Put `{{Sales.Region}}` and `{{Sales.Amount}}` in `A2:B2`. Set `SourceRange` to include
+both the headers and all rows **after** the template expands.
+
+```csharp
+var sales = new[]
+{
+    new { Region = "East", Amount = 10.5 },
+    new { Region = "North", Amount = 2.0 },
+    new { Region = "East", Amount = 4.0 }
+};
+var config = new OpenXmlConfiguration
+{
+    PivotTable = new OpenXmlPivotTable
+    {
+        SourceSheet = "Sales",
+        SourceRange = $"A1:B{sales.Length + 1}",
+        DestinationCell = "D2"
+    }
+};
+var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
+templater.FillTemplate(path, templatePath, new { Sales = sales }, configuration: config);
+```
+
+The report occupies `D2:E5`, with East at 14.5, North at 2 and a grand total of 16.5.
+Set `DestinationSheet = "Summary"` to place the report on a separate worksheet.
+The templater creates that sheet if it is missing.
+Reserve two empty, unmerged columns for the header, one row per distinct label and the total.
+
+`FillTemplate` and `FillTemplateAsync` support one pivot table in an XLSX template without
+existing pivot tables or caches. Use two distinct text headers, then a nonblank text label
+and a numeric value on each row. Use literal values for both columns. The templater groups
+labels case-insensitively, writes the pivot cache and requests a refresh when Excel opens
+the workbook. Enabling this option buffers the filled workbook in memory.
+
 ### Editing existing workbooks <a name="docs-editing" />
 
 > Warning: this feature is a work in progress and currently very limited!

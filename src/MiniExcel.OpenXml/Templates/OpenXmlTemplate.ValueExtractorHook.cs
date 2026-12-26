@@ -207,8 +207,7 @@ internal partial class OpenXmlTemplate
                 .Where(r => r.Attribute("Type")?.Value == Schemas.SpreadsheetmlXmlWorksheetRelationship);
 
             // Remove the filtered worksheet relationships
-            foreach (var rel in worksheetRels) 
-                rel.Remove();
+            worksheetRels.Remove();
 
             // Batch add new relationship records for each generated sheet
             foreach (var sheet in sheetInfos)
