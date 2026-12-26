@@ -2,7 +2,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using DocumentFormat.OpenXml.Wordprocessing;
-using MiniSoftware;
+using Apache.Luovell;
 using Xunit;
 
 namespace MiniWord.Tests;
@@ -78,6 +78,34 @@ public class ColorTextTests
         using var stream = new MemoryStream(bytes);
         using var document = WordprocessingDocument.Open(stream, false);
         Assert.Equal("visible", document.MainDocumentPart!.Document.InnerText);
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task MultilineTextKeepsItsPositionRelativeToColoredText(bool messageFirst, bool useAsync)
+    {
+        var message = new Text("{{Message}}");
+        var color = new Text("{{Color}}");
+        var template = WordTemplate.Create(new Paragraph(
+            messageFirst ? new Run(message, color) : new Run(color, message)));
+        var bytes = await WordTemplate.Render(template, new
+        {
+            Message = "first\nsecond",
+            Color = new MiniWordColorText { Text = "red", FontColor = "#ff0000" }
+        }, useAsync);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document.Body!;
+        var elements = body.Descendants().Where(e => e is Text or Break)
+            .Select(e => e is Break ? "\n" : e.InnerText);
+        Assert.Equal(messageFirst ? "first\nsecondred" : "redfirst\nsecond", string.Concat(elements));
+        Assert.Single(body.Descendants<Break>());
+        var red = Assert.Single(body.Descendants<Run>(), run => run.InnerText == "red");
+        Assert.Equal("ff0000", red.RunProperties!.Color!.Val!.Value);
         Assert.Empty(new OpenXmlValidator().Validate(document));
     }
 

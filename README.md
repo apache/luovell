@@ -24,19 +24,25 @@ Luovell is a .NET library for reading and writing spreadsheets, filling Word tem
 | **Word** | Fill DOCX templates with application data to generate Word documents. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
 | **PDF** | Generate PDFs or convert supported Excel, Word, and PowerPoint documents to PDF in your application process. | [Quick start](#pdf-module) · [Full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) |
 
-Install the package for the module you need. A single NuGet package for all three modules is not yet available.
+Install the unified package for Excel, Word, and PDF:
+
+```shell
+dotnet add package Apache.Luovell
+```
+
+The former `MiniExcel`, `MiniWord`, and `MiniPdf` packages are compatibility packages only. They are not recommended for new projects and may be removed in a future release.
 
 ## Word module
 
 Put placeholders such as `{{title}}` in a DOCX template, then pass values with matching keys. The template controls the formatting of the generated document.
 
 ```shell
-dotnet add package MiniWord
+dotnet add package Apache.Luovell
 ```
 
 ```csharp
 using System.Collections.Generic;
-using MiniSoftware;
+using Apache.Luovell;
 
 var values = new Dictionary<string, object> { ["title"] = "Monthly report" };
 MiniWord.SaveAsByTemplate("report.docx", "template.docx", values);
@@ -49,11 +55,11 @@ The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main
 Convert XLSX, DOCX, and PPTX files to PDF directly from .NET without installing Microsoft Office.
 
 ```shell
-dotnet add package MiniPdf
+dotnet add package Apache.Luovell
 ```
 
 ```csharp
-using MiniSoftware;
+using Apache.Luovell;
 
 MiniPdf.ConvertToPdf("workbook.xlsx", "workbook.pdf");
 MiniPdf.ConvertToPdf("report.docx", "report.pdf");
@@ -102,23 +108,14 @@ flowchart LR
 ## Usage
 ### Installation
 
-You can download the full package from [NuGet](https://www.nuget.org/packages/MiniExcel):
+Install the unified package from [NuGet](https://www.nuget.org/packages/Apache.Luovell):
 
 ```bash
-dotnet add package MiniExcel
+dotnet add package Apache.Luovell
 ```
 
-This package will contain the assemblies with both Excel and Csv functionalities,
-along with the `MiniExcelConverter` utility class and the original `v1.x` methods' signatures.
-If you don't care for those you can also install the OpenXml and Csv packages separately:
-
-```bash
-dotnet add package MiniExcel.OpenXml
-```
-
-```bash
-dotnet add package MiniExcel.Csv
-```
+The `MiniExcel`, `MiniExcel.OpenXml`, `MiniExcel.Csv`, `MiniWord`, and `MiniPdf` packages are compatibility packages.
+Do not use them for new projects because they may be removed in a future release.
 
 ### Quickstart
 
@@ -891,6 +888,38 @@ The drop-down covers the exported data rows, so rows added to the sheet later do
 - two enum members with different values have the same text (their `Description`, or their name when they have none), because a picked item reads back as the first of them. Members that share a value (aliases) are not a conflict: each of their names stays on the list, and aliases with the same text are listed once.
 - an item contains a comma, which separates the items of an Excel list
 - the list is longer than the 255 characters Excel documents for it (shorten the `Description` texts or remove `DropDown`)
+
+#### 17. Chart sheets
+
+A chart sheet holds only a chart. Add an `OpenXmlChartSheet` to the sheets of a workbook, next to the sheets its series read from:
+
+```csharp
+var chart = new OpenXmlChart { Title = "Speed", LegendPosition = OpenXmlChartLegendPosition.Bottom };
+chart.XAxis.Title = "Distance (m)";
+chart.YAxis.Title = "Speed (m/s)";
+chart.Plots.Add(new OpenXmlChartPlot(OpenXmlChartType.ScatterLines)
+{
+    Series =
+    {
+        new OpenXmlChartSeries(OpenXmlChartData.FromRange("Readings", "B2:B500"), OpenXmlChartData.FromRange("Readings", "A2:A500"))
+        {
+            Name = "Speed",
+            Color = Color.Black
+        }
+    }
+});
+
+var sheets = new Dictionary<string, object>
+{
+    ["Readings"] = readings,
+    ["Speed Graph"] = new OpenXmlChartSheet(chart)
+};
+
+var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
+exporter.Export("speed.xlsx", sheets);
+```
+
+Series read from a cell range or from literal values (`OpenXmlChartData.FromValues`). A chart can combine several plots, such as stacked columns on the secondary axes behind a line on the primary ones, and each axis can set its title, bounds, number format, label rotation, tick marks and gridlines. Colors with an alpha channel are drawn transparent, and `ShowInLegend = false` leaves a series out of the legend.
 
 ### Fill Data To Excel Template <a name="docs-template" />
 

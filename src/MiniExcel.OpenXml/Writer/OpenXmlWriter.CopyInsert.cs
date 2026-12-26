@@ -1,7 +1,7 @@
-using MiniExcelLib.OpenXml.Reader;
-using MiniExcelLib.OpenXml.Styles.Builder;
+using Apache.Luovell.OpenXml.Reader;
+using Apache.Luovell.OpenXml.Styles.Builder;
 
-namespace MiniExcelLib.OpenXml.Writer;
+namespace Apache.Luovell.OpenXml.Writer;
 
 internal partial class OpenXmlWriter
 {
@@ -54,19 +54,9 @@ internal partial class OpenXmlWriter
 
         var rels = await OpenXmlReader.GetWorkbookRelsAsync(_oldArchive!.Entries, cancellationToken).ConfigureAwait(false) ?? [];
 
-        _sheets.AddRange(rels
-            .OrderBy(sheet => sheet.Id)
-            .Select(sheet => new SheetDto
-            {
-                Name = sheet.Name,
-                SheetIdx = (int)sheet.Id,
-                State = sheet.State
-            })
-        );
+        AddExistingSheets(rels);
 
-        var existingSheetDto = _sheets.SingleOrDefault(s => s.Name == _sheetName);
-        if (existingSheetDto is not null && !overwriteSheet)
-            throw new InvalidOperationException($"Sheet \"{_sheetName}\" already exists");
+        var existingSheetDto = GetSheetToOverwrite(overwriteSheet);
 
         var sheetStylesBuilderUtils = await CopySheetStylesAndGetBuilderUtilsAsync(cancellationToken).ConfigureAwait(false);
         await using var disposableSheetStylesBuilderUtils = sheetStylesBuilderUtils.ConfigureAwait(false);
