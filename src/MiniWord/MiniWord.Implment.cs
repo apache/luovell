@@ -481,13 +481,14 @@ namespace Apache.Luovell
         {
             var runs = p.Descendants<Run>().ToArray();
 
-            foreach (var run in runs)
+            foreach (var originalRun in runs)
             {
-                var texts = run.Descendants<Text>().ToArray();
+                var texts = originalRun.Descendants<Text>().ToArray();
                 if (texts.Length == 0)
                     continue;
                 foreach (Text t in texts)
                 {
+                    var run = t.Parent as Run ?? originalRun;
                     foreach (var tag in tags)
                     {
                         var isFullMatch = t.Text.Contains($"{{{{{tag.Key}}}}}");
@@ -577,17 +578,18 @@ namespace Apache.Luovell
                             {
                                 if (value is MiniWordColorText)
                                 {
-                                    AddColorText(run, new[] { (MiniWordColorText)value });
+                                    AddColorText(run, t, new[] { (MiniWordColorText)value });
                                 }
                                 else
                                 {
-                                    AddColorText(run, (MiniWordColorText[])value);
+                                    AddColorText(run, t, (MiniWordColorText[])value);
                                 }
 
                                 t.Remove();
                             }
                             else if (value is IEnumerable<MiniWordPicture> pictures)
                             {
+                                SplitRunAfter(run, t);
                                 foreach (var pic in pictures)
                                 {
                                     byte[] l_Data = null;
@@ -615,6 +617,7 @@ namespace Apache.Luovell
                             }
                             else if (value is MiniWordPicture)
                             {
+                                SplitRunAfter(run, t);
                                 var pic = (MiniWordPicture)value;
                                 byte[] l_Data = null;
                                 if (pic.Path != null)
@@ -926,19 +929,49 @@ namespace Apache.Luovell
             return xmlHyperLink;
         }
 
-        private static void AddColorText(Run run, MiniWordColorText[] miniWordColorTextArray)
+        // Keep following content outside the run that receives the replacement.
+        private static void SplitRunAfter(Run run, Text placeholder)
         {
-            RunProperties runPro = null;
-            foreach (var miniWordColorText in miniWordColorTextArray)
+            var next = placeholder.NextSibling();
+            if (next == null)
+                return;
+
+            var tail = (Run)run.CloneNode(false);
+            if (run.RunProperties != null)
+                tail.RunProperties = (RunProperties)run.RunProperties.CloneNode(true);
+            while (next != null)
             {
-                runPro = new RunProperties();
-                Text text = new Text(miniWordColorText.Text);
-                Color color = new Color() { Val = miniWordColorText.FontColor?.Replace("#", "") };
-                Shading shading = new Shading() { Fill = miniWordColorText.HighlightColor?.Replace("#", "") };
-                runPro.Append(shading);
-                runPro.Append(color);
-                run.Append(runPro);
-                run.Append(text);
+                var following = next.NextSibling();
+                next.Remove();
+                tail.Append(next);
+                next = following;
+            }
+
+            run.InsertAfterSelf(tail);
+        }
+
+        private static void AddColorText(Run run, Text placeholder, MiniWordColorText[] values)
+        {
+            SplitRunAfter(run, placeholder);
+            OpenXmlElement insertionPoint = run;
+            foreach (var value in values)
+            {
+                var coloredRun = (Run)run.CloneNode(false);
+                var properties = run.RunProperties == null
+                    ? new RunProperties()
+                    : (RunProperties)run.RunProperties.CloneNode(true);
+                if (!string.IsNullOrEmpty(value.FontColor))
+                    properties.Color = new Color { Val = value.FontColor.Replace("#", "") };
+                if (!string.IsNullOrEmpty(value.HighlightColor))
+                    properties.Shading = new Shading
+                    {
+                        Val = ShadingPatternValues.Clear,
+                        Fill = value.HighlightColor.Replace("#", "")
+                    };
+                coloredRun.RunProperties = properties;
+                coloredRun.Append(new Text(value.Text ?? "") { Space = SpaceProcessingModeValues.Preserve });
+                insertionPoint.InsertAfterSelf(coloredRun);
+                insertionPoint = coloredRun;
             }
         }
 

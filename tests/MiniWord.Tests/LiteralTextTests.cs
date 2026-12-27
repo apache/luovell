@@ -1,3 +1,4 @@
+using Apache.Luovell;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
@@ -72,4 +73,31 @@ public class LiteralTextTests
         Assert.DoesNotContain("{{Value}}", document.MainDocumentPart.Document.InnerText);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ColoredLabelAndMultilineValueKeepTheirOrder(bool labelFirst, bool useAsync)
+    {
+        var label = new Text("{{Label}}");
+        var value = new Text("{{Value}}");
+        var template = WordTemplate.Create(new Paragraph(
+            labelFirst ? new Run(label, value) : new Run(value, label)));
+        var bytes = await WordTemplate.Render(template, new
+        {
+            Label = new MiniWordColorText { Text = "Label", FontColor = "#ff0000" },
+            Value = "a\nb"
+        }, useAsync);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document.Body!;
+        var parts = body.Descendants().Where(e => e is Text or Break)
+            .Select(e => e is Break ? "\n" : e.InnerText);
+        Assert.Equal(labelFirst ? "Labela\nb" : "a\nbLabel", string.Concat(parts));
+        Assert.Single(body.Descendants<Break>());
+        var colored = Assert.Single(body.Descendants<Run>(), r => r.InnerText == "Label");
+        Assert.Equal("ff0000", colored.RunProperties!.Color!.Val!.Value);
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+    }
 }
