@@ -578,17 +578,18 @@ namespace Apache.Luovell
                             {
                                 if (value is MiniWordColorText)
                                 {
-                                    AddColorText((Run)t.Parent, t, new[] { (MiniWordColorText)value });
+                                    AddColorText(run, t, new[] { (MiniWordColorText)value });
                                 }
                                 else
                                 {
-                                    AddColorText((Run)t.Parent, t, (MiniWordColorText[])value);
+                                    AddColorText(run, t, (MiniWordColorText[])value);
                                 }
 
                                 t.Remove();
                             }
                             else if (value is IEnumerable<MiniWordPicture> pictures)
                             {
+                                SplitRunAfter(run, t);
                                 foreach (var pic in pictures)
                                 {
                                     byte[] l_Data = null;
@@ -616,6 +617,7 @@ namespace Apache.Luovell
                             }
                             else if (value is MiniWordPicture)
                             {
+                                SplitRunAfter(run, t);
                                 var pic = (MiniWordPicture)value;
                                 byte[] l_Data = null;
                                 if (pic.Path != null)
@@ -927,14 +929,16 @@ namespace Apache.Luovell
             return xmlHyperLink;
         }
 
-        private static void AddColorText(Run run, Text placeholder, MiniWordColorText[] values)
+        // Keep following content outside the run that receives the replacement.
+        private static void SplitRunAfter(Run run, Text placeholder)
         {
-            // A run has one set of properties. Move the text after the placeholder
-            // aside so each colored segment can have its own run at this position.
+            var next = placeholder.NextSibling();
+            if (next == null)
+                return;
+
             var tail = (Run)run.CloneNode(false);
             if (run.RunProperties != null)
                 tail.RunProperties = (RunProperties)run.RunProperties.CloneNode(true);
-            var next = placeholder.NextSibling();
             while (next != null)
             {
                 var following = next.NextSibling();
@@ -943,6 +947,12 @@ namespace Apache.Luovell
                 next = following;
             }
 
+            run.InsertAfterSelf(tail);
+        }
+
+        private static void AddColorText(Run run, Text placeholder, MiniWordColorText[] values)
+        {
+            SplitRunAfter(run, placeholder);
             OpenXmlElement insertionPoint = run;
             foreach (var value in values)
             {
@@ -963,9 +973,6 @@ namespace Apache.Luovell
                 insertionPoint.InsertAfterSelf(coloredRun);
                 insertionPoint = coloredRun;
             }
-
-            if (tail.ChildElements.Count > (tail.RunProperties == null ? 0 : 1))
-                insertionPoint.InsertAfterSelf(tail);
         }
 
         private static void AddPicture(OpenXmlElement appendElement, string relationshipId, MiniWordPicture pic)

@@ -3,6 +3,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Apache.Luovell;
+using Apache.Luovell.Common.Enums;
 using Xunit;
 
 namespace MiniWord.Tests;
@@ -138,5 +139,47 @@ public class ColorTextTests
         var expectedWords = multipleWords ? "word\nnext" : "word";
         Assert.Equal(wordsFirst ? expectedWords + "red" : "red" + expectedWords, string.Concat(elements));
         Assert.Empty(new OpenXmlValidator().Validate(document));
+    }
+
+    public static IEnumerable<object[]> PictureCases()
+    {
+        foreach (var pictureFirst in new[] { false, true })
+        foreach (var collection in new[] { false, true })
+        foreach (var anchor in new[] { false, true })
+        foreach (var useAsync in new[] { false, true })
+            yield return new object[] { pictureFirst, collection, anchor, useAsync };
+    }
+
+    [Theory]
+    [MemberData(nameof(PictureCases))]
+    public async Task PicturesAndColoredTextKeepTheirOrder(
+        bool pictureFirst, bool collection, bool anchor, bool useAsync)
+    {
+        var picture = new Text("{{Pic}}");
+        var color = new Text("{{Color}}");
+        var run = pictureFirst ? new Run(picture, color) : new Run(color, picture);
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+        MiniWordPicture Picture() => new(png, Extension.Png)
+        {
+            WrappingType = anchor ? MiniWordPictureWrappingType.Anchor : MiniWordPictureWrappingType.Inline
+        };
+        object images = collection ? new[] { Picture(), Picture() } : Picture();
+        var data = new Dictionary<string, object>
+        {
+            ["Pic"] = images,
+            ["Color"] = new MiniWordColorText { Text = "red", FontColor = "#ff0000" }
+        };
+        var bytes = await WordTemplate.Render(WordTemplate.Create(new Paragraph(run)), data, useAsync);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document.Body!;
+        var parts = body.Descendants().Where(e => e is Text or Drawing)
+            .Select(e => e is Drawing ? "[picture]" : e.InnerText);
+        var expected = collection ? "[picture] [picture] " : "[picture]";
+        Assert.Equal(pictureFirst ? expected + "red" : "red" + expected, string.Concat(parts));
+        var red = Assert.Single(body.Descendants<Run>(), r => r.InnerText == "red");
+        Assert.Equal("ff0000", red.RunProperties!.Color!.Val!.Value);
+        Assert.Empty(red.Descendants<Drawing>());
     }
 }
