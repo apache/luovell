@@ -1,4 +1,5 @@
 using Apache.Luovell.OpenXml.FluentMapping;
+using System.Reflection;
 
 namespace Apache.Luovell.Csv.Tests.Main;
 
@@ -79,7 +80,7 @@ public class MiniExcelStaticApiTests
     }
 
     [Fact]
-    public async Task StaticApiSupportsFluentMappings()
+    public async Task LuovellInstanceSupportsFluentMappings()
     {
         var registry = new MappingRegistry();
         registry.Configure<TestRow>(configuration =>
@@ -94,10 +95,11 @@ public class MiniExcelStaticApiTests
         };
 
         using var stream = new MemoryStream();
-        await MiniExcel.SaveAsAsync(stream, expected, registry);
+        var lv = new Luovell();
+        await lv.SaveAsAsync(stream, expected, registry);
 
         stream.Position = 0;
-        var actual = MiniExcel.Query<TestRow>(stream, registry).Single();
+        var actual = lv.Query<TestRow>(stream, registry).Single();
 
         Assert.Equal(expected[0].Column1, actual.Column1);
         Assert.Equal(expected[0].Column2, actual.Column2);
@@ -158,6 +160,165 @@ public class MiniExcelStaticApiTests
             File.Delete(templatePath);
             File.Delete(outputPath);
         }
+    }
+
+    [Fact]
+    public void StaticApiKeepsNullArgumentOverloadResolution()
+    {
+        _ = MiniExcel.QueryAsync<TestRow>("missing.xlsx", null);
+        using var stream = new MemoryStream();
+
+        var pathException = Record.Exception(
+            () => MiniExcel.Query<TestRow>("missing.xlsx", null).ToList());
+        var streamException = Record.Exception(
+            () => MiniExcel.Query<TestRow>(stream, null, excelType: ExcelType.XLSX).ToList());
+
+        Assert.NotNull(pathException);
+        Assert.NotNull(streamException);
+        Assert.IsNotType<ArgumentNullException>(pathException);
+        Assert.IsNotType<ArgumentNullException>(streamException);
+    }
+
+    [Fact]
+    public async Task StaticApiTemplateMethodsKeepNullConfigurationOverloadResolution()
+    {
+        var output = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+        var missingTemplate = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        try
+        {
+            var syncException = Record.Exception(
+                () => MiniExcel.SaveAsByTemplate(output, missingTemplate, Array.Empty<TestRow>(), null));
+            var asyncException = await Record.ExceptionAsync(
+                () => MiniExcel.SaveAsByTemplateAsync(
+                    output,
+                    missingTemplate,
+                    Array.Empty<TestRow>(),
+                    null));
+
+            Assert.NotNull(syncException);
+            Assert.NotNull(asyncException);
+            Assert.IsNotType<ArgumentNullException>(syncException);
+            Assert.IsNotType<ArgumentNullException>(asyncException);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    [Fact]
+    public void MiniExcelAssemblyForwardsConfigurationType()
+    {
+        var forwardedTypes = typeof(MiniExcel).Assembly.GetForwardedTypes();
+
+        Assert.Contains(typeof(IConfiguration), forwardedTypes);
+    }
+
+    [Fact]
+    public void LuovellInstanceCoversStaticMethodNames()
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var staticNames = typeof(MiniExcel).GetMethods(flags)
+            .Select(method => method.Name)
+            .ToHashSet();
+        var instanceNames = typeof(Luovell).GetMethods(
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Select(method => method.Name)
+            .ToHashSet();
+
+        Assert.Empty(staticNames.Except(instanceNames));
+    }
+
+    [Fact]
+    public void LuovellInstanceProvidesStreamOverloadsForCoreOperations()
+    {
+        var requiredMethods = new[]
+        {
+            nameof(Luovell.Query),
+            nameof(Luovell.QueryAsync),
+            nameof(Luovell.QueryRange),
+            nameof(Luovell.QueryRangeAsync),
+            nameof(Luovell.QueryTable),
+            nameof(Luovell.QueryTableAsync),
+            nameof(Luovell.GetReader),
+            nameof(Luovell.GetReaderAsync),
+            nameof(Luovell.SaveAs),
+            nameof(Luovell.SaveAsAsync),
+            nameof(Luovell.Insert),
+            nameof(Luovell.InsertAsync),
+            nameof(Luovell.SaveAsByTemplate),
+            nameof(Luovell.SaveAsByTemplateAsync),
+            nameof(Luovell.AlterSheetInfo),
+            nameof(Luovell.AlterSheetInfoAsync),
+            nameof(Luovell.GetSheetNames),
+            nameof(Luovell.GetSheetNamesAsync),
+            nameof(Luovell.GetColumns),
+            nameof(Luovell.GetColumnsAsync),
+            nameof(Luovell.CopyAndAddSheet),
+            nameof(Luovell.CopyAndAddSheetAsync)
+        };
+
+        var streamMethods = typeof(Luovell).GetMethods(
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(Stream)))
+            .Select(method => method.Name)
+            .ToHashSet();
+
+        Assert.All(requiredMethods, method => Assert.Contains(method, streamMethods));
+    }
+
+    [Fact]
+    public async Task LuovellInstanceForwardsByteTemplateCancellation()
+    {
+        var lv = new Luovell();
+        var template = await File.ReadAllBytesAsync(PathHelper.GetFile("xlsx/TestBasicTemplate.xlsx"));
+        var output = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        try
+        {
+            var exception = await Record.ExceptionAsync(
+                () => lv.SaveAsByTemplateAsync(
+                    output,
+                    template,
+                    new { Name = "Luovell" },
+                    cancellationToken: source.Token));
+
+            Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    [Fact]
+    public async Task LuovellInstanceHandlesPositionedTemplateStreams()
+    {
+        var lv = new Luovell();
+        var template = await File.ReadAllBytesAsync(PathHelper.GetFile("xlsx/TestBasicTemplate.xlsx"));
+        using var syncTemplate = new MemoryStream(template);
+        syncTemplate.Position = 100;
+        using var syncOutput = new MemoryStream();
+
+        lv.SaveAsByTemplate(syncOutput, syncTemplate, new { Name = "Luovell" });
+
+        Assert.True(syncOutput.Length > 0);
+        Assert.Equal(100, syncTemplate.Position);
+
+        using var asyncTemplate = new MemoryStream(template);
+        asyncTemplate.Position = 100;
+        using var asyncOutput = new MemoryStream();
+
+        await lv.SaveAsByTemplateAsync(
+            stream: asyncOutput,
+            templateStream: asyncTemplate,
+            value: new { Name = "Luovell" });
+
+        Assert.True(asyncOutput.Length > 0);
+        Assert.Equal(100, asyncTemplate.Position);
     }
 
     private sealed class TestRow

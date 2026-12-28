@@ -3,7 +3,6 @@ using Apache.Luovell;
 using Apache.Luovell.Csv;
 using Apache.Luovell.OpenXml;
 using Apache.Luovell.OpenXml.Editor;
-using Apache.Luovell.OpenXml.FluentMapping;
 using Apache.Luovell.OpenXml.Models;
 using Apache.Luovell.OpenXml.Picture;
 using Zomp.SyncMethodGenerator;
@@ -176,29 +175,6 @@ public static partial class MiniExcel
     }
 
     [CreateSyncVersion]
-    public static async Task SaveAsAsync<T>(
-        string path,
-        IEnumerable<T> values,
-        MappingRegistry registry,
-        bool overwriteFile = false,
-        CancellationToken cancellationToken = default) where T : class
-    {
-        var exporter = new MappingExporter(registry);
-        await exporter.ExportAsync(path, values, overwriteFile, cancellationToken).ConfigureAwait(false);
-    }
-
-    [CreateSyncVersion]
-    public static async Task SaveAsAsync<T>(
-        Stream stream,
-        IEnumerable<T> values,
-        MappingRegistry registry,
-        CancellationToken cancellationToken = default) where T : class
-    {
-        var exporter = new MappingExporter(registry);
-        await exporter.ExportAsync(stream, values, cancellationToken).ConfigureAwait(false);
-    }
-
-    [CreateSyncVersion]
     public static async Task<int> CopyAndAddSheetAsync(
         string inputFile,
         string outputFile,
@@ -300,25 +276,6 @@ public static partial class MiniExcel
             ExcelType.CSV => CsvImporter.QueryAsync(stream, useHeaderRow, configuration as NewCsvConfiguration,leaveOpen: true, cancellationToken),
             _ => throw new InvalidDataException($"Type {type} is not a valid Excel type")
         };
-    }
-
-    [CreateSyncVersion]
-    public static IAsyncEnumerable<T> QueryAsync<T>(
-        string path,
-        MappingRegistry registry,
-        CancellationToken cancellationToken = default) where T : class, new()
-    {
-        return new MappingImporter(registry).QueryAsync<T>(path, cancellationToken);
-    }
-
-    [CreateSyncVersion]
-    public static IAsyncEnumerable<T> QueryAsync<T>(
-        Stream stream,
-        MappingRegistry registry,
-        bool leaveOpen = false,
-        CancellationToken cancellationToken = default) where T : class, new()
-    {
-        return new MappingImporter(registry).QueryAsync<T>(stream, leaveOpen, cancellationToken);
     }
 
     [CreateSyncVersion]
@@ -483,30 +440,6 @@ public static partial class MiniExcel
     [CreateSyncVersion]
     public static async Task SaveAsByTemplateAsync(this Stream stream, Stream templateStream, object value, IConfiguration? configuration = null)
         => await ExcelTemplater.FillTemplateAsync(stream, templateStream, value, configuration as NewOpenXmlConfiguration).ConfigureAwait(false);
-
-    [CreateSyncVersion]
-    public static async Task SaveAsByTemplateAsync<T>(
-        string outputPath,
-        string templatePath,
-        IEnumerable<T> values,
-        MappingRegistry registry,
-        CancellationToken cancellationToken = default) where T : class
-    {
-        var templater = new MappingTemplater(registry);
-        await templater.FillTemplateAsync(outputPath, templatePath, values, cancellationToken).ConfigureAwait(false);
-    }
-
-    [CreateSyncVersion]
-    public static async Task SaveAsByTemplateAsync<T>(
-        Stream outputStream,
-        Stream templateStream,
-        IEnumerable<T> values,
-        MappingRegistry registry,
-        CancellationToken cancellationToken = default) where T : class
-    {
-        var templater = new MappingTemplater(registry);
-        await templater.FillTemplateAsync(outputStream, templateStream, values, cancellationToken).ConfigureAwait(false);
-    }
 
     public static OpenXmlEditingPipeline StartEditingPipeline(string path)
     {
