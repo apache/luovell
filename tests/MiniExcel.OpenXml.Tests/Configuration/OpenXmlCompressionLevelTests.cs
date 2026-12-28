@@ -106,6 +106,7 @@ public class OpenXmlCompressionLevelTests
     [
         "_rels/.rels",
         "xl/worksheets/sheet1.xml",
+        "xl/worksheets/_rels/sheet1.xml.rels",
         "xl/drawings/drawing1.xml",
         "xl/drawings/_rels/drawing1.xml.rels"
     ];
