@@ -1,7 +1,7 @@
 using DocumentFormat.OpenXml.Packaging;
 using Xunit;
 
-namespace MiniWord.Tests;
+namespace Apache.Luovell.Tests.Word;
 
 public class BooleanConditionTests
 {
