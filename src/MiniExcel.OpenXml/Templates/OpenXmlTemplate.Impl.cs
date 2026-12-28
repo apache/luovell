@@ -307,8 +307,7 @@ internal partial class OpenXmlTemplate
         SetRowScope(worksheetScope, sheetData, serializer);
 
         var conditionalFormatRanges = ParseConditionalFormatRanges(worksheet).ToList();
-        var newConditionalFormatRanges = new List<ConditionalFormatRange>();
-        newConditionalFormatRanges.AddRange(conditionalFormatRanges);
+        var conditionalFormatReplacements = new Dictionary<(int FormatIndex, int RangeIndex), List<Range>>();
 
         sheetData.RemoveAll();
         worksheet.Elements(SpreadsheetNs + "conditionalFormatting").Remove();
@@ -520,23 +519,24 @@ internal partial class OpenXmlTemplate
 
                 enumrowend = newRowIndex - 1;
 
-                var conditionalFormats = conditionalFormatRanges.Where(cfr => cfr.Ranges.Any(r => r.ContainsRow(originRowIndex)));
-                foreach (var conditionalFormat in conditionalFormats)
+                for (var formatIndex = 0; formatIndex < conditionalFormatRanges.Count; formatIndex++)
                 {
-                    var newConditionalFormat = new XElement(conditionalFormat.Node);
-                    var sqref = newConditionalFormat.Attribute("sqref");
-                    var ranges = conditionalFormat.Ranges
-                        .Where(r => r.ContainsRow(originRowIndex))
-                        .Select(r => r with { StartRow = enumrowstart, EndRow = enumrowend })
-                        .ToList();
-
-                    sqref?.Value = string.Join(" ", ranges.Select(r => $"{CellReferenceConverter.GetAlphabeticalIndex(r.StartColumn)}{r.StartRow}:{CellReferenceConverter.GetAlphabeticalIndex(r.EndColumn)}{r.EndRow}"));
-                    newConditionalFormatRanges.Remove(conditionalFormat);
-                    newConditionalFormatRanges.Add(new ConditionalFormatRange
+                    var ranges = conditionalFormatRanges[formatIndex].Ranges;
+                    for (var rangeIndex = 0; rangeIndex < ranges.Count; rangeIndex++)
                     {
-                        Node = newConditionalFormat,
-                        Ranges = ranges
-                    });
+                        var range = ranges[rangeIndex];
+                        if (!range.ContainsRow(originRowIndex))
+                            continue;
+
+                        var key = (formatIndex, rangeIndex);
+                        if (!conditionalFormatReplacements.TryGetValue(key, out var replacements))
+                            conditionalFormatReplacements[key] = replacements = [];
+
+                        // A fully skipped header emits no rows, so its range must be removed rather than
+                        // rewritten to an invalid range such as A1:A0. Ranges that it does not cover remain.
+                        if (enumrowend >= enumrowstart)
+                            replacements.Add(range with { StartRow = enumrowstart, EndRow = enumrowend });
+                    }
                 }
             }
             else
@@ -568,6 +568,44 @@ internal partial class OpenXmlTemplate
         }
 
         #endregion
+
+        var newConditionalFormatRanges = new List<ConditionalFormatRange>();
+        for (var formatIndex = 0; formatIndex < conditionalFormatRanges.Count; formatIndex++)
+        {
+            var conditionalFormat = conditionalFormatRanges[formatIndex];
+            var ranges = new List<Range>();
+            var wasUpdated = false;
+            for (var rangeIndex = 0; rangeIndex < conditionalFormat.Ranges.Count; rangeIndex++)
+            {
+                if (conditionalFormatReplacements.TryGetValue((formatIndex, rangeIndex), out var replacements))
+                {
+                    wasUpdated = true;
+                    ranges.AddRange(replacements);
+                }
+                else
+                {
+                    ranges.Add(conditionalFormat.Ranges[rangeIndex]);
+                }
+            }
+
+            if (!wasUpdated)
+            {
+                newConditionalFormatRanges.Add(conditionalFormat);
+                continue;
+            }
+
+            if (ranges.Count == 0 || conditionalFormat.Node is null)
+                continue;
+
+            var newConditionalFormat = new XElement(conditionalFormat.Node);
+            newConditionalFormat.SetAttributeValue("sqref",
+                string.Join(" ", ranges.Select(r => $"{CellReferenceConverter.GetAlphabeticalIndex(r.StartColumn)}{r.StartRow}:{CellReferenceConverter.GetAlphabeticalIndex(r.EndColumn)}{r.EndRow}")));
+            newConditionalFormatRanges.Add(new ConditionalFormatRange
+            {
+                Node = newConditionalFormat,
+                Ranges = ranges
+            });
+        }
 
         await writer.WriteEndElementAsync().ConfigureAwait(false);
 

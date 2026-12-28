@@ -75,6 +75,112 @@ public class TemplateHeaderRowIndexTests
             ["Jack", "Mike", "Start", "End"]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FullySkippedHeaderOmitsItsConditionalFormatting(bool useAsync)
+    {
+        var people = new[]
+        {
+            new { Name = "Jack", NameSuffix = "" },
+            new { Name = "Mike", NameSuffix = "" }
+        }.ToList();
+        using var template = CreateTemplate(
+            ["@header{{people.NameSuffix}}", "End"],
+            worksheet => worksheet.Cell("A1").AddConditionalFormat().WhenEquals("\"x\"").Fill.SetBackgroundColor(XLColor.Red));
+
+        using var filled = await FillTemplate(template, new { people }, useAsync);
+
+        Assert.Equal(["End"], ReadFirstColumn(filled));
+        Assert.Empty(ReadConditionalFormatSqrefs(filled));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SkippedHeaderConditionalFormattingPreservesOtherRanges(bool useAsync)
+    {
+        var people = new[]
+        {
+            new { Name = "Jack", NameSuffix = "" },
+            new { Name = "Mike", NameSuffix = "" }
+        }.ToList();
+        using var template = CreateTemplate(
+            ["Start", "@header{{people.NameSuffix}}", "End"],
+            worksheet => worksheet.Cell("A2").AddConditionalFormat().WhenEquals("\"x\"").Fill.SetBackgroundColor(XLColor.Red));
+        SetConditionalFormatSqref(template, "A1 A2");
+
+        using var filled = await FillTemplate(template, new { people }, useAsync);
+
+        Assert.Equal(["Start", "End"], ReadFirstColumn(filled));
+        Assert.Equal(["A1:A1"], ReadConditionalFormatSqrefs(filled));
+    }
+
+    private static MemoryStream CreateTemplate(string[] templateRows, Action<IXLWorksheet> configure)
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet("Sheet1");
+        for (var index = 0; index < templateRows.Length; index++)
+            sheet.Cell(index + 1, 1).Value = templateRows[index];
+        configure(sheet);
+
+        var template = new MemoryStream();
+        workbook.SaveAs(template);
+        template.Position = 0;
+        return template;
+    }
+
+    private async Task<MemoryStream> FillTemplate(MemoryStream template, object data, bool useAsync)
+    {
+        template.Position = 0;
+        var filled = new MemoryStream();
+        if (useAsync)
+            await _templater.FillTemplateAsync(filled, template, data);
+        else
+            _templater.FillTemplate(filled, template, data);
+        filled.Position = 0;
+        return filled;
+    }
+
+    private static void SetConditionalFormatSqref(MemoryStream template, string sqref)
+    {
+        using (var archive = new ZipArchive(template, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = archive.GetEntry("xl/worksheets/sheet1.xml")!;
+            XDocument document;
+            using (var stream = entry.Open())
+                document = XDocument.Load(stream);
+            document.Descendants().Single(element => element.Name.LocalName == "conditionalFormatting")
+                .SetAttributeValue("sqref", sqref);
+            entry.Delete();
+            var updatedEntry = archive.CreateEntry("xl/worksheets/sheet1.xml");
+            using (var stream = updatedEntry.Open())
+                document.Save(stream);
+        }
+        template.Position = 0;
+    }
+
+    private static string[] ReadConditionalFormatSqrefs(Stream filled)
+    {
+        filled.Position = 0;
+        using var archive = new ZipArchive(filled, ZipArchiveMode.Read, leaveOpen: true);
+        using var worksheet = archive.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var document = XDocument.Load(worksheet);
+        var ns = document.Root!.Name.Namespace;
+        return document.Descendants(ns + "conditionalFormatting")
+            .Select(element => element.Attribute("sqref")!.Value)
+            .ToArray();
+    }
+
+    private static string[] ReadFirstColumn(Stream filled)
+    {
+        using var result = new XLWorkbook(filled);
+        var sheet = result.Worksheet(1);
+        return Enumerable.Range(1, sheet.LastRowUsed()!.RowNumber())
+            .Select(row => sheet.Cell(row, 1).GetString())
+            .ToArray();
+    }
+
     private async Task AssertRows(object people, bool useAsync, string[] templateRows, string[] expected)
     {
         using var template = new MemoryStream();
