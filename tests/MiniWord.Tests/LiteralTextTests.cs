@@ -5,7 +5,7 @@ using DocumentFormat.OpenXml.Validation;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Xunit;
 
-namespace MiniWord.Tests;
+namespace Apache.Luovell.Tests.Word;
 
 public class LiteralTextTests
 {
