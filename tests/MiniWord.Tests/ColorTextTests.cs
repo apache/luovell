@@ -5,8 +5,9 @@ using DocumentFormat.OpenXml.Wordprocessing;
 using Apache.Luovell;
 using Apache.Luovell.Common.Enums;
 using Xunit;
+using WordUnderline = DocumentFormat.OpenXml.Wordprocessing.UnderlineValues;
 
-namespace MiniWord.Tests;
+namespace Apache.Luovell.Tests.Word;
 
 public class ColorTextTests
 {
@@ -17,7 +18,7 @@ public class ColorTextTests
     {
         var template = WordTemplate.Create(new Paragraph(new Run(
             new RunProperties(new Bold(), new Color { Val = "123456" },
-                new FontSize { Val = "28" }, new Underline { Val = UnderlineValues.Single }),
+                new FontSize { Val = "28" }, new Underline { Val = WordUnderline.Single }),
             new Text("before:"), new Text("{{Value}}"), new Text(":after"))));
         var values = new[]
         {
@@ -43,7 +44,7 @@ public class ColorTextTests
             Assert.Single(run.Elements<RunProperties>());
             Assert.NotNull(run.RunProperties!.Bold);
             Assert.Equal("28", run.RunProperties.FontSize!.Val!.Value);
-            Assert.Equal(UnderlineValues.Single, run.RunProperties.Underline!.Val!.Value);
+            Assert.Equal(WordUnderline.Single, run.RunProperties.Underline!.Val!.Value);
         });
         Assert.Empty(new OpenXmlValidator().Validate(document));
     }
@@ -64,6 +65,24 @@ public class ColorTextTests
         var run = document.MainDocumentPart!.Document.Descendants<Run>().Single(r => r.InnerText == "plain");
         Assert.Equal("123456", run.RunProperties!.Color!.Val!.Value);
         Assert.Equal("abcdef", run.RunProperties.Shading!.Fill!.Value);
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+    }
+
+    [Fact]
+    public async Task NewColorsRespectExistingRunPropertyOrder()
+    {
+        var template = WordTemplate.Create(new Paragraph(new Run(
+            new RunProperties(new Bold(), new FontSize { Val = "24" }, new Languages { Val = "en-US" }),
+            new Text("{{Value}}"))));
+        var bytes = await WordTemplate.Render(template, new
+        {
+            Value = new MiniWordColorText { Text = "red", FontColor = "#ff0000", HighlightColor = "#ffff00" }
+        }, false);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var run = Assert.Single(document.MainDocumentPart!.Document.Descendants<Run>(), r => r.InnerText == "red");
+        Assert.Equal(new[] { "b", "color", "sz", "shd", "lang" },
+            run.RunProperties!.ChildElements.Select(element => element.LocalName));
         Assert.Empty(new OpenXmlValidator().Validate(document));
     }
 
