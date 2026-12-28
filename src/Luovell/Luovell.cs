@@ -14,6 +14,14 @@ namespace Apache.Luovell;
 /// </summary>
 public sealed class Luovell
 {
+    private static readonly string[] WordMainContentTypes =
+    [
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
+        "application/vnd.ms-word.document.macroEnabled.main+xml",
+        "application/vnd.ms-word.template.macroEnabledTemplate.main+xml"
+    ];
+
     public IEnumerable<T> Query<T>(
         string path,
         string? sheetName = null,
@@ -1573,7 +1581,11 @@ public sealed class Luovell
             var contentTypes = archive.GetEntry("[Content_Types].xml")
                 ?? throw new InvalidDataException("The template is missing [Content_Types].xml.");
             using var reader = new StreamReader(contentTypes.Open());
-            return reader.ReadToEnd().Contains("wordprocessingml", StringComparison.OrdinalIgnoreCase);
+            var contentTypeXml = reader.ReadToEnd();
+            return WordMainContentTypes.Any(
+                contentType => contentTypeXml.Contains(
+                    contentType,
+                    StringComparison.OrdinalIgnoreCase));
         }
         finally
         {

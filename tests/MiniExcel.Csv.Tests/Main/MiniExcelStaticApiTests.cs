@@ -1,5 +1,6 @@
 using Apache.Luovell.OpenXml.FluentMapping;
 using System.Reflection;
+using System.IO.Compression;
 
 namespace Apache.Luovell.Csv.Tests.Main;
 
@@ -319,6 +320,108 @@ public class MiniExcelStaticApiTests
 
         Assert.True(asyncOutput.Length > 0);
         Assert.Equal(100, asyncTemplate.Position);
+    }
+
+    [Fact]
+    public async Task LuovellInstanceDoesNotTreatEmbeddedWordContentAsWordTemplate()
+    {
+        var lv = new Luovell();
+        var template = AddEmbeddedWordContentType(
+            await File.ReadAllBytesAsync(PathHelper.GetFile("xlsx/TestBasicTemplate.xlsx")));
+        var value = new { Name = "Luovell" };
+
+        using var byteOutput = new MemoryStream();
+        lv.SaveAsByTemplate(byteOutput, template, value);
+        Assert.True(byteOutput.Length > 0);
+
+        using var streamOutput = new MemoryStream();
+        using var templateStream = new MemoryStream(template);
+        lv.SaveAsByTemplate(streamOutput, templateStream, value);
+        Assert.True(streamOutput.Length > 0);
+
+        using var asyncByteOutput = new MemoryStream();
+        await lv.SaveAsByTemplateAsync(asyncByteOutput, template, value);
+        Assert.True(asyncByteOutput.Length > 0);
+
+        using var asyncStreamOutput = new MemoryStream();
+        using var asyncTemplateStream = new MemoryStream(template);
+        await lv.SaveAsByTemplateAsync(asyncStreamOutput, asyncTemplateStream, value);
+        Assert.True(asyncStreamOutput.Length > 0);
+    }
+
+    [Fact]
+    public async Task LuovellInstanceRecognizesWordMainContentForStreamTemplates()
+    {
+        var templatePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.docx");
+
+        try
+        {
+            using (var document = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Create(
+                templatePath,
+                DocumentFormat.OpenXml.WordprocessingDocumentType.Document))
+            {
+                var mainPart = document.AddMainDocumentPart();
+                mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document(
+                    new DocumentFormat.OpenXml.Wordprocessing.Body(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                new DocumentFormat.OpenXml.Wordprocessing.Text("{{title}}")))));
+                mainPart.Document.Save();
+            }
+
+            var template = await File.ReadAllBytesAsync(templatePath);
+            var lv = new Luovell();
+            using var output = new MemoryStream();
+
+            lv.SaveAsByTemplate(
+                output,
+                template,
+                new Dictionary<string, object> { ["title"] = "Monthly report" });
+
+            Assert.True(output.Length > 0);
+            Assert.Throws<ArgumentException>(
+                () => lv.SaveAsByTemplate(
+                    new MemoryStream(),
+                    template,
+                    new object(),
+                    new OpenXmlConfiguration()));
+        }
+        finally
+        {
+            File.Delete(templatePath);
+        }
+    }
+
+    private static byte[] AddEmbeddedWordContentType(byte[] template)
+    {
+        using var source = new MemoryStream(template);
+        using var sourceArchive = new ZipArchive(source, ZipArchiveMode.Read);
+        using var result = new MemoryStream();
+
+        using (var resultArchive = new ZipArchive(result, ZipArchiveMode.Create, true))
+        {
+            foreach (var entry in sourceArchive.Entries)
+            {
+                var target = resultArchive.CreateEntry(entry.FullName);
+                if (entry.FullName == "[Content_Types].xml")
+                {
+                    using var reader = new StreamReader(entry.Open());
+                    var content = reader.ReadToEnd();
+                    content = content.Replace(
+                        "</Types>",
+                        """<Override PartName="/xl/embeddings/document.docx" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/></Types>""");
+                    using var writer = new StreamWriter(target.Open());
+                    writer.Write(content);
+                    continue;
+                }
+
+                using var entryStream = entry.Open();
+                using var targetStream = target.Open();
+                entryStream.CopyTo(targetStream);
+            }
+        }
+
+        return result.ToArray();
     }
 
     private sealed class TestRow
