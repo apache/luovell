@@ -2,7 +2,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 
-namespace MiniWord.Tests;
+namespace Apache.Luovell.Tests.Word;
 
 internal static class WordTemplate
 {

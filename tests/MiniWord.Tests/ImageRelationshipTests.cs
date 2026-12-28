@@ -6,7 +6,7 @@ using Apache.Luovell.Common.Enums;
 using Xunit;
 using A = DocumentFormat.OpenXml.Drawing;
 
-namespace MiniWord.Tests;
+namespace Apache.Luovell.Tests.Word;
 
 public class ImageRelationshipTests
 {
