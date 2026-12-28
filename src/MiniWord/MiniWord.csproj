@@ -39,6 +39,7 @@
 		<Reference Include="System.IO.Compression" />
 	</ItemGroup>
 	<ItemGroup>
+		<InternalsVisibleTo Include="MiniWord.Tests" />
 		<Compile Include="..\Compatibility\MiniWord\*.cs" Link="Compatibility\%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>

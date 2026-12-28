@@ -27,7 +27,7 @@ namespace Apache.Luovell
             Dictionary<string, object> data,
             CancellationToken token = default(CancellationToken))
         {
-            var package = MiniWordPackage.Open(template);
+            var package = MiniWordPackage.Open(template, token);
             var mainPart = package.GetMainDocumentPart();
             var parts = package.GetHeaderAndFooterParts(mainPart).ToList();
             parts.Add(mainPart);
@@ -44,8 +44,12 @@ namespace Apache.Luovell
                 package.UpdatePart(part);
             }
 
-            var result = package.Save();
-            await stream.WriteAsync(result, 0, result.Length, token).ConfigureAwait(false);
+            using (var output = new MemoryStream())
+            {
+                package.Save(output);
+                output.Position = 0;
+                await output.CopyToAsync(stream, 81920, token).ConfigureAwait(false);
+            }
         }
 
         private static void Generate(

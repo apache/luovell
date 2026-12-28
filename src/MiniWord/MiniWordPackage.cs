@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using System.Xml.Linq;
 
 namespace Apache.Luovell
 {
     internal sealed class MiniWordPackage
     {
+        private const long MaxTemplateEntryBytes = 64L * 1024 * 1024;
+        private const long MaxTemplateTotalBytes = 256L * 1024 * 1024;
+
         private static readonly XNamespace RelationshipsNamespace =
             "http://schemas.openxmlformats.org/package/2006/relationships";
 
@@ -28,9 +32,16 @@ namespace Apache.Luovell
                 .Max() + 1;
         }
 
-        internal static MiniWordPackage Open(byte[] template)
+        internal static MiniWordPackage Open(
+            byte[] template,
+            CancellationToken cancellationToken = default(CancellationToken),
+            long maxEntryBytes = MaxTemplateEntryBytes,
+            long maxTotalBytes = MaxTemplateTotalBytes)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var parts = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            var copyBuffer = new byte[81920];
+            long totalBytes = 0;
 
             using (var stream = new MemoryStream(template))
             using (var archive = new ZipArchive(stream, ZipArchiveMode.Read, true))
@@ -40,7 +51,33 @@ namespace Apache.Luovell
                     using (var entryStream = entry.Open())
                     using (var buffer = new MemoryStream())
                     {
-                        entryStream.CopyTo(buffer);
+                        long entryBytes = 0;
+                        while (true)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var bytesRead = entryStream.Read(copyBuffer, 0, copyBuffer.Length);
+                            if (bytesRead == 0)
+                            {
+                                break;
+                            }
+
+                            if (bytesRead > maxEntryBytes - entryBytes)
+                            {
+                                throw new InvalidDataException(
+                                    $"DOCX template entry '{entry.FullName}' exceeds the uncompressed entry limit of {maxEntryBytes} bytes.");
+                            }
+
+                            if (bytesRead > maxTotalBytes - totalBytes)
+                            {
+                                throw new InvalidDataException(
+                                    $"DOCX template exceeds the total uncompressed limit of {maxTotalBytes} bytes while reading '{entry.FullName}'.");
+                            }
+
+                            buffer.Write(copyBuffer, 0, bytesRead);
+                            entryBytes += bytesRead;
+                            totalBytes += bytesRead;
+                        }
+
                         parts[NormalizePath(entry.FullName)] = buffer.ToArray();
                     }
                 }
@@ -131,23 +168,18 @@ namespace Apache.Luovell
                    1;
         }
 
-        internal byte[] Save()
+        internal void Save(Stream output)
         {
-            using (var output = new MemoryStream())
+            using (var archive = new ZipArchive(output, ZipArchiveMode.Create, true))
             {
-                using (var archive = new ZipArchive(output, ZipArchiveMode.Create, true))
+                foreach (var part in _parts.OrderBy(x => x.Key, StringComparer.Ordinal))
                 {
-                    foreach (var part in _parts.OrderBy(x => x.Key, StringComparer.Ordinal))
+                    var entry = archive.CreateEntry(part.Key, CompressionLevel.Optimal);
+                    using (var stream = entry.Open())
                     {
-                        var entry = archive.CreateEntry(part.Key, CompressionLevel.Optimal);
-                        using (var stream = entry.Open())
-                        {
-                            stream.Write(part.Value, 0, part.Value.Length);
-                        }
+                        stream.Write(part.Value, 0, part.Value.Length);
                     }
                 }
-
-                return output.ToArray();
             }
         }
 

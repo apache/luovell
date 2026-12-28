@@ -13,6 +13,63 @@ namespace MiniWord.Tests;
 
 public sealed class MiniWordTemplateTests
 {
+    [Theory]
+    [InlineData(99_999, false)]
+    [InlineData(100_000, false)]
+    [InlineData(100_001, true)]
+    public void TemplateRejectsEntriesAboveTheUncompressedLimit(int size, bool exceedsLimit)
+    {
+        var template = CreateZipTemplate(size);
+
+        if (exceedsLimit)
+        {
+            var error = Assert.Throws<InvalidDataException>(() =>
+                MiniWordPackage.Open(template, maxEntryBytes: 100_000, maxTotalBytes: 200_000));
+            Assert.Contains("part0.xml", error.Message);
+            Assert.Contains("uncompressed entry limit of 100000 bytes", error.Message);
+        }
+        else
+        {
+            MiniWordPackage.Open(template, maxEntryBytes: 100_000, maxTotalBytes: 200_000);
+        }
+    }
+
+    [Theory]
+    [InlineData(39_999, false)]
+    [InlineData(40_000, false)]
+    [InlineData(40_001, true)]
+    public void TemplateRejectsCombinedEntriesAboveTheUncompressedLimit(int secondSize, bool exceedsLimit)
+    {
+        var template = CreateZipTemplate(60_000, secondSize);
+
+        if (exceedsLimit)
+        {
+            var error = Assert.Throws<InvalidDataException>(() =>
+                MiniWordPackage.Open(template, maxEntryBytes: 70_000, maxTotalBytes: 100_000));
+            Assert.Contains("part1.xml", error.Message);
+            Assert.Contains("total uncompressed limit of 100000 bytes", error.Message);
+        }
+        else
+        {
+            MiniWordPackage.Open(template, maxEntryBytes: 70_000, maxTotalBytes: 100_000);
+        }
+    }
+
+    private static byte[] CreateZipTemplate(params int[] sizes)
+    {
+        using var buffer = new MemoryStream();
+        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            for (var index = 0; index < sizes.Length; index++)
+            {
+                using var stream = archive.CreateEntry($"part{index}.xml").Open();
+                stream.Write(new byte[sizes[index]]);
+            }
+        }
+
+        return buffer.ToArray();
+    }
+
     [Fact]
     public void AssemblyDoesNotReferenceOpenXmlSdk()
     {
