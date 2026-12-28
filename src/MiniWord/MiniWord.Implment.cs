@@ -892,6 +892,8 @@ namespace Apache.Luovell
 
                 if (!string.IsNullOrEmpty(value.HighlightColor))
                 {
+                    // Highlighting takes precedence over shading in WordprocessingML.
+                    properties.Element(wordNamespace + "highlight")?.Remove();
                     SetRunProperty(properties, new XElement(
                         wordNamespace + "shd",
                         new XAttribute(wordNamespace + "val", "clear"),

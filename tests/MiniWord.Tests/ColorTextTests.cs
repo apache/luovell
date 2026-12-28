@@ -52,6 +52,37 @@ public class ColorTextTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task OnlyExplicitHighlightColorOverridesTemplateHighlighting(bool useAsync)
+    {
+        var template = WordTemplate.Create(new Paragraph(new Run(
+            new RunProperties(new Highlight { Val = HighlightColorValues.Yellow },
+                new Shading { Val = ShadingPatternValues.Clear, Fill = "abcdef" }),
+            new Text("{{Value}}"))));
+        var values = new[]
+        {
+            new MiniWordColorText { Text = "explicit", HighlightColor = "#00ffff" },
+            new MiniWordColorText { Text = "inherited" },
+            new MiniWordColorText { Text = "empty", HighlightColor = string.Empty }
+        };
+        var bytes = await WordTemplate.Render(template, new { Value = values }, useAsync);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var runs = document.MainDocumentPart!.Document.Body!.Descendants<Run>()
+            .Where(r => r.InnerText.Length > 0).ToArray();
+        Assert.Equal(values.Select(v => v.Text), runs.Select(r => r.InnerText));
+        Assert.Equal("00ffff", runs[0].RunProperties!.Shading!.Fill!.Value);
+        Assert.Null(runs[0].RunProperties!.Highlight);
+        Assert.All(runs.Skip(1), run =>
+        {
+            Assert.Equal(HighlightColorValues.Yellow, run.RunProperties!.Highlight!.Val!.Value);
+            Assert.Equal("abcdef", run.RunProperties.Shading!.Fill!.Value);
+        });
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task UnspecifiedColorsKeepExistingStylesAndDoNotWriteInvalidAttributes(bool useAsync)
     {
         var template = WordTemplate.Create(new Paragraph(new Run(
