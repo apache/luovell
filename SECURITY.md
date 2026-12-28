@@ -1,23 +1,33 @@
-# Security policy
+# Security Policy
 
-## Report a vulnerability
+## Supported Versions
 
-Please keep suspected vulnerabilities private. Do not post details in public
-issues, pull requests, or discussions.
+Please check whether the issue affects the latest commit on `master`.
+If you found it in a released version, include the version number and
+indicate whether you could reproduce it on `master`.
 
-For this repository, open the [Security tab](https://github.com/tonyqus/luovell/security)
-and select **Report a vulnerability** if available. If the option is missing
-or the issue affects Apache Luovell upstream, email <security@apache.org>
-with **Apache Luovell** in the subject line.
+## Reporting a Vulnerability
 
-## What to include
+Please report suspected vulnerabilities privately. Do not share details in
+public issues, pull requests, or discussions.
 
-- The affected component and version or commit.
-- The potential impact and any configuration needed to trigger the issue.
-- Steps to reproduce the problem, ideally with a minimal example using synthetic data.
+When private reporting is enabled, you can submit a
+[Security Advisory on GitHub](https://github.com/tonyqus/luovell/security/advisories/new)
+to the maintainers of this repository. If the form is unavailable or the issue
+affects Apache Luovell upstream, email <security@apache.org> with
+**Apache Luovell** in the subject line.
 
-Remove credentials, personal information, and confidential data from examples
-and logs. Please coordinate public disclosure with the maintainers.
+## Requirements for a Valid Report
 
-See the [Apache security reporting guidelines](https://www.apache.org/security/)
-for more information.
+- Identify the affected component, version or commit, and relevant configuration.
+- Provide a working, end-to-end example with instructions to reproduce the
+  issue on `master`.
+- Demonstrate the issue in a realistic usage scenario. Remove credentials,
+  personal information, and confidential data from all examples.
+- Explain which security boundary the issue violates, what access an attacker
+  needs, and what the attacker can do as a result.
+
+Maintainers review reports as time permits and cannot guarantee a fixed
+timeline for a resolution. Please agree on a disclosure date with the
+maintainers before publishing details. For upstream reports, follow the
+[Apache security reporting guidelines](https://www.apache.org/security/).
