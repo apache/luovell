@@ -13,21 +13,6 @@ namespace Apache.Luovell
 
     public static partial class MiniWord
     {
-        private static readonly XNamespace WordNamespace =
-            "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-
-        private static readonly XNamespace RelationshipNamespace =
-            "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-
-        private static readonly XNamespace DrawingNamespace =
-            "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
-
-        private static readonly XNamespace DrawingMainNamespace =
-            "http://schemas.openxmlformats.org/drawingml/2006/main";
-
-        private static readonly XNamespace PictureNamespace =
-            "http://schemas.openxmlformats.org/drawingml/2006/picture";
-
         private static void SaveAsByTemplateImpl(
             Stream stream,
             byte[] template,
@@ -72,7 +57,7 @@ namespace Apache.Luovell
             AvoidSplitTagText(xmlElement);
             ReplaceForeachStatements(xmlElement, package, part, tags);
 
-            var tables = xmlElement.Descendants(WordNamespace + "tbl")
+            var tables = xmlElement.Descendants(part.WordNamespace + "tbl")
                 .Where(x => GetInnerText(x).Contains("{{"))
                 .ToArray();
 
@@ -91,7 +76,7 @@ namespace Apache.Luovell
             MiniWordPart part,
             Dictionary<string, object> tags)
         {
-            var rows = table.Descendants(WordNamespace + "tr").ToArray();
+            var rows = table.Descendants(part.WordNamespace + "tr").ToArray();
 
             foreach (var row in rows)
             {
@@ -167,7 +152,7 @@ namespace Apache.Luovell
                         ReplaceIfStatements(newRow, tags: valuesByKey);
                         ReplaceText(newRow, package, part, valuesByKey);
 
-                        if (table.Descendants(WordNamespace + "tr").Contains(row))
+                        if (table.Descendants(part.WordNamespace + "tr").Contains(row))
                         {
                             row.AddBeforeSelf(newRow);
                         }
@@ -234,44 +219,92 @@ namespace Apache.Luovell
 
         private static void AvoidSplitTagText(XElement xmlElement)
         {
-            foreach (var paragraph in xmlElement.Descendants(WordNamespace + "p"))
+            var wordNamespace = xmlElement.Name.Namespace;
+            foreach (var paragraph in xmlElement.Descendants(wordNamespace + "p"))
             {
-                var texts = paragraph.Descendants(WordNamespace + "t").ToList();
+                var texts = paragraph.Descendants(wordNamespace + "t").ToList();
                 if (texts.Count < 2)
                 {
                     continue;
                 }
 
-                var combined = string.Concat(texts.Select(x => x.Value));
-                if (!Regex.IsMatch(combined, @"{{.*?}}"))
+                while (true)
                 {
-                    continue;
-                }
-
-                var boundaries = new List<int> { 0 };
-                foreach (var text in texts)
-                {
-                    boundaries.Add(boundaries[boundaries.Count - 1] + text.Value.Length);
-                }
-
-                var hasSplitTag = Regex.Matches(combined, @"{{.*?}}")
-                    .Cast<Match>()
-                    .Any(match =>
+                    var combined = string.Concat(texts.Select(x => x.Value));
+                    var boundaries = new List<int> { 0 };
+                    foreach (var text in texts)
                     {
-                        var start = boundaries.FindIndex(x => x > match.Index) - 1;
-                        var end = boundaries.FindIndex(x => x >= match.Index + match.Length) - 1;
-                        return start >= 0 && end >= 0 && start != end;
-                    });
+                        boundaries.Add(boundaries[boundaries.Count - 1] + text.Value.Length);
+                    }
 
-                if (!hasSplitTag)
-                {
-                    continue;
-                }
+                    var blockTags = Regex.Matches(
+                            combined,
+                            @"{{foreach.*?endforeach}}|{{if\(.*?endif}}",
+                            RegexOptions.Singleline)
+                        .Cast<Match>()
+                        .ToArray();
+                    var valueTags = Regex.Matches(
+                            combined,
+                            @"{{(?!if(?:\(|$)|foreach)[^{}]*}}")
+                        .Cast<Match>()
+                        .Where(tag => !blockTags.Any(block =>
+                            tag.Index >= block.Index &&
+                            tag.Index + tag.Length <= block.Index + block.Length))
+                        .ToArray();
+                    var splitTag = blockTags.Concat(valueTags)
+                        .OrderBy(tag => tag.Index)
+                        .Select(match =>
+                        {
+                            var startIndex = -1;
+                            var endIndex = -1;
+                            for (var index = 0; index < texts.Count; index++)
+                            {
+                                if (startIndex < 0 &&
+                                    match.Index < boundaries[index + 1])
+                                {
+                                    startIndex = index;
+                                }
 
-                texts[0].Value = combined;
-                foreach (var text in texts.Skip(1))
-                {
-                    text.Value = string.Empty;
+                                if (match.Index + match.Length <= boundaries[index + 1])
+                                {
+                                    endIndex = index;
+                                    break;
+                                }
+                            }
+
+                            return new
+                            {
+                                Match = match,
+                                StartIndex = startIndex,
+                                EndIndex = endIndex
+                            };
+                        })
+                        .LastOrDefault(tag =>
+                            tag.StartIndex >= 0 &&
+                            tag.EndIndex > tag.StartIndex);
+
+                    if (splitTag == null)
+                    {
+                        break;
+                    }
+
+                    var startLocal =
+                        splitTag.Match.Index - boundaries[splitTag.StartIndex];
+                    var endLocal =
+                        splitTag.Match.Index + splitTag.Match.Length -
+                        boundaries[splitTag.EndIndex];
+                    texts[splitTag.StartIndex].Value =
+                        texts[splitTag.StartIndex].Value.Substring(0, startLocal) +
+                        splitTag.Match.Value;
+                    texts[splitTag.EndIndex].Value =
+                        texts[splitTag.EndIndex].Value.Substring(endLocal);
+
+                    for (var index = splitTag.StartIndex + 1;
+                         index < splitTag.EndIndex;
+                         index++)
+                    {
+                        texts[index].Value = string.Empty;
+                    }
                 }
             }
         }
@@ -383,7 +416,7 @@ namespace Apache.Luovell
             Dictionary<string, object> tags)
         {
             foreach (var paragraph in xmlElement
-                         .Descendants(WordNamespace + "p")
+                         .Descendants(part.WordNamespace + "p")
                          .ToArray())
             {
                 ReplaceTextParagraph(paragraph, package, part, tags);
@@ -396,10 +429,11 @@ namespace Apache.Luovell
             MiniWordPart part,
             Dictionary<string, object> tags)
         {
-            var runs = paragraph.Descendants(WordNamespace + "r").ToArray();
+            var wordNamespace = part.WordNamespace;
+            var runs = paragraph.Descendants(wordNamespace + "r").ToArray();
             foreach (var run in runs)
             {
-                var texts = run.Descendants(WordNamespace + "t").ToArray();
+                var texts = run.Descendants(wordNamespace + "t").ToArray();
                 foreach (var text in texts)
                 {
                     foreach (var tag in tags)
@@ -458,7 +492,7 @@ namespace Apache.Luovell
                 {
                     if (!first)
                     {
-                        run.Add(new XElement(WordNamespace + "br"));
+                        run.Add(new XElement(part.WordNamespace + "br"));
                     }
 
                     var clone = new XElement(text);
@@ -472,7 +506,7 @@ namespace Apache.Luovell
             }
             else if (value is List<MiniWordForeach> foreachValues)
             {
-                var generated = new XElement(WordNamespace + "t");
+                var generated = new XElement(part.WordNamespace + "t");
                 text.Value = text.Value
                     .Replace("{{foreach", "")
                     .Replace("endforeach}}", "");
@@ -524,7 +558,7 @@ namespace Apache.Luovell
                     AddPicture(package, part, run, picture);
                 }
 
-                run.Add(new XElement(WordNamespace + "t", " "));
+                run.Add(new XElement(part.WordNamespace + "t", " "));
                 text.Remove();
             }
             else if (value is MiniWordPicture)
@@ -557,7 +591,7 @@ namespace Apache.Luovell
             {
                 if (!first)
                 {
-                    run.Add(new XElement(WordNamespace + "br"));
+                    run.Add(new XElement(text.Name.Namespace + "br"));
                 }
 
                 var clone = new XElement(text);
@@ -581,9 +615,9 @@ namespace Apache.Luovell
 
             while (between != null && between.Count > 0)
             {
-                var begin = xmlElement.Descendants(WordNamespace + "p")
+                var begin = xmlElement.Descendants(part.WordNamespace + "p")
                     .FirstOrDefault(x => GetInnerText(x).Contains(beginKey));
-                var end = xmlElement.Descendants(WordNamespace + "p")
+                var end = xmlElement.Descendants(part.WordNamespace + "p")
                     .FirstOrDefault(x => GetInnerText(x).Contains(endKey));
                 var match = Regex.Match(
                     GetInnerText(begin),
@@ -610,11 +644,11 @@ namespace Apache.Luovell
                         var values = source[index].ToDictionary();
                         foreach (var element in current)
                         {
-                            if (element.Name == WordNamespace + "tbl")
+                            if (element.Name == part.WordNamespace + "tbl")
                             {
                                 GenerateTable(element, package, part, values);
                             }
-                            else if (element.Name == WordNamespace + "p")
+                            else if (element.Name == part.WordNamespace + "p")
                             {
                                 ReplaceTextParagraph(element, package, part, values);
                             }
@@ -653,20 +687,21 @@ namespace Apache.Luovell
             string endKey,
             bool copy)
         {
-            var begin = source.Descendants(WordNamespace + "p")
+            var wordNamespace = source.Name.Namespace;
+            var begin = source.Descendants(wordNamespace + "p")
                 .FirstOrDefault(x => GetInnerText(x).Contains(beginKey));
-            var beginIndex = source.Elements().ToList().IndexOf(begin);
+            var container = begin?.Parent;
 
-            if (beginIndex < 0)
+            if (container == null)
             {
                 return null;
             }
 
             var result = new List<XElement>();
-            foreach (var element in source.Elements().Skip(beginIndex + 1))
+            foreach (var element in begin.ElementsAfterSelf())
             {
                 result.Add(copy ? new XElement(element) : element);
-                if (element.Name == WordNamespace + "p" &&
+                if (element.Name == wordNamespace + "p" &&
                     GetInnerText(element).Contains(endKey))
                 {
                     result.RemoveAt(result.Count - 1);
@@ -682,8 +717,12 @@ namespace Apache.Luovell
             List<XElement> elements,
             Dictionary<string, object> tags)
         {
+            var wordNamespace = elements
+                .Select(x => x.Name.Namespace)
+                .FirstOrDefault(x => x != XNamespace.None) ??
+                root.Name.Namespace;
             var paragraphs = elements
-                .Where(x => x.Name == WordNamespace + "p")
+                .Where(x => x.Name == wordNamespace + "p")
                 .ToList();
 
             while (paragraphs.Any(x => GetInnerText(x).Contains("@if")))
@@ -782,31 +821,31 @@ namespace Apache.Luovell
             {
                 var relationshipId = package.AddHyperlink(part, link.Url);
                 var hyperlink = new XElement(
-                    WordNamespace + "hyperlink",
-                    new XAttribute(WordNamespace + "tgtFrame", link.GetTargetFrame()),
-                    new XAttribute(RelationshipNamespace + "id", relationshipId),
-                    new XAttribute(WordNamespace + "docLocation", link.Url),
+                    part.WordNamespace + "hyperlink",
+                    new XAttribute(part.WordNamespace + "tgtFrame", link.GetTargetFrame()),
+                    new XAttribute(part.OfficeRelationshipNamespace + "id", relationshipId),
+                    new XAttribute(part.WordNamespace + "docLocation", link.Url),
                     new XElement(
-                        WordNamespace + "r",
+                        part.WordNamespace + "r",
                         new XElement(
-                            WordNamespace + "rPr",
+                            part.WordNamespace + "rPr",
                             new XElement(
-                                WordNamespace + "rStyle",
-                                new XAttribute(WordNamespace + "val", "Hyperlink")),
+                                part.WordNamespace + "rStyle",
+                                new XAttribute(part.WordNamespace + "val", "Hyperlink")),
                             new XElement(
-                                WordNamespace + "color",
+                                part.WordNamespace + "color",
                                 new XAttribute(
-                                    WordNamespace + "val",
+                                    part.WordNamespace + "val",
                                     "0000ff"),
                                 new XAttribute(
-                                    WordNamespace + "themeColor",
+                                    part.WordNamespace + "themeColor",
                                     "hyperlink")),
                             new XElement(
-                                WordNamespace + "u",
+                                part.WordNamespace + "u",
                                 new XAttribute(
-                                    WordNamespace + "val",
+                                    part.WordNamespace + "val",
                                     GetUnderlineValue(link.UnderLineValue)))),
-                        new XElement(WordNamespace + "t", link.Text)));
+                        new XElement(part.WordNamespace + "t", link.Text)));
 
                 insertionPoint.AddAfterSelf(hyperlink);
                 insertionPoint = hyperlink;
@@ -818,34 +857,35 @@ namespace Apache.Luovell
             MiniWordColorText[] values)
         {
             var insertionPoint = run;
+            var wordNamespace = run.Name.Namespace;
             foreach (var value in values)
             {
-                var properties = new XElement(WordNamespace + "rPr");
+                var properties = new XElement(wordNamespace + "rPr");
                 if (!string.IsNullOrEmpty(value.FontColor))
                 {
                     properties.Add(new XElement(
-                        WordNamespace + "color",
+                        wordNamespace + "color",
                         new XAttribute(
-                            WordNamespace + "val",
+                            wordNamespace + "val",
                             value.FontColor.Replace("#", ""))));
                 }
 
                 if (!string.IsNullOrEmpty(value.HighlightColor))
                 {
                     properties.Add(new XElement(
-                        WordNamespace + "shd",
+                        wordNamespace + "shd",
                         new XAttribute(
-                            WordNamespace + "val",
+                            wordNamespace + "val",
                             "clear"),
                         new XAttribute(
-                            WordNamespace + "fill",
+                            wordNamespace + "fill",
                             value.HighlightColor.Replace("#", ""))));
                 }
 
                 var newRun = new XElement(
-                    WordNamespace + "r",
+                    wordNamespace + "r",
                     properties,
-                    new XElement(WordNamespace + "t", value.Text));
+                    new XElement(wordNamespace + "t", value.Text));
                 insertionPoint.AddAfterSelf(newRun);
                 insertionPoint = newRun;
             }
@@ -887,30 +927,30 @@ namespace Apache.Luovell
             MiniWordPicture picture)
         {
             run.Add(new XElement(
-                WordNamespace + "drawing",
+                part.WordNamespace + "drawing",
                 new XElement(
-                    DrawingNamespace + "inline",
+                    part.DrawingNamespace + "inline",
                     new XAttribute("distT", "0"),
                     new XAttribute("distB", "0"),
                     new XAttribute("distL", "0"),
                     new XAttribute("distR", "0"),
                     new XElement(
-                        DrawingNamespace + "extent",
+                        part.DrawingNamespace + "extent",
                         new XAttribute("cx", picture.Cx),
                         new XAttribute("cy", picture.Cy)),
                     new XElement(
-                        DrawingNamespace + "effectExtent",
+                        part.DrawingNamespace + "effectExtent",
                         new XAttribute("l", "0"),
                         new XAttribute("t", "0"),
                         new XAttribute("r", "0"),
                         new XAttribute("b", "0")),
                     CreateDrawingProperties(package, part, picture),
                     new XElement(
-                        DrawingNamespace + "cNvGraphicFramePr",
+                        part.DrawingNamespace + "cNvGraphicFramePr",
                         new XElement(
-                            DrawingMainNamespace + "graphicFrameLocks",
+                            part.DrawingMainNamespace + "graphicFrameLocks",
                             new XAttribute("noChangeAspect", "1"))),
-                    CreateGraphic(relationshipId, picture))));
+                    CreateGraphic(part, relationshipId, picture))));
         }
 
         private static void AddPictureAnchor(
@@ -921,9 +961,9 @@ namespace Apache.Luovell
             MiniWordPicture picture)
         {
             run.Add(new XElement(
-                WordNamespace + "drawing",
+                part.WordNamespace + "drawing",
                 new XElement(
-                    DrawingNamespace + "anchor",
+                    part.DrawingNamespace + "anchor",
                     new XAttribute("distT", "0"),
                     new XAttribute("distB", "0"),
                     new XAttribute("distL", "114300"),
@@ -935,35 +975,35 @@ namespace Apache.Luovell
                     new XAttribute("layoutInCell", "1"),
                     new XAttribute("allowOverlap", picture.AllowOverlap ? "1" : "0"),
                     new XElement(
-                        DrawingNamespace + "simplePos",
+                        part.DrawingNamespace + "simplePos",
                         new XAttribute("x", "0"),
                         new XAttribute("y", "0")),
                     new XElement(
-                        DrawingNamespace + "positionH",
+                        part.DrawingNamespace + "positionH",
                         new XAttribute("relativeFrom", "column"),
                         new XElement(
-                            DrawingNamespace + "posOffset",
+                            part.DrawingNamespace + "posOffset",
                             picture.HorizontalPositionOffset * 9525)),
                     new XElement(
-                        DrawingNamespace + "positionV",
+                        part.DrawingNamespace + "positionV",
                         new XAttribute("relativeFrom", "paragraph"),
                         new XElement(
-                            DrawingNamespace + "posOffset",
+                            part.DrawingNamespace + "posOffset",
                             picture.VerticalPositionOffset * 9525)),
                     new XElement(
-                        DrawingNamespace + "extent",
+                        part.DrawingNamespace + "extent",
                         new XAttribute("cx", picture.Cx),
                         new XAttribute("cy", picture.Cy)),
                     new XElement(
-                        DrawingNamespace + "effectExtent",
+                        part.DrawingNamespace + "effectExtent",
                         new XAttribute("l", "0"),
                         new XAttribute("t", "0"),
                         new XAttribute("r", "0"),
                         new XAttribute("b", "0")),
-                    new XElement(DrawingNamespace + "wrapNone"),
+                    new XElement(part.DrawingNamespace + "wrapNone"),
                     CreateDrawingProperties(package, part, picture),
-                    new XElement(DrawingNamespace + "cNvGraphicFramePr"),
-                    CreateGraphic(relationshipId, picture))));
+                    new XElement(part.DrawingNamespace + "cNvGraphicFramePr"),
+                    CreateGraphic(part, relationshipId, picture))));
         }
 
         private static XElement CreateDrawingProperties(
@@ -972,66 +1012,67 @@ namespace Apache.Luovell
             MiniWordPicture picture)
         {
             return new XElement(
-                DrawingNamespace + "docPr",
+                part.DrawingNamespace + "docPr",
                 new XAttribute("id", package.GetNextDrawingId(part)),
                 new XAttribute("name", "Picture " + Guid.NewGuid().ToString("N")));
         }
 
         private static XElement CreateGraphic(
+            MiniWordPart part,
             string relationshipId,
             MiniWordPicture picture)
         {
             return new XElement(
-                DrawingMainNamespace + "graphic",
+                part.DrawingMainNamespace + "graphic",
                 new XElement(
-                    DrawingMainNamespace + "graphicData",
+                    part.DrawingMainNamespace + "graphicData",
                     new XAttribute(
                         "uri",
-                        "http://schemas.openxmlformats.org/drawingml/2006/picture"),
+                        part.PictureNamespace.ToString()),
                     new XElement(
-                        PictureNamespace + "pic",
+                        part.PictureNamespace + "pic",
                         new XElement(
-                            PictureNamespace + "nvPicPr",
+                            part.PictureNamespace + "nvPicPr",
                             new XElement(
-                                PictureNamespace + "cNvPr",
+                                part.PictureNamespace + "cNvPr",
                                 new XAttribute("id", "0"),
                                 new XAttribute(
                                     "name",
                                     "Image " + Guid.NewGuid().ToString("N") + "." +
                                     picture.Extension)),
-                            new XElement(PictureNamespace + "cNvPicPr")),
+                            new XElement(part.PictureNamespace + "cNvPicPr")),
                         new XElement(
-                            PictureNamespace + "blipFill",
+                            part.PictureNamespace + "blipFill",
                             new XElement(
-                                DrawingMainNamespace + "blip",
+                                part.DrawingMainNamespace + "blip",
                                 new XAttribute(
-                                    RelationshipNamespace + "embed",
+                                    part.OfficeRelationshipNamespace + "embed",
                                     relationshipId),
                                 new XAttribute("cstate", "print")),
                             new XElement(
-                                DrawingMainNamespace + "stretch",
-                                new XElement(DrawingMainNamespace + "fillRect"))),
+                                part.DrawingMainNamespace + "stretch",
+                                new XElement(part.DrawingMainNamespace + "fillRect"))),
                         new XElement(
-                            PictureNamespace + "spPr",
+                            part.PictureNamespace + "spPr",
                             new XElement(
-                                DrawingMainNamespace + "xfrm",
+                                part.DrawingMainNamespace + "xfrm",
                                 new XElement(
-                                    DrawingMainNamespace + "off",
+                                    part.DrawingMainNamespace + "off",
                                     new XAttribute("x", "0"),
                                     new XAttribute("y", "0")),
                                 new XElement(
-                                    DrawingMainNamespace + "ext",
+                                    part.DrawingMainNamespace + "ext",
                                     new XAttribute("cx", picture.Cx),
                                     new XAttribute("cy", picture.Cy))),
                             new XElement(
-                                DrawingMainNamespace + "prstGeom",
+                                part.DrawingMainNamespace + "prstGeom",
                                 new XAttribute("prst", "rect"),
-                                new XElement(DrawingMainNamespace + "avLst"))))));
+                                new XElement(part.DrawingMainNamespace + "avLst"))))));
         }
 
         private static string GetInnerText(XElement element)
         {
-            return string.Concat(element.DescendantsAndSelf(WordNamespace + "t")
+            return string.Concat(element.DescendantsAndSelf(element.Name.Namespace + "t")
                 .Select(x => x.Value));
         }
 

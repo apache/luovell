@@ -1,4 +1,4 @@
-﻿using Apache.Luovell;
+using Apache.Luovell;
 using MiniWordEngine = Apache.Luovell.MiniWord;
 using System;
 using System.Collections.Generic;
@@ -629,8 +629,8 @@ ever since the 1500s, when an unknown printer took.
             //Console.WriteLine(path);
             var xml = Helpers.GetZipFileContent(path, "word/document.xml");
             Assert.DoesNotContain("Jack Demo APP Account Data", xml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", xml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", xml);
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(xml));
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(xml));
             Assert.Contains("<w:hyperlink w:tgtFrame=\"_blank\"", xml);
         }
 
@@ -661,8 +661,8 @@ ever since the 1500s, when an unknown printer took.
             //Console.WriteLine(path);
             var docXml = Helpers.GetZipFileContent(path, "word/document.xml");
             Assert.DoesNotContain("Jack Demo APP Account Data", docXml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", docXml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", docXml);
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(docXml));
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(docXml));
             Assert.Contains("<w:hyperlink w:tgtFrame=\"_blank\"", docXml);
 
             var relsXml = Helpers.GetZipFileContent(path, "word/_rels/document.xml.rels");
@@ -697,8 +697,8 @@ ever since the 1500s, when an unknown printer took.
 
             var docXml = Helpers.GetZipFileContent(path, "word/document.xml");
             Assert.DoesNotContain("Jack Demo APP Account Data", docXml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", docXml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", docXml);
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(docXml));
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(docXml));
             Assert.Contains("<w:hyperlink w:tgtFrame=\"_blank\"", docXml);
 
             var relsXml = Helpers.GetZipFileContent(path, "word/_rels/document.xml.rels");
@@ -733,8 +733,8 @@ ever since the 1500s, when an unknown printer took.
 
             var docXml = Helpers.GetZipFileContent(path, "word/document.xml");
             Assert.DoesNotContain("Jack Demo APP Account Data", docXml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", docXml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", docXml);
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(docXml));
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(docXml));
             Assert.Contains("<w:hyperlink w:tgtFrame=\"_blank\"", docXml);
 
             var relsXml = Helpers.GetZipFileContent(path, "word/_rels/document.xml.rels");
@@ -767,7 +767,7 @@ ever since the 1500s, when an unknown printer took.
             //Console.WriteLine(path);
             var xml = Helpers.GetZipFileContent(path, "word/document.xml");
             Assert.DoesNotContain("Jack Demo APP Account Data", xml);
-            Assert.Contains("MiniSofteware Demo APP Account Data", xml);
+            Assert.Contains("MiniSofteware Demo APP Account Data", Helpers.GetXmlText(xml));
             Assert.Contains("<w:hyperlink w:tgtFrame=\"_blank\"", xml);
         }
 

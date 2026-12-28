@@ -15,9 +15,6 @@ namespace Apache.Luovell
         private static readonly XNamespace ContentTypesNamespace =
             "http://schemas.openxmlformats.org/package/2006/content-types";
 
-        private static readonly XNamespace DrawingNamespace =
-            "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
-
         private readonly Dictionary<string, byte[]> _parts;
         private int _nextImageNumber;
 
@@ -57,10 +54,9 @@ namespace Apache.Luovell
             var rootRelationships = GetRelationships("_rels/.rels");
             var relationship = rootRelationships.Root?
                 .Elements(RelationshipsNamespace + "Relationship")
-                .FirstOrDefault(x => string.Equals(
-                    (string)x.Attribute("Type"),
-                    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
-                    StringComparison.Ordinal));
+                .FirstOrDefault(x =>
+                    ((string)x.Attribute("Type"))?
+                    .EndsWith("/officeDocument", StringComparison.Ordinal) == true);
 
             if (relationship == null)
             {
@@ -110,7 +106,7 @@ namespace Apache.Luovell
             AddContentType(extension, GetImageContentType(extension));
             return AddRelationship(
                 part,
-                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+                part.OfficeRelationshipNamespace.ToString() + "/image",
                 ResolveRelationshipTarget(GetDirectory(part.Path), path),
                 false);
         }
@@ -119,7 +115,7 @@ namespace Apache.Luovell
         {
             return AddRelationship(
                 part,
-                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                part.OfficeRelationshipNamespace.ToString() + "/hyperlink",
                 url,
                 true);
         }
@@ -127,7 +123,8 @@ namespace Apache.Luovell
         internal long GetNextDrawingId(MiniWordPart part)
         {
             return part.Document
-                       .Descendants(DrawingNamespace + "docPr")
+                       .Descendants()
+                       .Where(x => x.Name.LocalName == "docPr")
                        .Select(x => (long?)x.Attribute("id"))
                        .DefaultIfEmpty()
                        .Max() + 1 ??
@@ -446,15 +443,39 @@ namespace Apache.Luovell
 
     internal sealed class MiniWordPart
     {
+        private static readonly XNamespace StrictWordNamespace =
+            "http://purl.oclc.org/ooxml/wordprocessingml/main";
+
         internal MiniWordPart(string path, XDocument document)
         {
             Path = path;
             Document = document;
+            WordNamespace = document.Root?.Name.Namespace ??
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            IsStrict = WordNamespace == StrictWordNamespace;
         }
 
         internal string Path { get; }
         internal XDocument Document { get; }
         internal string RelationshipsPath { get; set; }
         internal XDocument Relationships { get; set; }
+        internal XNamespace WordNamespace { get; }
+        internal bool IsStrict { get; }
+        internal XNamespace OfficeRelationshipNamespace =>
+            IsStrict
+                ? "http://purl.oclc.org/ooxml/officeDocument/relationships"
+                : "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        internal XNamespace DrawingNamespace =>
+            IsStrict
+                ? "http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing"
+                : "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        internal XNamespace DrawingMainNamespace =>
+            IsStrict
+                ? "http://purl.oclc.org/ooxml/drawingml/main"
+                : "http://schemas.openxmlformats.org/drawingml/2006/main";
+        internal XNamespace PictureNamespace =>
+            IsStrict
+                ? "http://purl.oclc.org/ooxml/drawingml/picture"
+                : "http://schemas.openxmlformats.org/drawingml/2006/picture";
     }
 }

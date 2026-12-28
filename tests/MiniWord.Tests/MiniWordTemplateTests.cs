@@ -4,6 +4,8 @@ using DocumentFormat.OpenXml.Validation;
 using Apache.Luovell;
 using MiniWordEngine = Apache.Luovell.MiniWord;
 using Apache.Luovell.Common.Enums;
+using System.IO.Compression;
+using System.Xml.Linq;
 using Xunit;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
@@ -54,6 +56,124 @@ public sealed class MiniWordTemplateTests
         }
 
         AssertGeneratedDocument(outputPath);
+    }
+
+    [Fact]
+    public void DocumentLevelForeachExpandsAllItems()
+    {
+        using var directory = TemporaryDirectory.Create();
+        var templatePath = directory.GetPath("template.docx");
+        var outputPath = directory.GetPath("output.docx");
+
+        CreateTemplate(
+            templatePath,
+            MarkerParagraph("@foreach {{Items}}"),
+            PlaceholderParagraph("Value"),
+            MarkerParagraph("@endforeach"));
+
+        MiniWordEngine.SaveAsByTemplate(
+            outputPath,
+            templatePath,
+            new
+            {
+                Items = new[]
+                {
+                    new { Value = "one" },
+                    new { Value = "two" }
+                }
+            });
+
+        using var document = WordprocessingDocument.Open(outputPath, false);
+        var text = document.MainDocumentPart!.Document.Body!.InnerText;
+        Assert.Contains("onetwo", text);
+        Assert.DoesNotContain("@foreach", text);
+        Assert.DoesNotContain("@endforeach", text);
+    }
+
+    [Fact]
+    public void SplitPlaceholderPreservesSurroundingRunFormatting()
+    {
+        using var directory = TemporaryDirectory.Create();
+        var templatePath = directory.GetPath("template.docx");
+        var outputPath = directory.GetPath("output.docx");
+        var paragraph = new W.Paragraph(
+            new W.Run(
+                new W.RunProperties(new W.Bold()),
+                new W.Text("Prefix {")),
+            new W.Run(
+                new W.RunProperties(new W.Italic()),
+                new W.Text("{Na")),
+            new W.Run(
+                new W.RunProperties(new W.Underline()),
+                new W.Text("me}} suffix")));
+
+        CreateTemplate(templatePath, paragraph);
+        MiniWordEngine.SaveAsByTemplate(
+            outputPath,
+            templatePath,
+            new { Name = "Ada" });
+
+        using var document = WordprocessingDocument.Open(outputPath, false);
+        var boldRun = document.MainDocumentPart!.Document
+            .Descendants<W.Run>()
+            .Single(run => run.RunProperties?.Bold != null);
+        var underlinedRun = document.MainDocumentPart.Document
+            .Descendants<W.Run>()
+            .Single(run => run.RunProperties?.Underline != null);
+
+        Assert.Equal("Prefix Ada", boldRun.InnerText);
+        Assert.Equal(" suffix", underlinedRun.InnerText);
+    }
+
+    [Fact]
+    public void StrictDocumentTemplateCanBeProcessed()
+    {
+        using var directory = TemporaryDirectory.Create();
+        var templatePath = directory.GetPath("strict-template.docx");
+        var outputPath = directory.GetPath("strict-output.docx");
+
+        CreateStrictTemplate(templatePath);
+        MiniWordEngine.SaveAsByTemplate(
+            outputPath,
+            templatePath,
+            new
+            {
+                Name = "Ada",
+                Link = new MiniWordHyperLink
+                {
+                    Url = "https://example.com",
+                    Text = "Open XML"
+                }
+            });
+
+        using var archive = ZipFile.OpenRead(outputPath);
+        using var stream = archive.GetEntry("word/document.xml")!.Open();
+        var document = XDocument.Load(stream);
+        var strictNamespace =
+            "http://purl.oclc.org/ooxml/wordprocessingml/main";
+        var strictOfficeRelationshipsNamespace =
+            "http://purl.oclc.org/ooxml/officeDocument/relationships";
+        var text = string.Concat(
+            document.Descendants(XName.Get("t", strictNamespace))
+                .Select(element => element.Value));
+        using var relationshipsStream =
+            archive.GetEntry("word/_rels/document.xml.rels")!.Open();
+        var relationships = XDocument.Load(relationshipsStream);
+
+        Assert.Contains("Hello Ada", text);
+        Assert.Contains("Open XML", text);
+        Assert.Contains(
+            relationships.Descendants().Where(element =>
+                element.Attribute("Type")?.Value ==
+                strictOfficeRelationshipsNamespace + "/hyperlink"),
+            element =>
+                element.Attribute("Target")?.Value == "https://example.com");
+        Assert.NotNull(
+            document.Descendants(XName.Get("hyperlink", strictNamespace))
+                .Single()
+                .Attribute(XName.Get(
+                    "id",
+                    strictOfficeRelationshipsNamespace)));
     }
 
     private static object CreateValues()
@@ -110,6 +230,30 @@ public sealed class MiniWordTemplateTests
 
     private static void CreateTemplate(string path)
     {
+        CreateTemplate(
+            path,
+            SplitTagParagraph("Hello ", "Name"),
+            PlaceholderParagraph("Link"),
+            PlaceholderParagraph("InlinePicture"),
+            PlaceholderParagraph("AnchorPicture"),
+            PlaceholderParagraph("Colored"),
+            PlaceholderParagraph("Lines"),
+            RepeatingTable(),
+            MarkerParagraph("@foreach {{Items}}"),
+            PlaceholderParagraph("Items.Value"),
+            MarkerParagraph("@endforeach"),
+            MarkerParagraph("@if IsVisible == true"),
+            MarkerParagraph("condition visible"),
+            MarkerParagraph("@endif"),
+            MarkerParagraph("@if IsVisible == false"),
+            MarkerParagraph("condition hidden"),
+            MarkerParagraph("@endif"));
+    }
+
+    private static void CreateTemplate(
+        string path,
+        params OpenXmlCompositeElement[] content)
+    {
         using var stream = File.Create(path);
         using var document = WordprocessingDocument.Create(
             stream,
@@ -130,24 +274,9 @@ public sealed class MiniWordTemplateTests
                     new W.Text("Footer "),
                     new W.Text("{{Name}}"))));
 
-        mainPart.Document = new W.Document(
-            new W.Body(
-                SplitTagParagraph("Hello ", "Name"),
-                PlaceholderParagraph("Link"),
-                PlaceholderParagraph("InlinePicture"),
-                PlaceholderParagraph("AnchorPicture"),
-                PlaceholderParagraph("Colored"),
-                PlaceholderParagraph("Lines"),
-                RepeatingTable(),
-                MarkerParagraph("@foreach {{Items}}"),
-                PlaceholderParagraph("Items.Value"),
-                MarkerParagraph("@endforeach"),
-                MarkerParagraph("@if IsVisible == true"),
-                MarkerParagraph("condition visible"),
-                MarkerParagraph("@endif"),
-                MarkerParagraph("@if IsVisible == false"),
-                MarkerParagraph("condition hidden"),
-                MarkerParagraph("@endif"),
+        var bodyContent = content.Cast<OpenXmlElement>().Concat(
+            new[]
+            {
                 new W.SectionProperties(
                     new W.HeaderReference
                     {
@@ -173,7 +302,63 @@ public sealed class MiniWordTemplateTests
                         Header = 720,
                         Footer = 720,
                         Gutter = 0
-                    })));
+                    })
+            });
+        mainPart.Document = new W.Document(new W.Body(bodyContent.ToArray()));
+    }
+
+    private static void CreateStrictTemplate(string path)
+    {
+        const string packageRelationshipsNamespace =
+            "http://schemas.openxmlformats.org/package/2006/relationships";
+        const string strictOfficeRelationshipsNamespace =
+            "http://purl.oclc.org/ooxml/officeDocument/relationships";
+        const string strictWordNamespace =
+            "http://purl.oclc.org/ooxml/wordprocessingml/main";
+
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        WriteZipEntry(
+            archive,
+            "[Content_Types].xml",
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+              <Default Extension="xml" ContentType="application/xml"/>
+              <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+            </Types>
+            """);
+        WriteZipEntry(
+            archive,
+            "_rels/.rels",
+            $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <Relationships xmlns="{packageRelationshipsNamespace}">
+              <Relationship Id="rId1" Type="{strictOfficeRelationshipsNamespace}/officeDocument" Target="word/document.xml"/>
+            </Relationships>
+            """);
+        WriteZipEntry(
+            archive,
+            "word/document.xml",
+            $$"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <w:document xmlns:w="{{strictWordNamespace}}">
+              <w:body>
+                <w:p><w:r><w:t>Hello &#123;&#123;Name&#125;&#125;</w:t></w:r></w:p>
+                <w:p><w:r><w:t>&#123;&#123;Link&#125;&#125;</w:t></w:r></w:p>
+              </w:body>
+            </w:document>
+            """);
+    }
+
+    private static void WriteZipEntry(
+        ZipArchive archive,
+        string path,
+        string content)
+    {
+        var entry = archive.CreateEntry(path);
+        using var writer = new StreamWriter(entry.Open());
+        writer.Write(content);
     }
 
     private static W.Paragraph SplitTagParagraph(string prefix, string key)

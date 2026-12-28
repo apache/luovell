@@ -24,5 +24,10 @@ namespace MiniWordTests
                 }
             }
         }
+
+        internal static string GetXmlText(string xml)
+        {
+            return XDocument.Parse(xml).Root?.Value ?? string.Empty;
+        }
     }
 }
