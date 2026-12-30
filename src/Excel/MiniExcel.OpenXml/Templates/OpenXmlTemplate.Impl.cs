@@ -893,6 +893,12 @@ internal partial class OpenXmlTemplate
                     }
                 }
 
+                if (rowInfo.SingleItemReplacements is not null)
+                {
+                    foreach (var entry in rowInfo.SingleItemReplacements)
+                        replacements[entry.Key] = entry.Value;
+                }
+
                 // A header that repeats the previous one is skipped before its placeholders are replaced: the row is not written, so a value that cannot be written as markup (in a comment, for instance) must not stop the fill for it.
                 if (isHeaderRow && currentHeader == prevHeader)
                 {
@@ -1388,6 +1394,7 @@ internal partial class OpenXmlTemplate
             // ==== get ienumerable infomation & maxrowindexdiff ====
 
             var xRowInfo = new XRowInfo { Row = row };
+            Dictionary<string, object?>? otherGroups = null;
             _xRowInfos.Add(xRowInfo);
 
             foreach (var cell in row.Elements(SpreadsheetNs + "c"))
@@ -1439,6 +1446,46 @@ internal partial class OpenXmlTemplate
                     //cellValue = inputMaps[propNames[0]] - 1. From left to right, only the first set is used as the basis for the list
                     if (cellValue is IEnumerable value and not (string or byte[]))
                     {
+                        // The first collection owns the row count and member map. A second group
+                        // with one item has an unambiguous value on a single output row (#1334).
+                        if (xRowInfo.IEnumerablePropName is { } owner && owner != propNames[0])
+                        {
+                            if (xRowInfo.CellIEnumerableValuesCount != 1)
+                                continue;
+
+                            otherGroups ??= new();
+                            if (!otherGroups.TryGetValue(propNames[0], out var item))
+                            {
+                                var items = value.Cast<object?>().Take(2).ToArray();
+                                item = items.Length == 1 ? items[0] : null;
+                                otherGroups.Add(propNames[0], item);
+                            }
+
+                            if (item is null)
+                                continue;
+
+                            object? field;
+                            if (item is IDictionary<string, object?> dictionary && propNames.Length == 2)
+                                dictionary.TryGetValue(propNames[1], out field);
+                            else if (!TryResolvePropertyPath(item, propNames, out field))
+                                continue;
+
+                            var fieldType = field?.GetType();
+                            if (!isMultiMatch && field is bool)
+                                SetCellType(cell, ExcelDataTypes.Boolean);
+                            else if (!isMultiMatch && TypeHelper.IsNumericType(fieldType) && !fieldType!.IsEnum)
+                                SetCellType(cell, ExcelDataTypes.Numeric);
+                            else
+                                SetCellType(cell, ExcelDataTypes.InlineString);
+
+                            var property = field is DateTime && propNames.Length == 2
+                                ? item.GetType().GetProperty(propNames[1])
+                                : null;
+                            xRowInfo.SingleItemReplacements ??= new();
+                            xRowInfo.SingleItemReplacements[formatText] = GetFormattedValueWithImages(property, field, fieldType);
+                            continue;
+                        }
+
                         if (xRowInfo.IEnumerableMercell is null && _xMergeCellInfos.TryGetValue(r, out var info))
                         {
                             xRowInfo.IEnumerableMercell = info;
