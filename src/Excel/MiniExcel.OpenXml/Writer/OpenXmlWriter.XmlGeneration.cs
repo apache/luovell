@@ -338,7 +338,9 @@ internal partial class OpenXmlWriter
 
         if (TypeHelper.IsNumericType(type))
         {
-            var cellValue = GetNumericValue(value, type);
+            // The value of a numeric cell must not depend on the culture, only its display does
+            var culture = columnMapping?.ExcelFormat is null ? _configuration.Culture : CultureInfo.InvariantCulture;
+            var cellValue = GetNumericValue(value, type, culture);
             if (columnMapping?.ExcelFormat is null)
             {
                 var dataType = ReferenceEquals(_configuration.Culture, CultureInfo.InvariantCulture) ? ExcelDataTypes.Numeric : GetStringType();
@@ -384,36 +386,36 @@ internal partial class OpenXmlWriter
         return Nullable.GetUnderlyingType(type) ?? type;
     }
 
-    private string GetNumericValue(object value, Type type)
+    private static string GetNumericValue(object value, Type type, CultureInfo culture)
     {
         if (type.IsAssignableFrom(typeof(decimal)))
-            return ((decimal)value).ToString(_configuration.Culture);
+            return ((decimal)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(int)))
-            return ((int)value).ToString(_configuration.Culture);
+            return ((int)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(double)))
-            return ((double)value).ToString(_configuration.Culture);
+            return ((double)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(long)))
-            return ((long)value).ToString(_configuration.Culture);
+            return ((long)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(uint)))
-            return ((uint)value).ToString(_configuration.Culture);
+            return ((uint)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(ushort)))
-            return ((ushort)value).ToString(_configuration.Culture);
+            return ((ushort)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(ulong)))
-            return ((ulong)value).ToString(_configuration.Culture);
+            return ((ulong)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(short)))
-            return ((short)value).ToString(_configuration.Culture);
+            return ((short)value).ToString(culture);
 
         if (type.IsAssignableFrom(typeof(float)))
-            return ((float)value).ToString(_configuration.Culture);
+            return ((float)value).ToString(culture);
 
-        return decimal.Parse(value.ToString()).ToString(_configuration.Culture);
+        return decimal.Parse(value.ToString()).ToString(culture);
     }
 
     private string GetFileValue(int rowIndex, int cellIndex, object value)

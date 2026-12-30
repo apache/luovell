@@ -282,6 +282,18 @@ public class Issue1073Dto
     public DateTime Date { get; set; }
 }
 
+public class FormattedNumbersDto
+{
+    [MiniExcelFormat("#,##0.00")]
+    public decimal Price { get; set; }
+
+    [MiniExcelFormat("0.00")]
+    public double Ratio { get; set; }
+
+    [MiniExcelFormat("0")]
+    public int Count { get; set; }
+}
+
 internal class TestIssueI4YCLQ_2Dto
 {
     [MiniExcelColumnIndex("A")] public string? 站点编码 { get; set; }

@@ -3547,6 +3547,37 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         Assert.Equal(date, cell.Value.GetDateTime());
     }
     
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("sv-SE")]
+    public async Task TestFormattedNumbersWithCultureSerializeCorrectly(string culture)
+    {
+        var rows = new[] { new FormattedNumbersDto { Price = 1234.5m, Ratio = -0.25, Count = -7 } };
+        var config = new OpenXmlConfiguration
+        {
+            Culture = CultureInfo.GetCultureInfo(culture)
+        };
+
+        using var ms = new MemoryStream();
+        await _excelExporter.ExportAsync(ms, rows, configuration: config);
+
+        ms.Seek(0, SeekOrigin.Begin);
+        using var wb = new XLWorkbook(ms);
+        var ws = wb.Worksheet(1);
+
+        Assert.Equal(1234.5, ws.Cell("A2").Value.GetNumber());
+        Assert.Equal(-0.25, ws.Cell("B2").Value.GetNumber());
+        Assert.Equal(-7, ws.Cell("C2").Value.GetNumber());
+        Assert.Equal("#,##0.00", ws.Cell("A2").Style.NumberFormat.Format);
+
+        ms.Seek(0, SeekOrigin.Begin);
+        var row = _excelImporter.Query<FormattedNumbersDto>(ms).Single();
+        Assert.Equal(1234.5m, row.Price);
+        Assert.Equal(-0.25, row.Ratio);
+        Assert.Equal(-7, row.Count);
+    }
+
     [Fact]
     public void TestIssue1077_FillTemplateShouldWriteSheetProtectionBeforeMergeCells()
     {
