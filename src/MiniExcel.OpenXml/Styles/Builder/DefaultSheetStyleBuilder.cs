@@ -25,7 +25,8 @@ internal partial class DefaultSheetStyleBuilder(SheetStyleBuilderContext context
     private const VerticalCellAlignment DefaultVerticalAlignment = VerticalCellAlignment.Bottom;
     private static readonly Color DefaultBackgroundColor = Color.FromArgb(0x284472C4);
 
-    private static readonly SheetStyleElementInfos GeneratedElementInfos = new()
+    // A new instance each time, as the builder marks on it which elements it generated
+    private static SheetStyleElementInfos GeneratedElementInfos => new()
     {
         NumFmtCount = 0, //The default NumFmt number is 0, but others will be dynamically generated based on format mappings
         FontCount = 2,
