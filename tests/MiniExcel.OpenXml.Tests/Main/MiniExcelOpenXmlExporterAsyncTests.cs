@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Apache.Luovell.OpenXml.Tests.Utils;
 using Apache.Luovell.Tests.Common;
@@ -1085,6 +1086,32 @@ public class MiniExcelOpenXmlExporterAsyncTests
 
             Assert.Equal("Sheet3", sheet3.Name);
         }
+    }
+
+    [Fact]
+    public async Task InsertingIntoAWorkbookWithoutNumberFormatsLeavesLaterExportsAloneAsync()
+    {
+        // Excel leaves numFmts out of styles.xml when a workbook has no custom number formats
+        using var stream = new MemoryStream();
+        await _excelExporter.ExportAsync(stream, new[] { new { Name = "a" } });
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var styles = archive.GetEntry("xl/styles.xml")!;
+            string xml;
+            using (var reader = new StreamReader(styles.Open()))
+                xml = Regex.Replace(await reader.ReadToEndAsync(), "<x:numFmts.*?</x:numFmts>|<x:numFmts[^>]*/>", "", RegexOptions.Singleline);
+            styles.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry("xl/styles.xml").Open());
+            await writer.WriteAsync(xml);
+        }
+        stream.Position = 0;
+        await _excelExporter.InsertSheetAsync(stream, new[] { new { Name = "b" } }, sheetName: "Second");
+
+        using var later = new MemoryStream();
+        await _excelExporter.ExportAsync(later, new[] { new { Date = new DateTime(2026, 12, 28) } });
+
+        using var workbook = new XLWorkbook(later);
+        Assert.Equal(new DateTime(2026, 12, 28), workbook.Worksheet(1).Cell("A2").GetDateTime());
     }
 
     [Fact]

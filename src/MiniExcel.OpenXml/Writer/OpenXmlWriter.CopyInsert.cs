@@ -89,28 +89,27 @@ internal partial class OpenXmlWriter
             }
         }
 
-        int rowsWritten;
         List<string> entriesToIgnoreOnCopy = [..EntriesToIgnoreOnCopy];
 
-        if (existingSheetDto is null)
+        var sheetDto = existingSheetDto;
+        if (sheetDto is null)
         {
             _currentSheetIndex = (int)rels.Max(m => m.Id) + 1;
-            var newSheetInfoDto = GetSheetInfos(_sheetName).ToDto(_currentSheetIndex);
-            _sheets.Add(newSheetInfoDto);
-         
-            rowsWritten = await CreateSheetXmlAsync(_value, newSheetInfoDto.Path, progress, cancellationToken).ConfigureAwait(false);
+            sheetDto = GetSheetInfos(_sheetName).ToDto(_currentSheetIndex);
+            _sheets.Add(sheetDto);
         }
         else
         {
-            _currentSheetIndex = existingSheetDto.SheetIdx;
-            rowsWritten = await CreateSheetXmlAsync(_value, existingSheetDto.Path, progress, cancellationToken).ConfigureAwait(false);
+            _currentSheetIndex = sheetDto.SheetIdx;
             entriesToIgnoreOnCopy.AddRange([
-                ExcelFileNames.Worksheet(_currentSheetIndex),
-                ExcelFileNames.SheetRels(_currentSheetIndex),
+                sheetDto.Path,
+                sheetDto.RelsPath,
                 ExcelFileNames.Drawing(_currentSheetIndex),
                 ExcelFileNames.DrawingRels(_currentSheetIndex)
             ]);
         }
+
+        var rowsWritten = await CreateSheetXmlAsync(_value, sheetDto.Path, progress, cancellationToken).ConfigureAwait(false);
 
         foreach (var entry in _oldArchive.Entries.ExceptBy(entriesToIgnoreOnCopy, e => e.FullName, StringComparer.InvariantCultureIgnoreCase))
         {
@@ -137,7 +136,7 @@ internal partial class OpenXmlWriter
         await GenerateDrawingXmlAsync(_currentSheetIndex, cancellationToken).ConfigureAwait(false);
         
         await CreateZipEntryAsync(
-            ExcelFileNames.SheetRels(_currentSheetIndex),
+            sheetDto.RelsPath,
             null,
             ExcelXml.DefaultSheetRelXml(ExcelXml.DrawingRelationship(_currentSheetIndex)),
             cancellationToken).ConfigureAwait(false);
