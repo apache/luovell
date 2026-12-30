@@ -100,8 +100,9 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
 #endif
         // sheet name map
         var sheetNamesMap = await GetSheetNameMapAsync(originalArchive, cancellationToken).ConfigureAwait(false);
-        var templateDrawings = await GetTemplateDrawingPathsAsync(originalArchive, sheetNamesMap, cancellationToken).ConfigureAwait(false);
-        var replacedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tableSheets = new Dictionary<string, string>(StringComparer.Ordinal);
+        var templateDrawings = await GetTemplatePartPathsAsync(originalArchive, sheetNamesMap, tableSheets, cancellationToken).ConfigureAwait(false);
+        var replacedPaths = new HashSet<string>(tableSheets.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var templateDrawing in templateDrawings.Values)
         {
             replacedPaths.Add(templateDrawing.DrawingPath);
@@ -163,6 +164,7 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
         var templateSheets = templateReader.Archive.ZipFile.Entries
             .Where(entry => entry.FullName.TrimStart('/').StartsWith(ExcelFileNames.WorksheetBase, StringComparison.OrdinalIgnoreCase));
 
+        var tableShifts = new Dictionary<string, List<(int Row, int Delta)>>();
         int sheetIdx = 0;
         // collect all sheet info for batch add to config, avoid duplicated and missing sheet name when create mode
         List<(int Index, string Name)> allSheetInfos = [];
@@ -201,11 +203,30 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
                     _sheetTemplateRels[sheetIdx] = templateRelsPath;
 
                 await GenerateSheetByCreateModeAsync(templateSheet, outputZipSheetEntryStream, inputValues, templateSharedStrings, cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (_tableRowShifts is { Count: > 0 })
+                    tableShifts[templateSheetPath] = _tableRowShifts;
+
                 // disposing writer disposes streams as well, read and parse calc functions before that
 
                 allSheetInfos.Add((sheetIdx, sheetName));
                 _calcChainContent.Append(CalcChainHelper.GetCalcChainContent(_calcChainCellRefs, sheetIdx));
             }
+        }
+
+        // A table is a separate part. Its final range is known only after its worksheet has been rendered.
+        foreach (var (path, sheet) in tableSheets)
+        {
+            if (tableShifts.TryGetValue(sheet, out var shifts))
+            {
+                var table = await LoadXmlAsync(originalArchive, path, cancellationToken).ConfigureAwait(false);
+                if (UpdateTableRanges(table, shifts))
+                {
+                    await SaveXmlToZipAsync(outputFileArchive.ZipFile, path, table, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+            }
+
+            await CopyEntryAsync(originalArchive, outputFileArchive.ZipFile, path, cancellationToken).ConfigureAwait(false);
         }
 
         await EmitTemplateImagesAsync(originalArchive, outputFileArchive, templateDrawings, templateSheetRels, cancellationToken).ConfigureAwait(false);

@@ -323,6 +323,7 @@ internal partial class OpenXmlTemplate
         var worksheetScope = CreateWorksheetScope(worksheet);
         SetRowScope(worksheetScope, sheetData, serializer);
 
+        _tableRowShifts = worksheet.Element(SpreadsheetNs + "tableParts") is null ? null : [];
         var conditionalFormatRanges = ParseConditionalFormatRanges(worksheet).ToList();
         var conditionalFormatReplacements = new Dictionary<(int FormatIndex, int RangeIndex), List<Range>>();
 
@@ -520,6 +521,7 @@ internal partial class OpenXmlTemplate
 
                 generateCellValuesContext = await GenerateCellValuesAsync(generateCellValuesContext, rowEndTag, addedRowPrefix, writer, serializer, rowXml, mergeRowCount, isHeaderRow, rowInfo, row, groupingRowDiff, innerXml, rowStartTag, row, cancellationToken).ConfigureAwait(false);
 
+                var previousDiff = rowIndexDiff;
                 rowIndexDiff = generateCellValuesContext.RowIndexDiff;
                 // Only active groups need skipped-item counts. Outside a group,
                 // RowIndexDiff already accounts for emitted rows; a fully skipped header removes one template row.
@@ -530,6 +532,9 @@ internal partial class OpenXmlTemplate
                 }
                 else
                     headerDiff = generateCellValuesContext.HeaderDiff;
+
+                if (rowIndexDiff != previousDiff)
+                    _tableRowShifts?.Add((originRowIndex, rowIndexDiff - previousDiff));
 
                 prevHeader = generateCellValuesContext.PrevHeader;
                 newRowIndex = generateCellValuesContext.NewRowIndex;
