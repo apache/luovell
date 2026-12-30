@@ -19,7 +19,8 @@ namespace Apache.Luovell.OpenXml.Styles.Builder;
 
 internal partial class MinimalSheetStyleBuilder(SheetStyleBuilderContext context, OpenXmlStyleOptions? styleOptions = null) : SheetStyleBuilderBase(context)
 {
-    private static readonly SheetStyleElementInfos GenerateElementInfos = new()
+    // A new instance each time, as the builder marks on it which elements it generated
+    private static SheetStyleElementInfos GenerateElementInfos => new()
     {
         NumFmtCount = 0, //The default NumFmt number is 0, but others will be dynamically generated based on format mappings
         FontCount = 1,
