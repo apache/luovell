@@ -166,6 +166,8 @@ public static class Polyfills
         [EditorBrowsable(EditorBrowsableState.Advanced)]
         public static ValueTask<ZipArchive> CreateAsync(Stream stream, ZipArchiveMode mode, bool leaveOpen, Encoding? entryNameEncoding = null, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             ZipArchive? archive = null;
 
             try

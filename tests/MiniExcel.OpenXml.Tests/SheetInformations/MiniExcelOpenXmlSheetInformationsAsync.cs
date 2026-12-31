@@ -128,4 +128,17 @@ public class MiniExcelOpenXmlSheetInformationsAsync
         var columns = await _excelImporter.GetColumnNamesAsync(path);
         Assert.Empty(columns);
     }
+
+    [Fact]
+    public async Task GetSheetInformationsAsyncThrowsWhenAlreadyCancelled()
+    {
+        var path = PathHelper.GetFile("xlsx/TestMultiSheet.xlsx");
+        await using var stream = File.OpenRead(path);
+        var cancelled = new CancellationToken(canceled: true);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _excelImporter.GetSheetInformationsAsync(path, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _excelImporter.GetSheetInformationsAsync(stream, leaveOpen: true, cancelled));
+
+        Assert.True(stream.CanRead);
+    }
 }
