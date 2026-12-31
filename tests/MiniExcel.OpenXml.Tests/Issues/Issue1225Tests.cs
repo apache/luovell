@@ -110,6 +110,32 @@ public class Issue1225Tests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task EmptySourceWithoutHeadersKeepsAValidRangeWhenOneColumnRemains(bool useReader)
+    {
+        using var path = AutoDeletingPath.Create();
+        using var table = new DataTable();
+        table.Columns.Add("Id");
+        table.Columns.Add("Secret");
+        using var reader = table.CreateDataReader();
+        var configuration = new OpenXmlConfiguration
+        {
+            DynamicColumns = [new DynamicExcelColumn("Secret") { Ignore = true }],
+            FastMode = true,
+            AutoFilter = true
+        };
+
+        var rows = await _excelExporter.ExportAsync(path.FilePath, useReader ? reader : table, printHeader: false, configuration: configuration);
+
+        Assert.Equal([0], rows);
+        var sheet = LoadSheet(path.FilePath);
+        Assert.Equal("A1", sheet.Descendants(Ns + "dimension").Single().Attribute("ref")?.Value);
+        Assert.Equal("A1", sheet.Descendants(Ns + "autoFilter").Single().Attribute("ref")?.Value);
+        Assert.Empty(sheet.Descendants(Ns + "row"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task WidthsStayWithTheirColumnsWhenDataTableColumnIsIgnored(bool useAsync)
     {
         using var path = AutoDeletingPath.Create();

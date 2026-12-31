@@ -495,7 +495,7 @@ internal partial class OpenXmlWriter
     {
         return (maxRowIndex, maxColumnIndex) switch
         {
-            (<= 1, 0) => "A1",
+            (<= 1, 0) or (0, 1) => "A1",
             (_, <= 1) => $"A1:A{maxRowIndex}",
             (0, _) => $"A1:{CellReferenceConverter.GetAlphabeticalIndex(maxColumnIndex - 1)}1",
             _ => $"A1:{CellReferenceConverter.GetAlphabeticalIndex(maxColumnIndex - 1)}{maxRowIndex}"
