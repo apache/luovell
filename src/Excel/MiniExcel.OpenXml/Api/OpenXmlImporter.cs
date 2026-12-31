@@ -352,11 +352,11 @@ public sealed partial class OpenXmlImporter
     [CreateSyncVersion]
     public async Task<List<string>> GetSheetNamesAsync(Stream stream, bool leaveOpen = false, CancellationToken cancellationToken = default)
     {
-        var archive = await OpenXmlZip.CreateAsync(stream, leaveOpen: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var archive = await OpenXmlZip.CreateAsync(stream, leaveOpen: leaveOpen, cancellationToken: cancellationToken).ConfigureAwait(false);
         await using var disposableArchive = archive.ConfigureAwait(false);
 
-        var reader = await OpenXmlReader.CreateAsync(stream, null, leaveOpen, cancellationToken).ConfigureAwait(false);
-        await using var disposableReader = reader.ConfigureAwait(false);
+        ThrowHelper.ThrowIfInvalidOpenXml(stream);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var rels = await OpenXmlReader.GetWorkbookRelsAsync(archive.EntryCollection, cancellationToken).ConfigureAwait(false);
         return rels?.Select(s => s.Name).ToList() ?? [];
