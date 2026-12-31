@@ -105,9 +105,11 @@ public class Issue1225Tests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExplicitIndexesPreserveEmptyFields(bool useReader)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ExplicitIndexesPreserveEmptyFields(bool useReader, bool alwaysQuote)
     {
         using var path = AutoDeletingPath.Create(FileType.Csv);
         using var table = new DataTable();
@@ -117,12 +119,59 @@ public class Issue1225Tests
         using var reader = table.CreateDataReader();
         var configuration = new CsvConfiguration
         {
+            AlwaysQuote = alwaysQuote,
             DynamicColumns = [new DynamicExcelColumn("Id") { Index = 2 }]
         };
 
         await _csvExporter.ExportAsync(path.FilePath, useReader ? reader : table, configuration: configuration);
 
-        Assert.Equal(["Name,,Id", "Ada,,1"], await File.ReadAllLinesAsync(path.FilePath));
+        string[] expected = alwaysQuote
+            ? ["\"Name\",\"\",\"Id\"", "\"Ada\",\"\",\"1\""]
+            : ["Name,,Id", "Ada,,1"];
+        Assert.Equal(expected, await File.ReadAllLinesAsync(path.FilePath));
+    }
+
+    [Theory]
+    [InlineData(true, "\r\n")]
+    [InlineData(false, "")]
+    public async Task IgnoringAllColumnsWritesNoDataRowsAndLeavesReaderUntouched(bool printHeader, string expected)
+    {
+        using var path = AutoDeletingPath.Create(FileType.Csv);
+        using var table = new DataTable();
+        table.Columns.Add("Secret");
+        table.Rows.Add("private");
+        using var reader = table.CreateDataReader();
+        var configuration = new CsvConfiguration
+        {
+            DynamicColumns = [new DynamicExcelColumn("Secret") { Ignore = true }]
+        };
+
+        var rows = await _csvExporter.ExportAsync(path.FilePath, reader, printHeader, configuration: configuration);
+
+        Assert.Equal(0, rows);
+        Assert.Equal(expected, await File.ReadAllTextAsync(path.FilePath));
+        Assert.True(reader.Read());
+        Assert.Equal("private", reader.GetString(0));
+    }
+
+    [Fact]
+    public void AppendingWithAllColumnsIgnoredLeavesFileUnchanged()
+    {
+        using var path = AutoDeletingPath.Create(FileType.Csv);
+        const string original = "Id\r\n1\r\n";
+        File.WriteAllText(path.FilePath, original);
+        using var table = new DataTable();
+        table.Columns.Add("Secret");
+        table.Rows.Add("private");
+        var configuration = new CsvConfiguration
+        {
+            DynamicColumns = [new DynamicExcelColumn("Secret") { Ignore = true }]
+        };
+
+        var rows = _csvExporter.Append(path.FilePath, table, configuration: configuration);
+
+        Assert.Equal(0, rows);
+        Assert.Equal(original, File.ReadAllText(path.FilePath));
     }
 
     [Theory]

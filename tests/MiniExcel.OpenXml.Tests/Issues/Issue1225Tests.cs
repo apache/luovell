@@ -107,6 +107,27 @@ public class Issue1225Tests
         Assert.Equal("A1:B3", LoadSheet(path.FilePath).Descendants(Ns + "autoFilter").Single().Attribute("ref")?.Value);
     }
 
+    [Fact]
+    public void IgnoringAllColumnsWritesAnEmptySheetAndLeavesReaderUntouched()
+    {
+        using var path = AutoDeletingPath.Create();
+        using var table = new DataTable();
+        table.Columns.Add("Secret");
+        table.Rows.Add("private");
+        using var reader = table.CreateDataReader();
+        var configuration = new OpenXmlConfiguration
+        {
+            DynamicColumns = [new DynamicExcelColumn("Secret") { Ignore = true }]
+        };
+
+        var rows = _excelExporter.Export(path.FilePath, reader, configuration: configuration);
+
+        Assert.Equal([0], rows);
+        Assert.Empty(LoadSheet(path.FilePath).Descendants(Ns + "row"));
+        Assert.True(reader.Read());
+        Assert.Equal("private", reader.GetString(0));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
