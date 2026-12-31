@@ -75,10 +75,22 @@ internal static partial class XmlHelper
         .Replace("\t", "")
         .Trim();
 
+    private static bool NeedsEncoding(string value)
+    {
+        foreach (var ch in value)
+        {
+            if (ch is '_' or '\r' or '&' or '<' or '>' or '"' or '\'' || !XmlConvert.IsXmlChar(ch))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Encode to XML (special characteres: &apos; &quot; &gt; &lt; &amp;)
     /// </summary>
     public static string EncodeXml(string? value) => value is null ? ""
+        : !NeedsEncoding(value) ? value
         : EncodeString(value)
             ?.Replace("&", "&amp;")
             .Replace("<", "&lt;")

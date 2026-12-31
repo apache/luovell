@@ -33,6 +33,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
     private readonly CompressionLevel _compressionLevel;
     private readonly List<SheetDto> _sheets = [];
     private readonly List<FileDto> _files = [];
+    private readonly StringBuilder _cellBuilder = new();
 
     // Table parts by sheet index, written once all sheets are done
     private readonly Dictionary<int, string> _tables = [];
@@ -508,7 +509,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
     }
 
     [CreateSyncVersion]
-    private static async Task PrintHeaderAsync(MiniExcelStreamWriter writer, List<MiniExcelColumnMapping?> mappings, double? rowHeight, CancellationToken cancellationToken = default)
+    private async Task PrintHeaderAsync(MiniExcelStreamWriter writer, List<MiniExcelColumnMapping?> mappings, double? rowHeight, CancellationToken cancellationToken = default)
     {
         const int yIndex = 1;
         await writer.WriteAsync(WorksheetXml.StartRow(yIndex, rowHeight), cancellationToken).ConfigureAwait(false);
@@ -523,7 +524,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                     continue;
 
                 var r = CellReferenceConverter.GetCellFromCoordinates(xIndex, yIndex);
-                await writer.WriteAsync(WorksheetXml.Cell(r, ExcelDataTypes.InlineString, HeaderCellStyleIndex, map.ExcelColumnName), cancellationToken).ConfigureAwait(false);
+                await writer.WriteAsync(WorksheetXml.AppendCell(_cellBuilder.Clear(), r, ExcelDataTypes.InlineString, HeaderCellStyleIndex, map.ExcelColumnName), cancellationToken).ConfigureAwait(false);
             }
             xIndex++;
         }
@@ -574,7 +575,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         /*Prefix and suffix blank space will lost after SaveAs #294*/
         var preserveSpace = XmlHelper.HasLeadingOrTrailingWhiteSpace(cellValue);
         cellValue = GetSharedStringIndexIfNeeded(dataType, cellValue);
-        await writer.WriteAsync(WorksheetXml.Cell(columnReference, dataType, styleIndex, cellValue, preserveSpace: preserveSpace, columnType: columnType), cancellationToken).ConfigureAwait(false);
+        await writer.WriteAsync(WorksheetXml.AppendCell(_cellBuilder.Clear(), columnReference, dataType, styleIndex, cellValue, preserveSpace: preserveSpace, columnType: columnType), cancellationToken).ConfigureAwait(false);
     }
 
     [CreateSyncVersion]
@@ -636,7 +637,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         if (columnType != ColumnType.Formula)
             cellValue = GetSharedStringIndexIfNeeded(dataType, cellValue);
 
-        await writer.WriteAsync(WorksheetXml.Cell(columnReference, dataType, styleIndex, cellValue, preserveSpace, columnType), cancellationToken).ConfigureAwait(false);
+        await writer.WriteAsync(WorksheetXml.AppendCell(_cellBuilder.Clear(), columnReference, dataType, styleIndex, cellValue, preserveSpace, columnType), cancellationToken).ConfigureAwait(false);
     }
 
     private string GetSharedStringIndexIfNeeded(string? dataType, string cellValue)

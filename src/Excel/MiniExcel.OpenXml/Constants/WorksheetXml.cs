@@ -70,21 +70,22 @@ internal static class WorksheetXml
     internal const string EndCols = "</x:cols>";
 
     internal static string EmptyCell(string cellReference, string styleIndex) => $"<x:c r=\"{cellReference}\" s=\"{styleIndex}\"></x:c>";
-    internal static string Cell(string cellReference, string? cellType, string styleIndex, string? cellValue, bool preserveSpace = false, ColumnType columnType = ColumnType.Value)
+    internal static StringBuilder AppendCell(StringBuilder sb, string cellReference, string? cellType, string styleIndex, string? cellValue, bool preserveSpace = false, ColumnType columnType = ColumnType.Value)
     {
-        return cellType switch
-        {
-            _ when columnType == ColumnType.Formula 
-                => $"""<x:c r="{cellReference}" t="{ExcelDataTypes.CalculatedString}" s="{styleIndex}"{(preserveSpace ? " xml:space=\"preserve\"" : "")}><x:f>{XmlHelper.EncodeXml(cellValue)}</x:f></x:c>""", 
-            
-            ExcelDataTypes.InlineString
-                => $"""<x:c r="{cellReference}" t="{ExcelDataTypes.InlineString}" s="{styleIndex}"><x:is><x:t{(preserveSpace ? " xml:space=\"preserve\"" : "")}>{XmlHelper.EncodeXml(cellValue)}</x:t></x:is></x:c>""",
+        var isFormula = columnType == ColumnType.Formula;
+        var space = preserveSpace ? " xml:space=\"preserve\"" : "";
 
-            ExcelDataTypes.SharedString
-                => $"""<x:c r="{cellReference}" t="{ExcelDataTypes.SharedString}" s="{styleIndex}"><x:v>{cellValue}</x:v></x:c>""",
-            
-            _ => $"""<x:c r="{cellReference}" t="{cellType}" s="{styleIndex}"><x:v>{cellValue}</x:v></x:c>"""
-        };
+        sb.Append("<x:c r=\"").Append(cellReference)
+            .Append("\" t=\"").Append(isFormula ? ExcelDataTypes.CalculatedString : cellType)
+            .Append("\" s=\"").Append(styleIndex).Append('"');
+
+        if (isFormula)
+            return sb.Append(space).Append("><x:f>").Append(XmlHelper.EncodeXml(cellValue)).Append("</x:f></x:c>");
+
+        if (cellType == ExcelDataTypes.InlineString)
+            return sb.Append("><x:is><x:t").Append(space).Append('>').Append(XmlHelper.EncodeXml(cellValue)).Append("</x:t></x:is></x:c>");
+
+        return sb.Append("><x:v>").Append(cellValue).Append("</x:v></x:c>");
     }
 
     /// <summary>

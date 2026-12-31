@@ -39,6 +39,17 @@ public sealed partial class MiniExcelStreamWriter(Stream stream, Encoding encodi
     }
 
     [CreateSyncVersion]
+    public async Task WriteAsync(StringBuilder content, CancellationToken cancellationToken = default)
+    {
+#if NET
+        await _streamWriter.WriteAsync(content, cancellationToken).ConfigureAwait(false);
+#else
+        cancellationToken.ThrowIfCancellationRequested();
+        await _streamWriter.WriteAsync(content.ToString()).ConfigureAwait(false);
+#endif
+    }
+
+    [CreateSyncVersion]
     public async Task<long> WriteAndFlushAsync(string content, CancellationToken cancellationToken = default)
     {
         await WriteAsync(content, cancellationToken).ConfigureAwait(false);
