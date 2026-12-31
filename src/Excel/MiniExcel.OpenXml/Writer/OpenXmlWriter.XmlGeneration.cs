@@ -549,17 +549,13 @@ internal partial class OpenXmlWriter
            && !R1C1ReferenceRegex.IsMatch(name)
            && !CellReferenceConverter.TryParseCellReference(name, out _, out _);
 
-    private string? GetTableXml(OpenXmlTableOptions options, List<MiniExcelColumnMapping?> mappings, int maxRowIndex, int maxColumnIndex)
+    private string? GetTableXml(OpenXmlTableOptions options, List<MiniExcelColumnMapping> mappings, int maxRowIndex, int maxColumnIndex)
     {
-        // Null mappings are gaps between columns placed by index, which would leave a table column without a header
-        if (mappings.Any(m => m is null))
-            throw new NotSupportedException("A table needs adjacent columns, so it can't be used with column indexes that leave gaps");
-
         if (maxColumnIndex == 0 || (!_printHeader && maxRowIndex == 0))
             return null;
 
         List<string> columnNames = _printHeader
-            ? [.. mappings.Where(m => !m!.ExcelIgnoreColumn).Select(m => m!.ExcelColumnName ?? "")]
+            ? [.. mappings.Select(m => m.ExcelColumnName ?? "")]
             : [.. Enumerable.Range(1, maxColumnIndex).Select(i => $"Column{i}")];
 
         if (columnNames.Any(string.IsNullOrEmpty))

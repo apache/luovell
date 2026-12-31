@@ -151,11 +151,62 @@ public class MiniExcelOpenXmlTableExportAsyncTests
     }
 
     [Fact]
+    public async Task IgnoredIndexesDoNotLeaveGapsInTableColumnsAsync()
+    {
+        using var data = new DataTable();
+        data.Columns.Add("Id");
+        data.Columns.Add("Secret");
+        data.Columns.Add("Name");
+        data.Rows.Add("1", "private", "Ada");
+        var configuration = new OpenXmlConfiguration
+        {
+            Table = new OpenXmlTableOptions(),
+            DynamicColumns =
+            [
+                new DynamicExcelColumn("Secret") { Ignore = true, Index = 4 },
+                new DynamicExcelColumn("Id") { Index = 1 }
+            ]
+        };
+
+        using var stream = await ExportAsync(data, configuration);
+        using var workbook = new XLWorkbook(stream);
+        var sheet = workbook.Worksheet(1);
+        var table = sheet.Tables.Single();
+        Assert.Equal("A1:B2", table.RangeAddress.ToString());
+        Assert.Equal(["Name", "Id"], table.Fields.Select(f => f.Name));
+        Assert.Equal("Ada", sheet.Cell("A2").GetString());
+        Assert.Equal("1", sheet.Cell("B2").GetString());
+    }
+
+    [Fact]
     public async Task ColumnGapsAreRejectedAsync()
     {
         IndexedWeld[] rows = [new() { Id = 1, Depth = 0.1 }];
 
         await Assert.ThrowsAsync<NotSupportedException>(() => ExportAsync(rows, new OpenXmlConfiguration { Table = new OpenXmlTableOptions() }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ColumnGapsAreRejectedBeforeReadingRowsAsync(bool printHeader)
+    {
+        using var data = new DataTable();
+        data.Columns.Add("Id");
+        data.Columns.Add("Name");
+        data.Rows.Add("1", "Ada");
+        using var reader = data.CreateDataReader();
+        using var stream = new MemoryStream();
+        var configuration = new OpenXmlConfiguration
+        {
+            Table = new OpenXmlTableOptions(),
+            DynamicColumns = [new DynamicExcelColumn("Id") { Index = 2 }]
+        };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _exporter.ExportAsync(stream, reader, printHeader, configuration: configuration));
+
+        Assert.True(reader.Read());
+        Assert.Equal("1", reader.GetString(0));
     }
 
     [Theory]

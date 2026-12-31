@@ -326,6 +326,10 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                 return 0;
             }
 
+            var tableOptions = _configuration.Table;
+            if (tableOptions is not null && mappings.Any(m => m is null))
+                throw new NotSupportedException("A table needs adjacent columns, so it can't be used with column indexes that leave gaps");
+
             _sheetStyleBuilderContext.UpdateFormatIds(mappings);
 
             var dropDowns = GetDropDownValidations(mappings!);
@@ -411,8 +415,8 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             await writer.WriteAsync(WorksheetXml.EndSheetData, cancellationToken).ConfigureAwait(false);
 
             // A sheet can't have its own autofilter on top of a table's
-            var table = _configuration.Table is { } tableOptions ? GetTableXml(tableOptions, mappings, maxRowIndex, maxColumnIndex) : null;
-            if (_configuration.AutoFilter && _configuration.Table is null)
+            var table = tableOptions is not null ? GetTableXml(tableOptions, mappings, maxRowIndex, maxColumnIndex) : null;
+            if (_configuration.AutoFilter && tableOptions is null)
             {
                 await writer.WriteAsync(WorksheetXml.Autofilter(GetDimensionRef(maxRowIndex, maxColumnIndex)), cancellationToken).ConfigureAwait(false);
             }
