@@ -15,12 +15,66 @@
 // specific language governing permissions and limitations
 // under the License.
 
+using Apache.Luovell.Core.Reflection;
+using Apache.Luovell.Core.WriteAdapters;
+
 namespace Apache.Luovell.Csv.Tests.Issues;
 
 // https://github.com/apache/luovell/issues/1225
 public class Issue1225Tests
 {
     private readonly CsvExporter _csvExporter = MiniExcelV2.Exporters.GetCsvExporter();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CopiedMappingsKeepTheirSourceColumnsAfterFilteringAndReordering(bool useReader)
+    {
+        using var table = new DataTable();
+        table.Columns.Add("Secret");
+        table.Columns.Add("Id");
+        table.Columns.Add("FullName").Caption = "Name";
+        table.Rows.Add("private", "1", "Ada");
+        using var reader = table.CreateDataReader();
+        var configuration = new CsvConfiguration
+        {
+            DynamicColumns =
+            [
+                new DynamicExcelColumn("Secret") { Ignore = true },
+                new DynamicExcelColumn(useReader ? "FullName" : "Name") { Index = 0, Name = "Customer" }
+            ]
+        };
+
+        var adapter = MiniExcelWriteAdapterFactory.GetWriteAdapter(useReader ? reader : table, configuration);
+        var mappings = adapter.GetColumns()!.Select(m => new MiniExcelColumnMapping
+        {
+            Key = m.Key,
+            ExcelColumnName = m.ExcelColumnName,
+            ExcelColumnIndex = m.ExcelColumnIndex
+        }).ToList();
+
+        Assert.Equal(["Customer", "Id"], mappings.Select(m => m.ExcelColumnName));
+        var row = Assert.Single(adapter.GetRows(mappings));
+        Assert.Equal(["Ada", "1"], row.Select(cell => cell.Value));
+        Assert.Equal([2, 1], mappings.Select(m => Assert.IsType<int>(m.Key)));
+    }
+
+    [Fact]
+    public void SelectedReaderFieldsWithTheSameNameKeepDistinctValues()
+    {
+        using var path = AutoDeletingPath.Create(FileType.Csv);
+        using var connection = Db.GetConnection();
+        using var reader = connection.ExecuteReader("SELECT 0 AS Skip, 1 AS Id, 2 AS Id");
+        var configuration = new CsvConfiguration
+        {
+            DynamicColumnFirst = true,
+            DynamicColumns = [new DynamicExcelColumn("Id")]
+        };
+
+        _csvExporter.Export(path.FilePath, reader, configuration: configuration);
+
+        Assert.Equal(["Id,Id", "1,2"], File.ReadAllLines(path.FilePath));
+    }
 
     [Theory]
     [InlineData(false)]

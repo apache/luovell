@@ -34,7 +34,7 @@ internal class DataReaderWriteAdapter(IDataReader reader, MiniExcelBaseConfigura
     public IEnumerable<CellWriteInfo[]> GetRows(List<MiniExcelColumnMapping> mappings, CancellationToken cancellationToken = default)
     {
         // Sequential readers require source order even when output indexes are reordered.
-        var readOrder = Enumerable.Range(0, mappings.Count).OrderBy(i => mappings[i]?.SourceOrdinal).ToArray();
+        var readOrder = Enumerable.Range(0, mappings.Count).OrderBy(i => (int?)mappings[i]?.Key).ToArray();
         while (_reader.Read())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -42,7 +42,7 @@ internal class DataReaderWriteAdapter(IDataReader reader, MiniExcelBaseConfigura
             foreach (var i in readOrder)
             {
                 var map = mappings[i];
-                var value = map is null ? null : _reader.GetValue(map.SourceOrdinal);
+                var value = map is null ? null : _reader.GetValue((int)map.Key);
                 row[i] = new CellWriteInfo(value, i + 1, map);
             }
             yield return row;

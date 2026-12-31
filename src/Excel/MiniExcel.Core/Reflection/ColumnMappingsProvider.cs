@@ -284,20 +284,18 @@ internal static class ColumnMappingsProvider
             if (column?.Ignore is true || (selectedOnly && column is null))
                 continue;
 
-            var mapping = GetColumnMappingFromDynamicConfiguration(name, column);
-            mapping.SourceOrdinal = i;
-            mappings.Add(mapping);
+            mappings.Add(GetColumnMappingFromDynamicConfiguration(i, name, column));
         }
 
         return ArrangeColumnMappings(mappings)!;
     }
 
-    private static MiniExcelColumnMapping GetColumnMappingFromDynamicConfiguration(string columnName, DynamicExcelColumn? dynamicColumn)
+    private static MiniExcelColumnMapping GetColumnMappingFromDynamicConfiguration(int ordinal, string columnName, DynamicExcelColumn? dynamicColumn)
     {
         var member = new MiniExcelColumnMapping
         {
-            ExcelColumnName = columnName,
-            Key = columnName
+            Key = ordinal,
+            ExcelColumnName = columnName
         };
 
         if (dynamicColumn is null)

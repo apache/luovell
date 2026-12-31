@@ -22,11 +22,14 @@ namespace Apache.Luovell.Core.Reflection;
 
 public class MiniExcelColumnMapping
 {
+    /// <summary>
+    /// Identifies the source field. For DataTable and IDataReader exports this is the zero-based
+    /// source ordinal, independent of the output position in <see cref="ExcelColumnIndex"/>.
+    /// </summary>
     public object Key { get; set; }
     public MiniExcelMemberAccessor MemberAccessor { get; set; }
     public Type ExcludeNullableType { get; set; }
     public bool Nullable { get; internal set; }
-    internal int SourceOrdinal { get; set; }
     public int? ExcelColumnIndex { get; set; }
     public string? ExcelColumnName { get; set; }
     public string[]? ExcelColumnAliases { get; set; } = [];

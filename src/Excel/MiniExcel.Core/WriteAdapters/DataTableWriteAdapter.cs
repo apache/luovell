@@ -46,7 +46,7 @@ internal class DataTableWriteAdapter(DataTable dataTable, MiniExcelBaseConfigura
         for (var i = 0; i < mappings.Count; i++)
         {
             var map = mappings[i];
-            var value = map is null ? null : _dataTable.Rows[row][map.SourceOrdinal];
+            var value = map is null ? null : _dataTable.Rows[row][(int)map.Key];
             result[i] = new CellWriteInfo(value, i + 1, map);
         }
         return result;
