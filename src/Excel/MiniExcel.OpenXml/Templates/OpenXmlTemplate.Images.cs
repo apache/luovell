@@ -28,11 +28,11 @@ internal partial class OpenXmlTemplate
     private const long EmuPerPoint = 12700;
 
 #if NET
-    [GeneratedRegex($@"{ImageMarkerPrefix}(\d+)")]
+    [GeneratedRegex($@"{ImageMarkerPrefix}([0-9a-f]{{32}})@")]
     private static partial Regex ImageMarkerCellRegex();
     private static readonly Regex ImageMarkerCellRegexImpl = ImageMarkerCellRegex();
 #else
-    private static readonly Regex ImageMarkerCellRegexImpl = new($@"{ImageMarkerPrefix}(\d+)", RegexOptions.Compiled);
+    private static readonly Regex ImageMarkerCellRegexImpl = new($@"{ImageMarkerPrefix}([0-9a-f]{{32}})@", RegexOptions.Compiled);
 #endif
     
     private readonly List<FileDto> _files = [];
@@ -43,7 +43,6 @@ internal partial class OpenXmlTemplate
     private readonly List<string> _createdDrawingParts = [];
 
     private int _currentSheetIndex;
-    private int _nextImageId;
 
     private sealed class PendingImage(byte[] bytes, string extension, (int Width, int Height)? size)
     {
@@ -60,7 +59,6 @@ internal partial class OpenXmlTemplate
         _sheetTemplateDrawings.Clear();
         _sheetTemplateRels.Clear();
         _createdDrawingParts.Clear();
-        _nextImageId = 0;
         _currentSheetIndex = 0;
     }
 
@@ -98,11 +96,12 @@ internal partial class OpenXmlTemplate
         if (format == ImageHelper.ImageFormat.Unknown)
             return null;
 
-        var id = _nextImageId.ToString(CultureInfo.InvariantCulture);
-        _nextImageId++;
+        // A delimited, per-image id cannot swallow following digits or be confused
+        // with a literal marker such as "@@@imageid@@@,0" in user data.
+        var id = Guid.NewGuid().ToString("N");
         _pendingImages[id] = new PendingImage(bytes, format.ToString().ToLowerInvariant(), ImageHelper.GetImageSize(bytes));
 
-        return $"{ImageMarkerPrefix}{id}";
+        return $"{ImageMarkerPrefix}{id}@";
     }
 
     private string GetFormattedValueWithImages(PropertyInfo? propInfo, object? cellValue, Type? type)
@@ -132,39 +131,39 @@ internal partial class OpenXmlTemplate
             var content = col.Element(SpreadsheetNs + "is") ?? col.Element(SpreadsheetNs + "v");
             if (content is null)
                 continue;
-            foreach (var textElement in TemplateCell.GetTextElements(content))
+            foreach (var textElement in TemplateCell.GetTextElements(content).SelectMany(t => t.Nodes().OfType<XText>()))
             {
                 if (!textElement.Value.Contains(ImageMarkerPrefix))
                     continue;
 
-                foreach (Match match in ImageMarkerCellRegexImpl.Matches(textElement.Value))
+                var newCellValue = ImageMarkerCellRegexImpl.Replace(textElement.Value, match =>
                 {
                     var imgId = match.Groups[1].Value;
-                    if (TryResolvePendingImage(imgId, out var pending))
+                    if (!TryResolvePendingImage(imgId, out var pending))
+                        return match.Value;
+
+                    var file = new FileDto
                     {
-                        var file = new FileDto
-                        {
-                            SheetIndex = sheetIndex,
-                            RowIndex = row,
-                            CellIndex = column,
-                            Contents = pending.Bytes,
-                            Extension = pending.Extension,
-                            IsImage = true,
+                        SheetIndex = sheetIndex,
+                        RowIndex = row,
+                        CellIndex = column,
+                        Contents = pending.Bytes,
+                        Extension = pending.Extension,
+                        IsImage = true,
 
-                            // Two images can share the same anchor cell (two placeholders in one cell, or the
-                            // same placeholder repeated), which would otherwise derive the same media part and
-                            // relationship id. The per-file suffix keeps every derived identifier unique.
-                            IdSuffix = (_files.Count + 1).ToString(CultureInfo.InvariantCulture)
-                        };
+                        // Two images can share the same anchor cell (two placeholders in one cell, or the
+                        // same placeholder repeated), which would otherwise derive the same media part and
+                        // relationship id. The per-file suffix keeps every derived identifier unique.
+                        IdSuffix = (_files.Count + 1).ToString(CultureInfo.InvariantCulture)
+                    };
 
-                        ApplyRowHeightSize(file, pending, rowHeightPoints);
-                        _files.Add(file);
-                        _capturedImages[imgId] = file;
-                    }
-                }
-
-                var newCellValue = ImageMarkerCellRegexImpl.Replace(textElement.Value, "");
-                textElement.SetValue(newCellValue.Trim());
+                    ApplyRowHeightSize(file, pending, rowHeightPoints);
+                    _files.Add(file);
+                    _capturedImages[imgId] = file;
+                    return "";
+                });
+                if (newCellValue != textElement.Value)
+                    textElement.Value = newCellValue.Trim();
             }
         }
     }

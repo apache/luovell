@@ -78,6 +78,7 @@ internal class XMergeCell
 
 internal class XChildNode
 {
+    public string? ControlText { get; set; }
     public string? InnerText { get; set; }
     public string ColIndex { get; set; }
     public int RowIndex { get; set; }

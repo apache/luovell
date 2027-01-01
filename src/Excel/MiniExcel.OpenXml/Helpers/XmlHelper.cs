@@ -44,6 +44,12 @@ internal static partial class XmlHelper
         for (var i = 0; i < value.Length; i++)
         {
             var ch = value[i];
+            if (char.IsSurrogatePair(value, i))
+            {
+                encoded?.Append(value, i, 2);
+                i++;
+                continue;
+            }
             if (ch != '\r' && XmlConvert.IsXmlChar(ch))
             {
                 encoded?.Append(ch);

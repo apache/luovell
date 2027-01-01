@@ -70,6 +70,64 @@ public class TemplateMarkupTests
         return copy;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CollectionRows_PreserveLongTextAndTheLastPartialBlock(bool asynchronous)
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "{{items.Name}}";
+            ws.Cell("B1").Value = "{{label}} <{{items.Name}}> #{{$rowindex}}";
+            ws.Cell("A2").Value = "End";
+        });
+        // A single UTF-8 value spans several writes. Short and blank rows must not pick up stale text.
+        var longText = new string('文', 24000) + " & <tag>";
+        string?[] names = [longText, null, "short", longText + "!", ""];
+        var model = new { label = "Name", items = names.Select(name => new { Name = name }).ToArray() };
+        using var filled = new MemoryStream();
+        if (asynchronous)
+            await _templater.FillTemplateAsync(filled, template, model);
+        else
+            _templater.FillTemplate(filled, template, model);
+
+        var xml = SheetMarkupAssert.ReadSheetXml(filled);
+        SheetMarkupAssert.AssertCompact(xml, minimumCells: 11);
+        var rows = XDocument.Parse(xml).Descendants(Main + "row").ToArray();
+        Assert.Equal(names.Length + 1, rows.Length);
+        for (var i = 0; i < names.Length; i++)
+        {
+            var cells = rows[i].Elements(Main + "c").ToArray();
+            Assert.Equal(names[i], cells[0].Element(Main + "is")?.Value);
+            Assert.Equal($"Name <{names[i]}> #{i + 1}", cells[1].Value);
+        }
+        Assert.Equal("End", rows[^1].Value);
+    }
+
+    [Fact]
+    public async Task CancellationWhileRenderingTheLastItem_StopsTheWrite()
+    {
+        using var template = NewTemplate(ws => ws.Cell("A1").Value = "{{items.Name}}");
+        using var filled = new MemoryStream();
+        using var cancellation = new CancellationTokenSource();
+        var model = new { items = new[] { new CancelOnRead(cancellation) } };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _templater.FillTemplateAsync(filled, template, model, cancellationToken: cancellation.Token));
+    }
+
+    private sealed class CancelOnRead(CancellationTokenSource cancellation)
+    {
+        public string Name
+        {
+            get
+            {
+                cancellation.Cancel();
+                return "last";
+            }
+        }
+    }
+
     [Fact]
     public void CollectionRows_AreWrittenAsCompactMarkup()
     {
@@ -198,6 +256,41 @@ public class TemplateMarkupTests
         Assert.Equal(["excellent", "Pass Lisa", "Pass Neo", "fail"], new[] { "B1", "B2", "B3", "B4" }.Select(a => sheet.Cell(a).GetString().Trim()));
     }
 
+    private sealed class ReportEntry(DateTime timestamp, decimal amount)
+    {
+        [MiniExcelFormat("yyyyMMdd")]
+        public DateTime Day => timestamp;
+
+        [MiniExcelColumn(Format = "HH:mm")]
+        public DateTime Time => timestamp;
+
+        public decimal Amount => amount;
+    }
+
+    [Fact]
+    public void RepeatedRows_PreservePerPropertyDateFormatsAndDecimalScale()
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "{{items.Day}}";
+            ws.Cell("B1").Value = "{{items.Time}}";
+            ws.Cell("C1").Value = "{{items.Amount}}";
+        });
+        var items = new[]
+        {
+            new ReportEntry(new DateTime(2025, 2, 3, 14, 35, 0), 12.30m),
+            new ReportEntry(new DateTime(2026, 1, 5, 8, 4, 0), -0.002m)
+        };
+        using var filled = Fill(template, new { items });
+        var cells = ReadCellTexts(filled);
+        Assert.Equal("20250203", cells["A1"]);
+        Assert.Equal("14:35", cells["B1"]);
+        Assert.Equal("12.30", cells["C1"]);
+        Assert.Equal("20260105", cells["A2"]);
+        Assert.Equal("08:04", cells["B2"]);
+        Assert.Equal("-0.002", cells["C2"]);
+    }
+
     [Fact]
     public void MultiLineCellText_IsKept()
     {
@@ -241,6 +334,28 @@ public class TemplateMarkupTests
         Assert.Equal(text, sheet.Cell("A2").GetString());
     }
 
+    [Theory]
+    [InlineData("a\u0001b")]
+    [InlineData("a\rb")]
+    [InlineData("_x0041_x0042_")]
+    [InlineData("a\U0001F642b")]
+    public void ExcelEscapes_RoundTripInScalarsAndCollectionItems(string text)
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "{{title}}";
+            ws.Cell("B1").Value = "{{items.Name}}";
+            ws.Cell("C1").Value = "{{title}} & {{items.Name}}";
+        });
+        using var filled = Fill(template, new { title = text, items = new[] { new { Name = text } } });
+
+        filled.Position = 0;
+        var row = Assert.Single(_importer.Query(filled));
+        Assert.Equal(text, (string)row.A);
+        Assert.Equal(text, (string)row.B);
+        Assert.Equal(text + " & " + text, (string)row.C);
+    }
+
     [Fact]
     public void ValuesThatContainNamespaceDeclarations_AreWrittenUnchanged()
     {
@@ -270,6 +385,41 @@ public class TemplateMarkupTests
     }
 
     // ------------------------------------------------ rows that are parsed again after they are rendered
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConditionalFormula_CanAlternateWithBlanksAndText(bool asynchronous)
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "@if(score >= 60)\n$=B{{$rowindex}}+1\n@else\n{{items.Name}}\n@endif";
+            ws.Cell("B1").Value = "{{items.score}}";
+            ws.Cell("C1").FormulaA1 = "1+1"; // Ensure the template has a calculation chain.
+        });
+        var items = new[]
+        {
+            new { score = 90, Name = (string?)null },
+            new { score = 20, Name = (string?)null },
+            new { score = 80, Name = (string?)null },
+            new { score = 40, Name = (string?)"text" },
+            new { score = 60, Name = (string?)null }
+        };
+        using var filled = new MemoryStream();
+        if (asynchronous)
+            await _templater.FillTemplateAsync(filled, template, new { items });
+        else
+            _templater.FillTemplate(filled, template, new { items });
+
+        var sheet = XDocument.Parse(SheetMarkupAssert.ReadSheetXml(filled));
+        var cells = sheet.Descendants(Main + "row").Select(row => row.Element(Main + "c")!).ToArray();
+        Assert.Equal(["B1+1", null, "B3+1", null, "B5+1"], cells.Select(c => c.Element(Main + "f")?.Value));
+        Assert.Equal([null, null, null, "inlineStr", null], cells.Select(c => (string?)c.Attribute("t")));
+        Assert.False(cells[1].HasElements);
+        Assert.Equal("text", cells[3].Element(Main + "is")?.Value);
+        var chain = XDocument.Parse(SheetMarkupAssert.ReadSheetXml(filled, "xl/calcChain.xml"));
+        Assert.Equal(["A1", "A3", "A5"], chain.Descendants(Main + "c").Select(c => (string?)c.Attribute("r")));
+    }
 
     [Fact]
     public void FormulaRows_KeepTheirFormulas_AsCompactMarkup()
@@ -864,6 +1014,145 @@ public class TemplateMarkupTests
         Assert.Equal("x", cells["A1"]);
         Assert.Equal("y", cells["A2"]);
         Assert.DoesNotContain("A3", cells.Keys);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlySelectedBranchesContributeToEachCell(bool asynchronous)
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "@if(score >= 60)\n{{prefix}}{{items.Name}}\n@else\n{{items.Name}}\n@endif";
+            ws.Cell("B1").Value = "@if(score < 60)\n{{items.Name}}{{prefix}}\n@else\n{{items.Name}}\n@endif";
+            ws.Cell("C1").Value = "@if(score >= 60)\npass\n@else\nfail\n@endif";
+        });
+        var items = new[] { new { score = 80, Name = (string?)null }, new { score = 50, Name = (string?)null } };
+        using var filled = new MemoryStream();
+        var model = new { prefix = "", items };
+        if (asynchronous)
+            await _templater.FillTemplateAsync(filled, template, model);
+        else
+            _templater.FillTemplate(filled, template, model);
+
+        using var book = Open(filled);
+        var sheet = book.Worksheet(1);
+        Assert.Equal("", sheet.Cell("A1").GetText());
+        Assert.Equal(XLDataType.Blank, sheet.Cell("B1").DataType);
+        Assert.Equal(XLDataType.Blank, sheet.Cell("A2").DataType);
+        Assert.Equal("", sheet.Cell("B2").GetText());
+        Assert.Equal("pass", sheet.Cell("C1").GetText());
+        Assert.Equal("fail", sheet.Cell("C2").GetText());
+    }
+
+    [Fact]
+    public void ReplacementTextIsNeverScannedAsTemplateSyntax()
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "{{prefix}}{{items.Name}}";
+            ws.Cell("B1").Value = "{{items.Name}}{{prefix}}";
+            ws.Cell("C1").Value = "{{items.Name}}/{{$rowindex}}";
+        });
+        var items = new[] { new { Name = "A&B" }, new { Name = "{{$rowindex}}" } };
+        const string prefix = "{{items.Name}}<";
+        using var filled = Fill(template, new { prefix, items });
+
+        var cells = ReadCellTexts(filled);
+        Assert.Equal(prefix + "A&B", cells["A1"]);
+        Assert.Equal("A&B" + prefix, cells["B1"]);
+        Assert.Equal(prefix + "{{$rowindex}}", cells["A2"]);
+        Assert.Equal("{{$rowindex}}" + prefix, cells["B2"]);
+        Assert.Equal("{{$rowindex}}/2", cells["C2"]);
+    }
+
+    [Theory]
+    [InlineData("{{items.dept&gt;name}}")]
+    [InlineData("{{items.dept>name}}")]
+    [InlineData("<![CDATA[{{items.dept>name}}]]>")]
+    public void RichTextAloneCanDriveRowExpansion(string placeholder)
+    {
+        using var template = NewTemplateWithCellMarkup(ws => ws.Cell("A1").Value = "placeholder", "A1",
+            $"""<x:c r="A1" t="inlineStr"><x:is><x:r><x:rPr><x:b/></x:rPr><x:t>{placeholder}</x:t></x:r></x:is></x:c>""");
+        var items = new object?[] { null, "IT", DBNull.Value, "", " HR " }
+            .Select(value => new Dictionary<string, object?> { ["dept>name"] = value }).ToList();
+        using var source = File.OpenRead(template.FilePath);
+        using var filled = Fill(source, new { items });
+        var cells = XDocument.Parse(SheetMarkupAssert.ReadSheetXml(filled)).Descendants(Main + "c").ToArray();
+        Assert.Equal(5, cells.Length);
+        Assert.Null(cells[0].Element(Main + "is"));
+        Assert.Null(cells[2].Element(Main + "is"));
+        Assert.NotNull(cells[1].Descendants(Main + "b").Single());
+        Assert.Equal("IT", cells[1].Value);
+        Assert.Equal("", cells[3].Descendants(Main + "t").Single().Value);
+        Assert.Equal(" HR ", cells[4].Value);
+        Assert.Equal("preserve", (string?)cells[4].Descendants(Main + "t").Single().Attribute(XNamespace.Xml + "space"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SharedRichTextKeepsRunsAndResolvesNullAcrossRuns(bool diskCache)
+    {
+        using var template = NewTemplate(ws =>
+        {
+            ws.Cell("A1").Value = "{{prefix}}{{items.Name}}";
+            ws.Cell("B1").Value = "{{prefix}}{{items.Name}}";
+            ws.Cell("C1").Value = "plain";
+        });
+        using (var archive = new ZipArchive(template, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = archive.GetEntry("xl/sharedStrings.xml")!;
+            XDocument strings;
+            using (var input = entry.Open())
+                strings = XDocument.Load(input);
+            var item = strings.Descendants(Main + "si").Single(si => si.Value == "{{prefix}}{{items.Name}}");
+            item.ReplaceNodes(
+                new XElement(Main + "r", new XElement(Main + "t", "{{prefix}}")),
+                new XElement(Main + "r", new XElement(Main + "rPr", new XElement(Main + "b")), new XElement(Main + "t", "{{items.Name}}")));
+            using var output = entry.Open();
+            output.SetLength(0);
+            strings.Save(output);
+        }
+        using var filled = new MemoryStream();
+        var items = new[] { new { Name = (string?)null }, new { Name = (string?)"IT" } };
+        _templater.FillTemplate(filled, template, new { items, prefix = (string?)null },
+            configuration: new OpenXmlConfiguration { EnableSharedStringCache = diskCache, SharedStringCacheSize = 0 });
+        var rows = XDocument.Parse(SheetMarkupAssert.ReadSheetXml(filled)).Descendants(Main + "row").ToArray();
+        Assert.Equal(2, rows.Length);
+        Assert.Equal("plain", rows[0].Value);
+        Assert.Single(rows[0].Descendants(Main + "is"));
+        Assert.Equal(2, rows[1].Descendants(Main + "b").Count());
+        Assert.Equal(["", "IT", "", "IT"], rows[1].Descendants(Main + "r").Select(run => run.Value));
+    }
+
+    [Theory]
+    [InlineData("is")]
+    [InlineData("t")]
+    public void EmptyInlineValuesPreserveExtensionMetadata(string element)
+    {
+        const string metadata = """xmlns:meta="urn:test-metadata" mc:Ignorable="meta" mc:PreserveAttributes="meta:keep" meta:keep="withheld" """;
+        var markup = """<x:c r="A1" t="inlineStr"><x:is><!--keep--><x:t>{{items.Name}}</x:t></x:is></x:c>"""
+            .Replace($"<x:{element}>", $"<x:{element} {metadata}>");
+        using var template = NewTemplateWithCellMarkup(ws => ws.Cell("A1").Value = "placeholder", "A1", markup);
+        using var source = File.OpenRead(template.FilePath);
+        using var filled = Fill(source, new { items = new[] { new { Name = (int?)null }, new { Name = (int?)7 } } });
+
+        var cells = XDocument.Parse(SheetMarkupAssert.ReadSheetXml(filled)).Descendants(Main + "c").ToArray();
+        var cell = cells[0];
+        Assert.Empty(cell.Value);
+        Assert.Null(cell.Attribute("t"));
+        Assert.Null(cell.Element(Main + "is"));
+        using var workbook = Open(filled);
+        var sheet = workbook.Worksheet(1);
+        sheet.Cell("B1").FormulaA1 = "ISBLANK(A1)";
+        Assert.True(sheet.Cell("B1").GetBoolean());
+        Assert.Equal("keep", cell.DescendantNodes().OfType<XComment>().Single().Value);
+        var keep = XName.Get("keep", "urn:test-metadata");
+        Assert.Equal("withheld", (string?)cell.Element(Main + "v")?.Attribute(keep));
+        Assert.Equal("withheld", (string?)cells[1].Element(Main + "v")?.Attribute(keep));
+        Assert.Equal(XLDataType.Number, sheet.Cell("A2").DataType);
+        Assert.Equal(7, sheet.Cell("A2").GetDouble());
     }
 
     [Fact]

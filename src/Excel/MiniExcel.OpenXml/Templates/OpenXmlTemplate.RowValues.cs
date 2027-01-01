@@ -71,7 +71,7 @@ internal partial class OpenXmlTemplate
 
                 if (!IsDictionary && itemType is not null)
                 {
-                    const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+                    const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
                     foreach (var property in itemType.GetProperties(flags))
                     {
                         if (!property.CanRead || property.GetIndexParameters().Length != 0)
@@ -108,6 +108,11 @@ internal partial class OpenXmlTemplate
                     type = Nullable.GetUnderlyingType(type) ?? type;
             }
 
+            // A dotted dictionary key can override a numeric nested member with text.
+            if (IsDictionary && path.Length > 2 && type is not null &&
+                PropsMap.TryGetValue(string.Join(".", path, 1, path.Length - 1), out var direct) &&
+                direct.UnderlyingMemberType is { } directType)
+                return GetCommonType(type, directType);
             return type;
         }
 
@@ -343,7 +348,7 @@ internal partial class OpenXmlTemplate
             var formatted = GetFormattedValueWithImages(member.PropertyInfo, value, type);
             row.Values[key] = formatted;
             if (row.Parents.Contains(key))
-                FillNestedValues(row, key, value, 0, new HashSet<object>(ReferenceEqualityComparer.Instance));
+                FillNestedValues(row, key, value, member.PropertyInfo, 0, new HashSet<object>(ReferenceEqualityComparer.Instance));
 
             if (isHeaderRow && row.Cells.Any(cell => cell.Keys.Any(placeholder =>
                 placeholder == key || (placeholder.StartsWith(key + ".", StringComparison.Ordinal) && row.Values.ContainsKey(placeholder)))))

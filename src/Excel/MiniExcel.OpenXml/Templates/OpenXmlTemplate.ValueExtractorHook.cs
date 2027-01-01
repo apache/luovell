@@ -29,7 +29,7 @@ internal partial class OpenXmlTemplate
     private static readonly Regex ParametrizedSheetRegexImpl = new(@"\$([^$]+)\$", RegexOptions.Compiled);
 #endif
 
-    private void FillNestedValues(XRowInfo row, string key, object value, int depth, HashSet<object> visited)
+    private void FillNestedValues(XRowInfo row, string key, object value, PropertyInfo? parentProperty, int depth, HashSet<object> visited)
     {
         var type = value.GetType();
         if (depth >= _configuration.RecursivePropertiesMaxDepth || type.IsPrimitive || type.IsEnum ||
@@ -40,8 +40,9 @@ internal partial class OpenXmlTemplate
         {
             if (value is IDictionary<string, object?> dictionary)
             {
+                // Dictionary entries inherit the format of the nearest enclosing property.
                 foreach (var (name, nested) in dictionary)
-                    Bind(key + "." + name, nested, null);
+                    Bind(key + "." + name, nested, parentProperty);
                 return;
             }
 
@@ -77,7 +78,7 @@ internal partial class OpenXmlTemplate
             if (row.RequestedKeys.Contains(path))
                 row.Values[path] = GetFormattedValueWithImages(property, nested, nested.GetType());
             if (row.Parents.Contains(path))
-                FillNestedValues(row, path, nested, depth + 1, visited);
+                FillNestedValues(row, path, nested, property, depth + 1, visited);
         }
     }
 

@@ -163,6 +163,7 @@ internal partial class OpenXmlTemplate
     private sealed class ConditionalBlock
     {
         private readonly List<(string Member, string Operator, TemplateText Operand, TemplateText Body)> _branches = [];
+        private static readonly TemplateText Empty = new("", false);
         private readonly TemplateText? _otherwise;
         public TemplateText Original { get; }
 
@@ -172,7 +173,8 @@ internal partial class OpenXmlTemplate
             var lines = SplitIfBlock(source);
             for (var i = 0; i + 1 < lines.Length; i++)
             {
-                var line = lines[i];
+                // Ignore padding on the directive itself. Keep the branch body verbatim.
+                var line = lines[i].Trim();
                 if (line == "@else")
                 {
                     _otherwise = new TemplateText(lines[i + 1], parseConditions: false);
@@ -203,7 +205,7 @@ internal partial class OpenXmlTemplate
                     return branch.Body;
             }
 
-            return _otherwise ?? Original;
+            return _otherwise ?? Empty;
         }
     }
 

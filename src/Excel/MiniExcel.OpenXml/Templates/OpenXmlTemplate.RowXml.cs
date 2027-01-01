@@ -37,11 +37,17 @@ internal partial class OpenXmlTemplate
 
         public void StartWorksheet(XElement worksheet)
         {
-            _xml.WriteStartElement(null, "worksheet", Schemas.SpreadsheetmlXmlMain);
+            var prefix = worksheet.Attribute("xmlns") is { } declaration && declaration.Value != SpreadsheetNs.NamespaceName
+                ? worksheet.GetPrefixOfNamespace(SpreadsheetNs) : null;
+            _xml.WriteStartElement(prefix, "worksheet", Schemas.SpreadsheetmlXmlMain);
+            WriteAttributes(worksheet);
+        }
 
+        private void WriteAttributes(XElement element)
+        {
             // Declare prefixes before writing attributes such as mc:Ignorable. Otherwise the
             // writer can generate a second prefix for the same namespace.
-            foreach (var attr in worksheet.Attributes().OrderBy(a => !a.IsNamespaceDeclaration))
+            foreach (var attr in element.Attributes().OrderBy(a => !a.IsNamespaceDeclaration))
             {
                 var (nsPrefix, ns) = attr is { IsNamespaceDeclaration: true, Name.LocalName: not "xmlns" }
                     ? ("xmlns", null as string)
@@ -53,13 +59,11 @@ internal partial class OpenXmlTemplate
 
         public void StartSheetData(XElement sheetData)
         {
-            // A prefix selected from the worksheet could be rebound by a declaration on sheetData.
-            _xml.WriteStartElement(string.Empty, "sheetData", Schemas.SpreadsheetmlXmlMain);
-
-            foreach (var declaration in sheetData.Attributes().Where(a => a.Name.Namespace == XNamespace.Xmlns))
-            {
-                _xml.WriteAttributeString("xmlns", declaration.Name.LocalName, null, declaration.Value);
-            }
+            EnsureSpreadsheetPrefix(sheetData);
+            var prefix = sheetData.Attribute("xmlns") is { } declaration && declaration.Value != SpreadsheetNs.NamespaceName
+                ? sheetData.GetPrefixOfNamespace(SpreadsheetNs) : string.Empty;
+            _xml.WriteStartElement(prefix, "sheetData", Schemas.SpreadsheetmlXmlMain);
+            WriteAttributes(sheetData);
         }
 
         public void WriteDrawingReference(string? prefix, int sheetIndex)
@@ -112,11 +116,11 @@ internal partial class OpenXmlTemplate
         }
     }
 
-    // A row that overrides the default namespace needs its own spreadsheet prefix.
-    private static void EnsureRowPrefix(XElement row)
+    // A local default namespace can displace SpreadsheetML on the row or an individual cell.
+    private static void EnsureSpreadsheetPrefix(XElement element)
     {
-        if (row.Attribute("xmlns") is not null && row.GetPrefixOfNamespace(SpreadsheetNs) is null)
-            row.Add(new XAttribute(XNamespace.Xmlns + GetUnusedPrefix(row), Schemas.SpreadsheetmlXmlMain));
+        if (element.Attribute("xmlns") is { } ns && ns.Value != SpreadsheetNs.NamespaceName && element.GetPrefixOfNamespace(SpreadsheetNs) is null)
+            element.Add(new XAttribute(XNamespace.Xmlns + GetUnusedPrefix(element), Schemas.SpreadsheetmlXmlMain));
     }
 
     private static string GetUnusedPrefix(XElement element)

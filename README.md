@@ -1259,7 +1259,10 @@ After:
 #### 8. Merge same cells vertically
 
 This functionality merges cells vertically between the tags `@merge` and `@endmerge`.
-You can use `@mergelimit` to limit boundaries of merging cells vertically.
+Use `@mergelimit` on the column that groups the rows. For example, suppose four rows contain
+`Apple` in the product column and their order IDs are `A, A, B, B`. Using `@merge` for the product
+and `@mergelimit` for the order ID produces two merged product cells, one per order.
+The markers must each occupy a single text node. The order IDs themselves can contain rich text.
 
 ```csharp
 lv.MergeSameCells(mergedFilePath, templatePath);

@@ -67,9 +67,9 @@ internal partial class OpenXmlTemplate
 
         var worksheet = GetWorksheet(doc);
         var prefix = worksheet.GetPrefixOfNamespace(SpreadsheetNs);
-        if (!string.IsNullOrEmpty(prefix))
+        if (!string.IsNullOrEmpty(prefix) && (worksheet.Attribute("xmlns") is not { } ns || ns.Value == SpreadsheetNs.NamespaceName))
         {
-            // The generated worksheet uses SpreadsheetML as its default namespace.
+            // Keep the prefix if the worksheet reserves the default namespace for extensions.
             worksheet.Attribute(XNamespace.Xmlns + prefix)?.Remove();
         }
 
@@ -270,6 +270,10 @@ internal partial class OpenXmlTemplate
     {
         var conditionalFormatRanges = ParseConditionalFormatRanges(worksheet).ToList();
         var conditionalFormatReplacements = new Dictionary<(int FormatIndex, int RangeIndex), List<Range>>();
+        // A normal row maps to a single output interval. Group rows may repeat in
+        // disjoint intervals and still use the per-range replacements below.
+        var formatRows = conditionalFormatRanges.Count != 0 && !_xRowInfos.Any(r => r.SpecialCellType == SpecialCellType.Group)
+            ? new Dictionary<int, (int First, int Last)>() : null;
 
         var prefix = worksheet.GetPrefixOfNamespace(SpreadsheetNs);
         var fullPrefix = !string.IsNullOrEmpty(prefix) ? $"{prefix}:" : "";
@@ -435,6 +439,11 @@ internal partial class OpenXmlTemplate
                 newRowIndex = generateCellValuesContext.NewRowIndex;
 
                 enumrowend = newRowIndex - 1;
+                if (formatRows is not null)
+                {
+                    formatRows[originRowIndex] = (enumrowstart, enumrowend);
+                    continue;
+                }
 
                 for (var formatIndex = 0; formatIndex < conditionalFormatRanges.Count; formatIndex++)
                 {
@@ -458,6 +467,8 @@ internal partial class OpenXmlTemplate
             }
             else
             {
+                if (formatRows is not null && newRowIndex != originRowIndex)
+                    formatRows[originRowIndex] = (newRowIndex, newRowIndex);
                 var rendered = RenderRow(rowInfo, newRowIndex, true, enumrowstart, enumrowend);
                 await output.WriteElementAsync(rendered, cancellationToken).ConfigureAwait(false);
 
@@ -486,7 +497,21 @@ internal partial class OpenXmlTemplate
             var wasUpdated = false;
             for (var rangeIndex = 0; rangeIndex < conditionalFormat.Ranges.Count; rangeIndex++)
             {
-                if (conditionalFormatReplacements.TryGetValue((formatIndex, rangeIndex), out var replacements))
+                if (formatRows is not null)
+                {
+                    // Follow actual template rows, including a footer. A reference to
+                    // an unrelated empty area (such as C5 in #1082) stays in place.
+                    var range = conditionalFormat.Ranges[rangeIndex];
+                    var mapped = range;
+                    if (formatRows.TryGetValue(range.StartRow, out var start))
+                        mapped.StartRow = start.First;
+                    if (formatRows.TryGetValue(range.EndRow, out var end))
+                        mapped.EndRow = end.Last;
+                    wasUpdated |= mapped.StartRow != range.StartRow || mapped.EndRow != range.EndRow;
+                    if (mapped.StartRow <= mapped.EndRow)
+                        ranges.Add(mapped);
+                }
+                else if (conditionalFormatReplacements.TryGetValue((formatIndex, rangeIndex), out var replacements))
                 {
                     wasUpdated = true;
                     ranges.AddRange(replacements);
@@ -763,17 +788,20 @@ internal partial class OpenXmlTemplate
                 var att = s.Attribute("r");
                 return new XChildNode
                 {
+                    // Only a single text node can be a marker. Compare the full cell value
+                    // as before, including rich-text runs and formula text with its cache.
+                    ControlText = TemplateCell.SingleText(s),
                     InnerText = s.Value,
-                    ColIndex = StringHelper.GetLetters(att.Value),
+                    ColIndex = StringHelper.GetLetters(att!.Value),
                     RowIndex = StringHelper.GetNumber(att.Value)
                 };
             })
             .OrderBy(x => x.RowIndex)
             .ToList();
 
-        var mergeColumns = columns.Where(s => s.InnerText?.Contains("@merge") is true).ToList();
-        var endMergeColumns = columns.Where(s => s.InnerText?.Contains("@endmerge") is true).ToList();
-        var mergeLimitColumn = mergeColumns.FirstOrDefault(x => x.InnerText?.Contains("@mergelimit") is true);
+        var mergeColumns = columns.Where(s => s.ControlText?.Contains("@merge") is true).ToList();
+        var endMergeColumns = columns.Where(s => s.ControlText?.Contains("@endmerge") is true).ToList();
+        var mergeLimitColumn = mergeColumns.FirstOrDefault(x => x.ControlText?.Contains("@mergelimit") is true);
 
         foreach (var mergeColumn in mergeColumns)
         {
@@ -802,19 +830,20 @@ internal partial class OpenXmlTemplate
         foreach (var rowInfo in xRowInfos)
         {
             var row = rowInfo.Row;
-            var childNodes = row.Elements();
+            var childNodes = row.Elements(SpreadsheetNs + "c");
 
             foreach (var node in childNodes)
             {
-                var att = node.Attribute("r");
+                var att = node.Attribute("r")!;
                 var nodeLetter = StringHelper.GetLetters(att.Value);
                 var nodeNumber = StringHelper.GetNumber(att.Value);
 
-                if (!string.IsNullOrEmpty(node.Value))
+                var value = node.Value;
+                if (!string.IsNullOrEmpty(value))
                 {
                     var xmlNodes = calculatedColumns
                         .Where(j =>
-                            j.InnerText == node.Value &&
+                            j.InnerText == value &&
                             j.ColIndex == nodeLetter)
                         .OrderBy(s => s.RowIndex)
                         .ToList();
@@ -1045,11 +1074,12 @@ internal partial class OpenXmlTemplate
         foreach (var row in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            EnsureRowPrefix(row);
+            EnsureSpreadsheetPrefix(row);
             var rowInfo = new XRowInfo(row);
             _xRowInfos.Add(rowInfo);
             foreach (var cell in row.Elements(SpreadsheetNs + "c"))
             {
+                EnsureSpreadsheetPrefix(cell);
                 var reference = cell.Attribute("r")!.Value;
                 if (_xMergeCellInfos.TryGetValue(reference, out var merge))
                 {

@@ -487,6 +487,32 @@ public class TemplateImageTests(ITestOutputHelper output)
 
         AssertDrawingReferencesIntegrity(path.ToString());
         AssertPackageIsValidAndHasImages(path.ToString(), expectedImages: 4);
+
+        using var stream = File.OpenRead(path.ToString());
+        using var filled = new XLWorkbook(stream);
+        var pictures = filled.Worksheet(1).Pictures;
+        Assert.Equal(4, pictures.Select(p => p.Name).Distinct().Count());
+    }
+
+    [Fact]
+    public void ImagePlaceholderDoesNotConsumeFollowingDigitsOrLiteralMarkerText()
+    {
+        using var template = AutoDeletingPath.Create();
+        using (var book = new XLWorkbook())
+        {
+            var sheet = book.AddWorksheet("Sheet1");
+            sheet.Cell("A1").Value = "{{photo}}2";
+            sheet.Cell("B1").Value = "{{label}}";
+            book.SaveAs(template.FilePath);
+        }
+
+        const string literal = "@@@imageid@@@,0";
+        using var path = AutoDeletingPath.Create();
+        _templater.FillTemplate(path.ToString(), template.FilePath, new { photo = TestPng(), label = literal });
+
+        AssertPackageIsValidAndHasImages(path.ToString(), expectedImages: 1);
+        var cells = XDocument.Parse(GetSheetXml(path.ToString())).Descendants(SpreadsheetNs + "c");
+        Assert.Equal(["2", literal], cells.Select(c => c.Value));
     }
 
     [Fact]
