@@ -133,6 +133,31 @@ public class Issue1334Tests
     [InlineData("Sue", false)]
     public void SingleItemGroupDistinguishesNullFromEmptyString(string? name, bool blank)
     {
+        CheckGroups(new[] { new { name = "Tom" } }, new[] { new { name } }, name ?? "", blank);
+    }
+
+    [Fact]
+    public void NullItemAndDbNullAreBlankButMissingKeysRemainText()
+    {
+        var first = new[] { new { name = "Tom" } };
+        CheckGroups(first, new object?[] { null }, "", true);
+        CheckGroups(first, new[] { new Dictionary<string, object?> { ["name"] = DBNull.Value } }, "", true);
+        CheckGroups(first, new[] { new Dictionary<string, object?>() }, "", false);
+    }
+
+    [Fact]
+    public void SingleRowTableAndSingleItemGroupKeepTheirValues()
+    {
+        using var table = new DataTable();
+        table.Columns.Add("name");
+        table.Rows.Add("Tom");
+        CheckGroups(table, new[] { new { name = "Sue" } }, "Sue", false);
+        table.Rows[0]["name"] = "Sue";
+        CheckGroups(new[] { new { name = "Tom" } }, table, "Sue", false);
+    }
+
+    private static void CheckGroups(object a, object b, string expected, bool blank)
+    {
         using var template = new MemoryStream();
         using (var book = new XLWorkbook())
         {
@@ -143,13 +168,16 @@ public class Issue1334Tests
             book.SaveAs(template);
         }
 
-        var values = new { a = new[] { new { name = "Tom" } }, b = new[] { new { name } } };
         using var output = new MemoryStream();
-        MiniExcelV2.Templaters.GetOpenXmlTemplater().FillTemplate(output, template, values);
+        MiniExcelV2.Templaters.GetOpenXmlTemplater().FillTemplate(output, template, new { a, b });
         using var result = new XLWorkbook(output);
-        var row = result.Worksheet(1);
-        row.Cell("D1").FormulaA1 = "ISBLANK(B1)";
-        Assert.Equal(blank, row.Cell("D1").GetBoolean());
-        Assert.Equal("Name: " + name, row.Cell("C1").GetString());
+        var sheetResult = result.Worksheet(1);
+        sheetResult.Cell("D1").FormulaA1 = "ISBLANK(B1)";
+        sheetResult.Cell("E1").FormulaA1 = "COUNTIF(B1:B1,\"<>\")";
+        Assert.Equal("Tom", sheetResult.Cell("A1").GetString());
+        Assert.Equal(expected, sheetResult.Cell("B1").GetString());
+        Assert.Equal("Name: " + expected, sheetResult.Cell("C1").GetString());
+        Assert.Equal(blank, sheetResult.Cell("D1").GetBoolean());
+        Assert.Equal(blank ? 0 : 1, sheetResult.Cell("E1").GetDouble());
     }
 }
