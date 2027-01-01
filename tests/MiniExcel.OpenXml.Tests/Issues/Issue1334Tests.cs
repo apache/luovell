@@ -154,6 +154,7 @@ public class Issue1334Tests
         CheckGroups(table, new[] { new { name = "Sue" } }, "Sue", false);
         table.Rows[0]["name"] = "Sue";
         CheckGroups(new[] { new { name = "Tom" } }, table, "Sue", false);
+        CheckGroups(new object?[] { null }, table, "Sue", false, firstBlank: true);
     }
 
     [Fact]

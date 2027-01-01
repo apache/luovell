@@ -1717,7 +1717,7 @@ internal partial class OpenXmlTemplate
                     }
                     else if (cellValue is DataTable dt)
                     {
-                        if (xRowInfo.CellIEnumerableValues is null)
+                        if (xRowInfo.IEnumerablePropName is null)
                         {
                             xRowInfo.IEnumerablePropName = propNames[0];
                             xRowInfo.IEnumerableGenericType = typeof(DataRow);
