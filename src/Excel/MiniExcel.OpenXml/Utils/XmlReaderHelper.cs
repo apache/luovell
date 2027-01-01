@@ -87,9 +87,13 @@ internal static partial class XmlReaderHelper
     // Called for every element and cell, so these loop instead of allocating a LINQ closure per call
     public static bool IsStartElement(this XmlReader reader, string name, params string[] nss)
     {
+        if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != name)
+            return false;
+
+        var namespaceUri = reader.NamespaceURI;
         foreach (var ns in nss)
         {
-            if (reader.IsStartElement(name, ns))
+            if (namespaceUri == ns)
                 return true;
         }
 
@@ -111,7 +115,8 @@ internal static partial class XmlReaderHelper
     [CreateSyncVersion]
     public static async Task<string> ReadStringItemAsync(this XmlReader reader, CancellationToken cancellationToken = default)
     {
-        var result = new StringBuilder();
+        string? text = null;
+        StringBuilder? builder = null;
         if (!await reader.ReadFirstContentAsync(cancellationToken).ConfigureAwait(false))
             return string.Empty;
 
@@ -120,15 +125,18 @@ internal static partial class XmlReaderHelper
             if (reader.IsStartElement("t", Ns))
             {
                 // There are multiple <t> in a <si>. Concatenate <t> within an <si>.
-                result.Append(await reader.ReadElementContentAsStringAsync()
+                var part = await reader.ReadElementContentAsStringAsync()
 #if NET
                     .WaitAsync(cancellationToken)
 #endif
-                    .ConfigureAwait(false));
+                    .ConfigureAwait(false);
+
+                AppendPart(part, ref text, ref builder);
             }
             else if (reader.IsStartElement("r", Ns))
             {
-                result.Append(await reader.ReadRichTextRunAsync(cancellationToken).ConfigureAwait(false));
+                var part = await reader.ReadRichTextRunAsync(cancellationToken).ConfigureAwait(false);
+                AppendPart(part, ref text, ref builder);
             }
             else if (!await reader.SkipContentAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -136,14 +144,15 @@ internal static partial class XmlReaderHelper
             }
         }
 
-        return result.ToString();
+        return builder?.ToString() ?? text ?? string.Empty;
     }
 
     // Copied and modified from ExcelDataReader - @MIT License
     [CreateSyncVersion]
     private static async Task<string> ReadRichTextRunAsync(this XmlReader reader, CancellationToken cancellationToken = default)
     {
-        var result = new StringBuilder();
+        string? text = null;
+        StringBuilder? builder = null;
         if (!await reader.ReadFirstContentAsync(cancellationToken).ConfigureAwait(false))
             return string.Empty;
 
@@ -151,11 +160,13 @@ internal static partial class XmlReaderHelper
         {
             if (reader.IsStartElement("t", Ns))
             {
-                result.Append(await reader.ReadElementContentAsStringAsync()
+                var part = await reader.ReadElementContentAsStringAsync()
 #if NET
                     .WaitAsync(cancellationToken)
 #endif
-                    .ConfigureAwait(false));
+                    .ConfigureAwait(false);
+
+                AppendPart(part, ref text, ref builder);
             }
             else if (!await reader.SkipContentAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -163,7 +174,15 @@ internal static partial class XmlReaderHelper
             }
         }
 
-        return result.ToString();
+        return builder?.ToString() ?? text ?? string.Empty;
+    }
+
+    private static void AppendPart(string part, ref string? text, ref StringBuilder? builder)
+    {
+        if (text is null)
+            text = part;
+        else
+            (builder ??= new StringBuilder(text)).Append(part);
     }
 
     [CreateSyncVersion]
