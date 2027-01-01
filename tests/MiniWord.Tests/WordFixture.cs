@@ -141,7 +141,19 @@ internal static class WordFixture
         ],
         "TestIssue37.docx" =>
         [
-            ColoredMultiPlaceholderParagraph("{{Content}}", " is red ", "{{Content2}}", "C00000")
+            new Paragraph(
+                Run("{{Co"),
+                Run("ntent}} "),
+                Run("is "),
+                StyledRun("red", "FF0000"),
+                StyledRun(" ", "FF0000"),
+                StyledRun("{{Co", "FF0000", HighlightColorValues.Yellow),
+                StyledRun("ntent", "00B050", HighlightColorValues.Yellow),
+                StyledRun("}}", "FF0000", HighlightColorValues.Yellow)),
+            new Paragraph(),
+            new Paragraph(
+                Run("{{Content2}"),
+                Run("}"))
         ],
         "TestIssue47.docx" =>
         [
@@ -162,20 +174,22 @@ internal static class WordFixture
                 Space = part != part.Trim() ? SpaceProcessingModeValues.Preserve : null
             })).ToArray());
 
-    private static Paragraph ColoredMultiPlaceholderParagraph(
-        string first,
-        string separator,
-        string second,
-        string color) =>
-        new(
-            ColoredRun(first, color),
-            ColoredRun(separator, color),
-            ColoredRun(second, color));
+    private static Run Run(string text) =>
+        new(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
 
-    private static Run ColoredRun(string text, string color) =>
-        new(
-            new RunProperties(new Color { Val = color }),
+    private static Run StyledRun(
+        string text,
+        string color,
+        HighlightColorValues? highlight = null)
+    {
+        var properties = new RunProperties(new Color { Val = color });
+        if (highlight is not null)
+            properties.Append(new Highlight { Val = highlight });
+
+        return new Run(
+            properties,
             new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+    }
 
     private static Table Table(params string[][] rows) =>
         new(rows.Select(values =>
