@@ -25,12 +25,45 @@ $paths = @(
     "samples/MiniExcel.Samples.Blazor/wwwroot",
     "src/icon.png",
     "src/logo_asf.png",
-    "src/MiniWord/icon.png"
+    "src/Word/MiniWord/icon.png"
 )
 $manifestPath = Join-Path $repositoryRoot "docs/legal/test-fixture-provenance.json"
+$requiredFiles = @(
+    "src/icon.png",
+    "src/logo_asf.png",
+    "src/Word/MiniWord/icon.png"
+)
 
 Push-Location $repositoryRoot
 try {
+    $isShallow = git rev-parse --is-shallow-repository
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to determine whether the repository history is shallow"
+    }
+    if ($isShallow -eq "true") {
+        throw "The repository history is shallow. Check out the full Git history before verifying provenance."
+    }
+
+    $missingRequiredFiles = @()
+    foreach ($requiredFile in $requiredFiles) {
+        if (-not (Test-Path -LiteralPath $requiredFile -PathType Leaf)) {
+            $missingRequiredFiles += $requiredFile
+            continue
+        }
+
+        git ls-files --error-unmatch -- $requiredFile *> $null
+        if ($LASTEXITCODE -ne 0) {
+            $missingRequiredFiles += $requiredFile
+        }
+    }
+    if ($missingRequiredFiles.Count -gt 0) {
+        Write-Host "Required tracked files missing from the provenance inventory:"
+        foreach ($requiredFile in $missingRequiredFiles | Sort-Object -Unique) {
+            Write-Host "  $requiredFile"
+        }
+        throw "$($missingRequiredFiles.Count) required tracked file(s) are missing"
+    }
+
     $files = @(git ls-files --cached --others --exclude-standard -- $paths |
         Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
         Sort-Object -Unique)
@@ -40,6 +73,11 @@ try {
 
     if ($files.Count -eq 0) {
         throw "No files were found for the provenance inventory"
+    }
+
+    $missingFromScan = @($requiredFiles | Where-Object { $_ -notin $files })
+    if ($missingFromScan.Count -gt 0) {
+        throw "Required provenance path was not scanned: $($missingFromScan -join ', ')"
     }
 
     $failures = @()
