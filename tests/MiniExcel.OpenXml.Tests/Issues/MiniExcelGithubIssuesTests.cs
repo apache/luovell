@@ -1,4 +1,4 @@
-// Licensed to the Apache Software Foundation (ASF) under one
+﻿// Licensed to the Apache Software Foundation (ASF) under one
 // or more contributor license agreements.  See the NOTICE file
 // distributed with this work for additional information
 // regarding copyright ownership.  The ASF licenses this file
@@ -757,13 +757,13 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         [
             new()
             {
-                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png")),
+                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png")),
                 SheetName = null, // default null is first sheet
                 CellAddress = "C3", // required
             },
             new()
             {
-                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                 PictureType = "image/png", // default PictureType = image/png
                 SheetName = "Demo",
                 CellAddress = "C9", // required
@@ -1837,11 +1837,11 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
 
         var value = new[]
         {
-            new { Name="github", Image=File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png"))},
-            new { Name="google", Image=File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png"))},
-            new { Name="microsoft", Image=File.ReadAllBytes(PathHelper.GetFile("images/microsoft_logo.png"))},
-            new { Name="reddit", Image=File.ReadAllBytes(PathHelper.GetFile("images/reddit_logo.png"))},
-            new { Name="stackoverflow", Image=File.ReadAllBytes(PathHelper.GetFile("images/stackoverflow_logo.png"))},
+            new { Name="github", Image=File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png"))},
+            new { Name="google", Image=File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png"))},
+            new { Name="microsoft", Image=File.ReadAllBytes(PathHelper.GetFile("images/test-image-green.png"))},
+            new { Name="reddit", Image=File.ReadAllBytes(PathHelper.GetFile("images/test-image-gold.png"))},
+            new { Name="stackoverflow", Image=File.ReadAllBytes(PathHelper.GetFile("images/test-image-purple.png"))},
         };
         _excelExporter.Export(filePath, value);
 
@@ -1929,7 +1929,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void TestIssue318()
     {
-        var imageByte = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png"));
+        var imageByte = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png"));
         using var path = AutoDeletingPath.Create();
         var value = new[]
         {
@@ -1940,7 +1940,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
 
         // import to byte[]
         {
-            const string expectedBase64 = "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAEXRFWHRTb2Z0d2FyZQBTbmlwYXN0ZV0Xzt0AAALNSURBVEiJ7ZVLTBNBGMdndrfdIofy0ERbCgcFeYRuCy2JGOPNRA9qeIZS6YEEogQj0YMmGOqDSATxQaLRxKtRID4SgjGelUBpaQvGZ7kpII8aWtjd2dkdDxsJoS1pIh6M/k+z8833m/3+8+0OJISArRa15cT/0D8CZTYPe32+Zy+GxjzjMzOzAACDYafdZquqOG7hzJtkwUQthRC6cavv0eN+QRTBujUQQp1OV1dbffZMq1arTRaqKIok4eZTrSNjHqIo6gIIIQBgbQwpal+Z/f7dPo2GoaiNHtJut3vjPhBe7+kdfvW61Mq1nGyaX1xYjkRzsk2Z6Rm8IOTvzWs73SLwwqjHK4jCgf3lcV6VxGgiECji7AXm0gvtHYQQnue/zy8ghCRJWlxaWuV5Qsilq9cKzLYiiz04ORVLiHP6A4NPRQlhjLWsVpZlnU63Y3umRqNhGCYjPV3HsrIsMwyDsYQQejIwGEuIA/WMT1AAaDSahnoHTdPKL1vXPKVp2umoZVkWAOj1+ZOCzs7NKYTo9XqjYRcAgKIo9ZRUu9VxltGYZTQAAL5+m0kKijEmAPCrqyJCcRuOECKI4lL4ByEEYykpaE62iQIgurLi9wchhLIsry8fYwwh9PomwuEwACDbZEoKauHMgKJSU1PbOy6Hpqdpml5fPsMwn7+EOru6IYQAghKrJSloTVUFURSX02G3lRw+WulqbA4EJ9XQh4+f2s6dr65zhkLTEEIKwtqaylhCnG/fauFO1Nfde/Bw6Hm/0WiYevc+LU2vhlK2pQwNvwQAsCwrYexyOrji4lhCnOaXZRljXONoOHTk2Ju3I/5AcC3EC0JZ+cE9Bea8IqursUkUker4BsWBqpIk6aL7Sm4htzvfvByJqJORaDS3kMsvLuns6kYIJcpNCFU17pvouXlHEET1URDEnt7bo2OezbMS/vp+R3/PdfKPQ38Ccg0E/CDcpY8AAAAASUVORK5CYII=";
+            var expectedBase64 = Convert.ToBase64String(imageByte);
             var rows = _excelImporter.Query(path.ToString(), true).ToList();
             var actulBase64 = Convert.ToBase64String((byte[])rows[0].Image);
             Assert.Equal(expectedBase64, actulBase64);
@@ -3038,13 +3038,13 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         [
             new()
            {
-               ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png")),
+               ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png")),
                SheetName = null, // default null is first sheet  
                CellAddress = "C3", // required  
            },
            new()
            {
-               ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+               ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                PictureType = "image/png", // default PictureType = image/png  
                SheetName = "Demo",
                CellAddress = "C9", // required  
@@ -3053,7 +3053,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
            },
            new()
            {
-               ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+               ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                PictureType = "image/png", // default PictureType = image/png  
                SheetName = "Demo",
                CellAddress = "E9", // required  
@@ -3080,13 +3080,13 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         [
             new()
             {
-                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png")),
+                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png")),
                 SheetName = null, // default null is first sheet  
                 CellAddress = "C3", // required  
             },
             new()
             {
-                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                 PictureType = "image/png", // default PictureType = image/png  
                 SheetName = "Demo",
                 CellAddress = "C9", // required  
@@ -3095,7 +3095,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             },
             new()
             {
-                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                 PictureType = "image/png", // default PictureType = image/png  
                 SheetName = "Demo",
                 CellAddress = "E9", // required  
@@ -3124,14 +3124,14 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             [
                 new()
                 {
-                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png")),
+                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png")),
                     SheetName = null, // default null is first sheet  
                     CellAddress = "C3", // required  
                 },
                 
                 new()
                 {
-                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                     PictureType = "image/png", // default PictureType = image/png  
                     SheetName = "Demo",
                     CellAddress = "C9", // required  
@@ -3141,7 +3141,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
                 
                 new()
                 {
-                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                     PictureType = "image/png", // default PictureType = image/png  
                     SheetName = "Demo",
                     CellAddress = "E9", // required  
@@ -3162,14 +3162,14 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             [
                 new()
                 {
-                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png")),
+                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png")),
                     SheetName = null, // default null is first sheet  
                     CellAddress = "D3", // required  
                 },
                 
                 new()
                 {
-                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                     PictureType = "image/png", // default PictureType = image/png  
                     SheetName = "Demo",
                     CellAddress = "D9", // required  
@@ -3179,7 +3179,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
                 
                 new()
                 {
-                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+                    ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
                     PictureType = "image/png", // default PictureType = image/png  
                     SheetName = "Demo",
                     CellAddress = "F9", // required  
