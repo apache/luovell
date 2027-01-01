@@ -106,58 +106,15 @@ internal partial class OpenXmlTemplate
     }
 
     private string GetFormattedValueWithImages(PropertyInfo? propInfo, object? cellValue, Type? type)
-        => GetImageMarker(cellValue) ?? GetFormattedValue(propInfo, cellValue, type, _configuration.Culture);
-
-    /// <summary>
-    /// Walks the remaining segments of a dotted placeholder expression from an already resolved root
-    /// value, so that nested scalars (e.g. {{Company.Logo}}) can be resolved. Index 0 is the root
-    /// property, which is the <paramref name="root"/> value itself.
-    /// </summary>
-    private static bool TryResolvePropertyPath(object? root, string[] segments, bool resolveNullParent, out object? value)
-    {
-        value = root;
-        for (var i = 1; i < segments.Length; i++)
-        {
-            // Only whole-cell placeholders treat a null parent as a resolved null value.
-            if (value is null or DBNull)
-                return resolveNullParent;
-
-            var type = value.GetType();
-            var property = type.GetProperty(segments[i], BindingFlags.Public | BindingFlags.Instance);
-            if (property is { CanRead: true } && property.GetIndexParameters().Length == 0)
-            {
-                value = property.GetValue(value);
-                continue;
-            }
-
-            var field = type.GetField(segments[i], BindingFlags.Public | BindingFlags.Instance);
-            if (field is not null)
-            {
-                value = field.GetValue(value);
-                continue;
-            }
-
-            value = null;
-            return false;
-        }
-
-        return true;
-    }
+        => GetImageMarker(cellValue) ?? GetFormattedValue(propInfo, cellValue, type);
 
     /// <summary>
     /// Replaces image markers embedded in a rendered row with empty cells, registering each image
     /// against its final cell reference. Coordinates are taken from the cell reference itself, which
     /// the surrounding code has already rewritten to the final (post collection expansion) row.
     /// </summary>
-    private string CaptureAndClearImageMarkers(string rowXml, int sheetIndex, ScopedXmlSerializer serializer)
+    private void CaptureAndClearImageMarkers(XElement rowElement, int sheetIndex)
     {
-        if ((_pendingImages.Count == 0 && _capturedImages.Count == 0) || !rowXml.Contains(ImageMarkerPrefix))
-            return rowXml;
-
-        // the row is parsed in the namespaces of the worksheet: the text that is rendered does not declare them
-        var rows = ParseRows(rowXml);
-        var rowElement = rows.Elements().First();
-
         var ht = rowElement.Attribute("ht")?.Value;
         var rowHeightPoints = double.TryParse(ht, NumberStyles.Float, CultureInfo.InvariantCulture, out var height)
             ? height 
@@ -172,41 +129,44 @@ internal partial class OpenXmlTemplate
             if (!CellReferenceConverter.TryParseCellReference(cellRef, out var column, out var row))
                 continue; // invalid cell reference
 
-            var textElement = col.Elements().First();
-            if (textElement.HasElements)
-                textElement = textElement.Elements().First();
-
-            foreach (Match match in ImageMarkerCellRegexImpl.Matches(textElement.Value))
+            var content = col.Element(SpreadsheetNs + "is") ?? col.Element(SpreadsheetNs + "v");
+            if (content is null)
+                continue;
+            foreach (var textElement in TemplateCell.GetTextElements(content))
             {
-                var imgId = match.Groups[1].Value;
-                if (TryResolvePendingImage(imgId, out var pending))
+                if (!textElement.Value.Contains(ImageMarkerPrefix))
+                    continue;
+
+                foreach (Match match in ImageMarkerCellRegexImpl.Matches(textElement.Value))
                 {
-                    var file = new FileDto
+                    var imgId = match.Groups[1].Value;
+                    if (TryResolvePendingImage(imgId, out var pending))
                     {
-                        SheetIndex = sheetIndex,
-                        RowIndex = row,
-                        CellIndex = column,
-                        Contents = pending.Bytes,
-                        Extension = pending.Extension,
-                        IsImage = true,
-        
-                        // Two images can share the same anchor cell (two placeholders in one cell, or the
-                        // same placeholder repeated), which would otherwise derive the same media part and
-                        // relationship id. The per-file suffix keeps every derived identifier unique.
-                        IdSuffix = (_files.Count + 1).ToString(CultureInfo.InvariantCulture)
-                    };
-        
-                    ApplyRowHeightSize(file, pending, rowHeightPoints);
-                    _files.Add(file);
-                    _capturedImages[imgId] = file;
+                        var file = new FileDto
+                        {
+                            SheetIndex = sheetIndex,
+                            RowIndex = row,
+                            CellIndex = column,
+                            Contents = pending.Bytes,
+                            Extension = pending.Extension,
+                            IsImage = true,
+
+                            // Two images can share the same anchor cell (two placeholders in one cell, or the
+                            // same placeholder repeated), which would otherwise derive the same media part and
+                            // relationship id. The per-file suffix keeps every derived identifier unique.
+                            IdSuffix = (_files.Count + 1).ToString(CultureInfo.InvariantCulture)
+                        };
+
+                        ApplyRowHeightSize(file, pending, rowHeightPoints);
+                        _files.Add(file);
+                        _capturedImages[imgId] = file;
+                    }
                 }
+
+                var newCellValue = ImageMarkerCellRegexImpl.Replace(textElement.Value, "");
+                textElement.SetValue(newCellValue.Trim());
             }
-
-            var newCellValue = ImageMarkerCellRegexImpl.Replace(textElement.Value, "");
-            textElement.SetValue(newCellValue.Trim());
         }
-
-        return serializer.SerializeContent(rows);
     }
 
     /// <summary>
@@ -247,16 +207,6 @@ internal partial class OpenXmlTemplate
         var widthEmu = (long)Math.Round(heightEmu * (size.Width / (double)size.Height));
         file.ImageWidthEmu = widthEmu;
         file.ImageHeightEmu = heightEmu;
-    }
-
-    [CreateSyncVersion]
-    private static async Task WriteDrawingReferenceAsync(XmlWriter writer, string? prefix, int sheetIndex)
-    {
-        // Use the writer's namespace tracking instead of a raw string so that the r prefix referenced
-        // by r:id is declared on the element whenever the worksheet does not already declare it.
-        await writer.WriteStartElementAsync(prefix, "drawing", Schemas.SpreadsheetmlXmlMain).ConfigureAwait(false);
-        await writer.WriteAttributeStringAsync("r", "id", Schemas.SpreadsheetmlXmlRelationships, $"rDrawing{sheetIndex}").ConfigureAwait(false);
-        await writer.WriteEndElementAsync().ConfigureAwait(false);
     }
 
     /// <summary>

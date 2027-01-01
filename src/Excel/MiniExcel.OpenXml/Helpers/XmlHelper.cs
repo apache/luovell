@@ -30,28 +30,32 @@ internal static partial class XmlHelper
     private static readonly Regex UppercaseX4LRegex = new("_(X[\\dA-Fa-f]{4})_", RegexOptions.Compiled);
 #endif
 
-    public static StringBuilder? EncodeString(string? encodeStr)
+    public static string? EncodeString(string? value)
     {
-        if (encodeStr is null)
-            return null;
+        if (value is null or "")
+            return value;
 
-        // Escape the underscore of every _xHHHH_, also when two of them
-        // share one (_x0041_x0042_), so Excel shows them as written
-        encodeStr = X4LRegex.Replace(encodeStr, "_x005F_");
+        // Escape the underscore of every _xHHHH_, including a shared one in _x0041_x0042_.
+        if (value.Contains("_x"))
+            value = X4LRegex.Replace(value, "_x005F_");
 
-        var sb = new StringBuilder(encodeStr.Length);
-        foreach (var ch in encodeStr)
+        // Most values can be passed straight to the XML writer. Only copy text that needs Excel escapes.
+        StringBuilder? encoded = null;
+        for (var i = 0; i < value.Length; i++)
         {
-            // XML parsers read a raw CR (or CRLF) as LF, so write CR the way Excel does
-            if (ch == '\r')
-                sb.Append("_x000D_");
-            else if (XmlConvert.IsXmlChar(ch))
-                sb.Append(ch);
-            else
-                sb.Append(XmlConvert.EncodeName(ch.ToString()));
+            var ch = value[i];
+            if (ch != '\r' && XmlConvert.IsXmlChar(ch))
+            {
+                encoded?.Append(ch);
+                continue;
+            }
+
+            // XML parsers normalize raw CR and CRLF to LF.
+            encoded ??= new StringBuilder(value.Length).Append(value, 0, i);
+            encoded.Append(ch == '\r' ? "_x000D_" : XmlConvert.EncodeName(ch.ToString()));
         }
 
-        return sb;
+        return encoded?.ToString() ?? value;
     }
 
     public static string? DecodeString(string? decodeStr)
@@ -78,12 +82,10 @@ internal static partial class XmlHelper
     /// <summary>
     /// Encode to XML (special characteres: &apos; &quot; &gt; &lt; &amp;)
     /// </summary>
-    public static string EncodeXml(string? value) => value is null ? ""
-        : EncodeString(value)
-            ?.Replace("&", "&amp;")
-            .Replace("<", "&lt;")
-            .Replace(">", "&gt;")
-            .Replace("\"", "&quot;")
-            .Replace("'", "&apos;")
-            .ToString() ?? "";
+    public static string EncodeXml(string? value) => EncodeString(value)
+        ?.Replace("&", "&amp;")
+        .Replace("<", "&lt;")
+        .Replace(">", "&gt;")
+        .Replace("\"", "&quot;")
+        .Replace("'", "&apos;") ?? "";
 }

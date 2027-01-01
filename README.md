@@ -946,6 +946,20 @@ The declarations are similar to Vue templates `{{variable_name}}` and collection
 
 Collection renderings support `IEnumerable`, `DataTable` and `DapperRow`.
 
+**Multiple collections on a row.** The renderer pairs items by index and emits as many rows as the
+longest collection. For example, if `a` has one item and `b` has three, `{{a.Name}}` is blank on the last
+two rows while `{{b.Name}}` supplies all three values. A null item keeps its position. The same rule
+applies when both placeholders share a cell. All rows of a repeating group use the same item index.
+A condition such as `@if(N == 1)` reads `N` from the first non-empty collection referenced on that
+template row. Once that collection runs out, the comparison evaluates to false.
+
+**Rich-text templates.** Keep each complete placeholder (including both pairs of braces) and each entire
+`@if` … `@endif` block in one XML text node. Use a single text node for a template formula (`$=`),
+header, group or merge marker. This applies to both inline and shared strings. Excel can split text
+into separate runs when the formatting changes. For example, you can bold the whole `{{people.Name}}`
+in `Name: {{people.Name}}`, but bolding only `Name` inside the braces can prevent substitution.
+Splitting a control marker such as `@endgroup` can cause records to be omitted.
+
 #### 1. Basic Fill
 
 Template:

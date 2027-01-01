@@ -17,23 +17,6 @@
 
 namespace Apache.Luovell.OpenXml.Templates;
 
-internal class XRowInfo
-{
-    public string FormatText { get; set; }
-    public string IEnumerablePropName { get; set; }
-    public XElement Row { get; set; }
-    public Type IEnumerableGenericType { get; set; }
-    public IDictionary<string, MemberInfo> PropsMap { get; set; }
-    public bool IsDictionary { get; set; }
-    public bool IsDataTable { get; set; }
-    public int CellIEnumerableValuesCount { get; set; }
-    public IList<object>? CellIlListValues { get; set; }
-    public IEnumerable? CellIEnumerableValues { get; set; }
-    public XMergeCell? IEnumerableMercell { get; set; }
-    public List<XMergeCell>? RowMercells { get; set; }
-    public List<XElement>? ConditionalFormats { get; set; }
-}
-
 internal class XMergeCell
 {
     public XMergeCell(XMergeCell mergeCell)
@@ -109,10 +92,9 @@ internal class MergeCellIndex(int rowStart, int rowEnd)
 
 internal class MemberInfo
 {
-    public PropertyInfo PropertyInfo { get; set; }
-    public FieldInfo FieldInfo { get; set; }
-    public Type UnderlyingMemberType { get; set; }
-    public PropertyInfoOrFieldInfo PropertyInfoOrFieldInfo { get; set; } = PropertyInfoOrFieldInfo.None;
+    public PropertyInfo? PropertyInfo { get; set; }
+    public FieldInfo? FieldInfo { get; set; }
+    public Type? UnderlyingMemberType { get; set; }
 }
 
 internal class GenerateCellValuesContext
@@ -123,7 +105,6 @@ internal class GenerateCellValuesContext
     public string CurrentHeader { get; set; }
     public int NewRowIndex { get; set; }
     public bool IsFirst { get; set; }
-    public int EnumerableIndex { get; set; }
 }
 
 internal class ConditionalFormatRange
@@ -141,7 +122,5 @@ internal struct Range
 
     public bool ContainsRow(int row) => StartRow <= row && row <= EndRow;
 }
-
-internal enum PropertyInfoOrFieldInfo { None, PropertyInfo, FieldInfo }
 
 internal enum SpecialCellType { None, Group, Endgroup, Merge, Header }
