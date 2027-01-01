@@ -38,7 +38,8 @@ function Get-PackageLicense {
         return "MIT"
     }
 
-    if ($licenseUrl -eq "http://go.microsoft.com/fwlink/?LinkId=329770") {
+    if ($licenseUrl -eq "http://go.microsoft.com/fwlink/?LinkId=329770" -or
+        $licenseUrl -match "^https://github\.com/Microsoft/dotnet/blob/.*/LICENSE$") {
         return "MIT"
     }
 
