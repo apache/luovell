@@ -103,6 +103,7 @@ public partial class CsvExporter
     public async Task<int> ExportAsync(Stream stream, object value, bool printHeader = true,
         CsvConfiguration? configuration = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
+        StreamHelper.TruncateToCurrentPosition(stream);
         var writer = new CsvWriter(stream, value, printHeader, configuration);
         await using var disposableWriter = writer.ConfigureAwait(false);
         var result = await writer.SaveAsAsync(progress, cancellationToken).ConfigureAwait(false);

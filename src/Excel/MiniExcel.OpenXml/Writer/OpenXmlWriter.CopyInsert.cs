@@ -52,6 +52,7 @@ internal partial class OpenXmlWriter
         ThrowIfTableInExistingWorkbook(conf);
 
         var oldArchive = await ZipArchive.CreateAsync(inStream, ZipArchiveMode.Read, true, Utf8WithBom, cancellationToken).ConfigureAwait(false);
+        StreamHelper.TruncateToCurrentPosition(outStream);
         var newArchive = await ZipArchive.CreateAsync(outStream, ZipArchiveMode.Create, true, Utf8WithBom, cancellationToken).ConfigureAwait(false);
         return new OpenXmlWriter(inStream, outStream, oldArchive, newArchive, value, sheetName, conf, printHeader);
     }

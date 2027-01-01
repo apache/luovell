@@ -51,6 +51,7 @@ internal static partial class MappingTemplateApplicator<T> where T : class
         }
         
         templateStream.Position = 0;
+        StreamHelper.TruncateToCurrentPosition(outputStream);
 
 #if NET10_0_OR_GREATER
         // Open template archive for reading

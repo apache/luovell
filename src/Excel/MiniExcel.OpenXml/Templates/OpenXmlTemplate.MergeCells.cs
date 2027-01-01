@@ -42,6 +42,7 @@ internal partial class OpenXmlTemplate
     [CreateSyncVersion]
     private async Task MergeSameCellsImplAsync(Stream stream, CancellationToken cancellationToken = default)
     {
+        StreamHelper.TruncateToCurrentPosition(_outputFileStream);
         await stream.CopyToAsync(_outputFileStream
 #if NET
             , cancellationToken
