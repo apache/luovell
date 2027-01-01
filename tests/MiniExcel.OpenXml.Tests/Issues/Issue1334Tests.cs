@@ -156,7 +156,13 @@ public class Issue1334Tests
         CheckGroups(new[] { new { name = "Tom" } }, table, "Sue", false);
     }
 
-    private static void CheckGroups(object a, object b, string expected, bool blank)
+    [Fact]
+    public void LeadingNullItemStaysBlankWhenAnotherGroupSuppliesTheRow()
+    {
+        CheckGroups(new object?[] { null }, new[] { new { name = "Sue" } }, "Sue", false, firstBlank: true);
+    }
+
+    private static void CheckGroups(object a, object b, string expected, bool blank, bool firstBlank = false)
     {
         using var template = new MemoryStream();
         using (var book = new XLWorkbook())
@@ -174,7 +180,9 @@ public class Issue1334Tests
         var sheetResult = result.Worksheet(1);
         sheetResult.Cell("D1").FormulaA1 = "ISBLANK(B1)";
         sheetResult.Cell("E1").FormulaA1 = "COUNTIF(B1:B1,\"<>\")";
-        Assert.Equal("Tom", sheetResult.Cell("A1").GetString());
+        sheetResult.Cell("F1").FormulaA1 = "ISBLANK(A1)";
+        Assert.Equal(firstBlank, sheetResult.Cell("F1").GetBoolean());
+        Assert.Equal(firstBlank ? "" : "Tom", sheetResult.Cell("A1").GetString());
         Assert.Equal(expected, sheetResult.Cell("B1").GetString());
         Assert.Equal("Name: " + expected, sheetResult.Cell("C1").GetString());
         Assert.Equal(blank, sheetResult.Cell("D1").GetBoolean());

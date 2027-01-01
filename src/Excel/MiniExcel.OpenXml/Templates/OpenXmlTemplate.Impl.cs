@@ -1598,8 +1598,9 @@ internal partial class OpenXmlTemplate
                         // get ienumerable runtime type
                         if (xRowInfo.IEnumerableGenericType is null) //avoid duplicate to add rowindexdiff (https://user-images.githubusercontent.com/12729184/114851348-522ac000-9e14-11eb-8244-4730754d6885.png)
                         {
-                            //TODO: optimize performance?              
-
+                            // A preceding group containing only nulls had no member map.
+                            // Count the current collection independently.
+                            xRowInfo.CellIEnumerableValuesCount = 0;
                             var first = true;
                             foreach (var element in xRowInfo.CellIEnumerableValues)
                             {
@@ -1666,6 +1667,12 @@ internal partial class OpenXmlTemplate
                         // Empty collection parameter will get exception  https://gitee.com/dotnetchina/MiniExcel/issues/I4WM67
                         if (xRowInfo.PropsMap is null)
                         {
+                            // A later group can supply the row. Keep the blank for this null item.
+                            if (xRowInfo.CellIEnumerableValuesCount == 1)
+                            {
+                                xRowInfo.SingleItemReplacements ??= new();
+                                xRowInfo.SingleItemReplacements[formatText] = null;
+                            }
                             v.Value = v.Value.Replace($"{{{{{propNames[0]}}}}}", propNames[1]);
                             break;
                         }
