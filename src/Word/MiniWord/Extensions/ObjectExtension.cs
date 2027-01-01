@@ -22,6 +22,7 @@ namespace Apache.Luovell.Extensions
     using System.Collections.Generic;
     using System.ComponentModel;
     using System.Dynamic;
+    using System.Linq;
 
 	internal static class ObjectExtension
 	{
@@ -92,6 +93,30 @@ namespace Apache.Luovell.Extensions
 				}
 				return reuslt;
 			}
+		}
+		// Joins a list of plain values, one per line, and returns anything else as it is.
+		internal static object JoinPlainValues(this object value)
+		{
+			// byte[] and char[] hold binary data or a piece of text, not a list. "is byte[]" would match sbyte[] too.
+			// A collection with a ToString of its own keeps that text.
+			var type = value?.GetType();
+			if (!(value is IEnumerable items) || value is string || type == typeof(byte[]) || type == typeof(char[]) ||
+				value.ToString() != type.ToString())
+				return value;
+
+			var hasPlainValues = type.GetInterfaces().Any(x =>
+				x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>) &&
+				IsPlainValueType(x.GetGenericArguments()[0]));
+			return hasPlainValues
+				? string.Join("\n", items.Cast<object>().Select(x =>
+					x is DateTime date ? date.ToString("yyyy-MM-dd HH:mm:ss") : x?.ToString()))
+				: value;
+		}
+		// Numbers, bool, char, enums and DateTime, nullable or not
+		private static bool IsPlainValueType(Type type)
+		{
+			type = Nullable.GetUnderlyingType(type) ?? type;
+			return type.IsPrimitive || type.IsEnum || type == typeof(decimal) || type == typeof(DateTime);
 		}
 		internal static bool IsStrongTypeEnumerable(this object obj)
 		{

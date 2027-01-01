@@ -663,6 +663,14 @@ namespace Apache.Luovell
             MiniWordPackage package,
             MiniWordPart part)
         {
+            var joined = value.JoinPlainValues();
+            if (joined != value)
+            {
+                // A condition on the list itself compares the same text as before, since "5\n6" would parse as a date.
+                text.Value = Regex.Replace(
+                    text.Value, @"{{if\(\s*{{" + Regex.Escape(key) + "}}", _ => "{{if(" + value);
+                value = joined;
+            }
             var placeholder = "{{" + key + "}}";
             var strings = value as IEnumerable<string>;
 
