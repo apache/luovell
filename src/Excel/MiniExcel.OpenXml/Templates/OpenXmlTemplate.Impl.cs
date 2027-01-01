@@ -1458,8 +1458,10 @@ internal partial class OpenXmlTemplate
             SetCellType(cell, ExcelDataTypes.Boolean);
     }
 
+    private enum GroupFieldMatch { Missing, NullParent, Exact }
+
     // Match only the requested path. A column or dictionary key may itself contain dots.
-    private bool TryResolveGroupField(object? item, string[] path, int index, int depth,
+    private GroupFieldMatch ResolveGroupField(object? item, string[] path, int index, int depth,
         out object? value, out PropertyInfo? property)
     {
         value = null;
@@ -1467,38 +1469,38 @@ internal partial class OpenXmlTemplate
         if (index == path.Length || item is null or DBNull)
         {
             value = item;
-            return true;
+            return index == path.Length ? GroupFieldMatch.Exact : GroupFieldMatch.NullParent;
         }
         if (depth > _configuration.RecursivePropertiesMaxDepth)
-            return false;
+            return GroupFieldMatch.Missing;
 
         if (item is not (DataRow or IDictionary<string, object?>))
         {
             if (!TryReadMember(item, path[index], out var member, out property))
-                return false;
+                return GroupFieldMatch.Missing;
             if (index + 1 == path.Length)
             {
                 value = member;
-                return true;
+                return GroupFieldMatch.Exact;
             }
-            return TryResolveGroupField(member, path, index + 1, depth + 1, out value, out property);
+            return ResolveGroupField(member, path, index + 1, depth + 1, out value, out property);
         }
 
         if (index + 1 == path.Length)
         {
             if (item is IDictionary<string, object?> fields)
-                return fields.TryGetValue(path[index], out value);
+                return fields.TryGetValue(path[index], out value) ? GroupFieldMatch.Exact : GroupFieldMatch.Missing;
 
             var row = (DataRow)item;
             if (!row.Table.Columns.Contains(path[index]))
-                return false;
+                return GroupFieldMatch.Missing;
             value = row[path[index]];
-            return true;
+            return GroupFieldMatch.Exact;
         }
 
         // Follow collection enumeration order. A skipped top-level null cannot
         // overwrite a flattened value, but a nested null is a real replacement.
-        var found = false;
+        var match = GroupFieldMatch.Missing;
         IEnumerable names = item is DataRow dataRow ? dataRow.Table.Columns : ((IDictionary<string, object?>)item).Keys;
         foreach (var column in names)
         {
@@ -1508,16 +1510,19 @@ internal partial class OpenXmlTemplate
                 continue;
 
             var field = item is DataRow tableRow ? tableRow[name] : ((IDictionary<string, object?>)item)[name];
-            if (found && ((field is null && depth == 0) || (field is null or DBNull && next < path.Length)))
+            if (field is null && depth == 0 && match == GroupFieldMatch.Exact)
                 continue;
-            if (TryResolveGroupField(field, path, next, depth + 1, out var candidate, out var metadata))
-            {
-                found = true;
-                value = candidate;
-                property = metadata;
-            }
+
+            var candidate = ResolveGroupField(field, path, next, depth + 1, out var result, out var metadata);
+            // An explicit dotted key takes precedence over an absent or null ancestor.
+            if (candidate == GroupFieldMatch.Missing || (candidate == GroupFieldMatch.NullParent && match == GroupFieldMatch.Exact))
+                continue;
+
+            match = candidate;
+            value = result;
+            property = metadata;
         }
-        return found;
+        return match;
     }
 
     private static int MatchGroupKey(string name, string[] path, int index)
@@ -1551,7 +1556,7 @@ internal partial class OpenXmlTemplate
         if (items.Length != 1)
             return;
 
-        if (!TryResolveGroupField(items[0], path, 1, 0, out var field, out var property))
+        if (ResolveGroupField(items[0], path, 1, 0, out var field, out var property) == GroupFieldMatch.Missing)
             return;
 
         var type = field?.GetType();

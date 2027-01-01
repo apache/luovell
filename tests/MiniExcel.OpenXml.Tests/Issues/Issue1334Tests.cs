@@ -198,6 +198,17 @@ public class Issue1334Tests
         CheckSecondary(new[] { item }, "Person.Name", expected);
     }
 
+    [Fact]
+    public void NullAncestorCannotHideExplicitSecondaryKey()
+    {
+        var item = new Dictionary<string, object?>
+        {
+            ["Person.Address.Name"] = "Sue",
+            ["Person"] = new { Address = (object?)null }
+        };
+        CheckSecondary(new[] { item }, "Person.Address.Name", "Sue");
+    }
+
     private static void CheckSecondary(object b, string path, string? expected)
     {
         using var template = new MemoryStream();
