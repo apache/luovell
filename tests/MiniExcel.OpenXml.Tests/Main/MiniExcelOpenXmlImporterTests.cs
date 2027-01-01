@@ -570,18 +570,19 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
     [Fact]
     public void TestStirctOpenXml()
     {
-        var path = PathHelper.GetFile("xlsx/TestStrictOpenXml.xlsx");
-        using (var archive = ZipFile.OpenRead(path))
+        using var path = AutoDeletingPath.Create();
+        WorkbookFixture.CreateStrict(path.FilePath);
+        using (var archive = ZipFile.OpenRead(path.FilePath))
         {
             using var reader = new StreamReader(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open());
             Assert.Contains(
                 "http://purl.oclc.org/ooxml/spreadsheetml/main",
                 reader.ReadToEnd());
         }
-        var columns = _excelImporter.GetColumnNames (path);
+        var columns = _excelImporter.GetColumnNames(path.FilePath);
         Assert.Equal(["A", "B", "C"], columns);
 
-        var rows = _excelImporter.Query(path).ToList();
+        var rows = _excelImporter.Query(path.FilePath).ToList();
         Assert.Equal(rows[0].A, "title1");
         Assert.Equal(rows[0].B, "title2");
         Assert.Equal(rows[0].C, "title3");

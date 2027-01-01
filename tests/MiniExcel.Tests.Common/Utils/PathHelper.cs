@@ -29,9 +29,6 @@ public static class PathHelper
             return TemplateFixture.Get(fileName);
         }
 
-        if (fileName.EndsWith("TestStrictOpenXml.xlsx", StringComparison.Ordinal))
-            return WorkbookFixture.CreateStrict();
-
         return $"../../../../data/{fileName}";
     }
 }

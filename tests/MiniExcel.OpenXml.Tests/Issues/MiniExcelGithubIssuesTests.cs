@@ -1449,7 +1449,10 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     public void Issue242()
     {
         using var file = AutoDeletingPath.Create(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.xls"));
-        File.WriteAllBytes(file.ToString(), "not an OOXML workbook"u8.ToArray());
+        WorkbookFixture.WriteLegacyOleHeader(file.FilePath);
+        Assert.Equal(
+            [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1],
+            File.ReadAllBytes(file.FilePath).Take(8));
         Assert.Throws<InvalidDataException>(() => _excelImporter.Query(file.ToString()).ToList());
 
         using var stream = File.OpenRead(file.ToString());
@@ -1663,7 +1666,10 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     public void TestIssue272()
     {
         using var file = AutoDeletingPath.Create();
-        File.WriteAllBytes(file.ToString(), "not a valid OOXML package"u8.ToArray());
+        WorkbookFixture.WriteLegacyOleHeader(file.FilePath);
+        Assert.Equal(
+            [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1],
+            File.ReadAllBytes(file.FilePath).Take(8));
         Assert.Throws<InvalidDataException>(() => _excelImporter.Query(file.ToString()).ToList());
     }
 

@@ -1150,7 +1150,10 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
     public async Task Issue242()
     {
         using var file = AutoDeletingPath.Create(Path.GetTempPath(), $"{Guid.NewGuid()}.xls");
-        File.WriteAllBytes(file.FilePath, "not an OOXML workbook"u8.ToArray());
+        WorkbookFixture.WriteLegacyOleHeader(file.FilePath);
+        Assert.Equal(
+            [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1],
+            File.ReadAllBytes(file.FilePath).Take(8));
         await Assert.ThrowsAsync<InvalidDataException>(
             async () => _ = await _excelImporter.QueryAsync(file.FilePath).ToListAsync());
 

@@ -23,9 +23,8 @@ namespace Apache.Luovell.Tests.Common.Utils;
 
 public static class WorkbookFixture
 {
-    public static string CreateStrict()
+    public static void CreateStrict(string path)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
         using (var workbook = new XLWorkbook())
         {
             for (var index = 1; index <= 3; index++)
@@ -59,7 +58,26 @@ public static class WorkbookFixture
             .Replace(
                 "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
                 "http://purl.oclc.org/ooxml/spreadsheetml/main"));
-        return path;
+    }
+
+    public static void WriteLegacyOleHeader(string path)
+    {
+        var header = new byte[512];
+        byte[] signature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+        signature.CopyTo(header, 0);
+        header[24] = 0x3E;
+        header[26] = 0x03;
+        header[28] = 0xFE;
+        header[29] = 0xFF;
+        header[30] = 0x09;
+        header[32] = 0x06;
+        header.AsSpan(48, 4).Fill(0xFF);
+        header[56] = 0x00;
+        header[57] = 0x10;
+        header.AsSpan(60, 4).Fill(0xFF);
+        header.AsSpan(68, 4).Fill(0xFF);
+        header.AsSpan(76, 436).Fill(0xFF);
+        File.WriteAllBytes(path, header);
     }
 
     public static void CreateSingleCellDimension(string path)
