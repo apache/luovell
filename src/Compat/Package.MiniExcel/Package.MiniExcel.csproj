@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <PackageId>MiniExcel</PackageId>
+        <Version>2.0.3-preview.3-incubating</Version>
         <Title>MiniExcel compatibility package (incubating)</Title>
         <PackageTags>excel;xlsx;csv;micro-helper;mini;openxml;helper;</PackageTags>
         <Description>MiniExcel compatibility package. Not recommended for new projects and may be removed in a future release. Install Apache.Luovell instead.</Description>

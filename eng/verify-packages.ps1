@@ -412,9 +412,14 @@ Push-Location $repositoryRoot
 try {
     Invoke-PackAll -SourceRoot "src" -Configuration $Configuration -Output $output
     $packages = Get-PackedPackages $output
-    $releaseVersions = @($packages.Version | Sort-Object -Unique)
+    $releaseVersions = @(
+        $packages |
+            Where-Object { $_.Id -like "Apache.Luovell*" } |
+            ForEach-Object Version |
+            Sort-Object -Unique
+    )
     if ($releaseVersions.Count -ne 1) {
-        throw "All packages must use one release version. Found: $($releaseVersions -join ', ')"
+        throw "All Apache.Luovell packages must use one release version. Found: $($releaseVersions -join ', ')"
     }
 
     $failures = @()
@@ -590,9 +595,14 @@ try {
         }
     }
 
-    $releaseVersions = @($packages.Version | Sort-Object -Unique)
+    $releaseVersions = @(
+        $packages |
+            Where-Object { $_.Id -like "Apache.Luovell*" } |
+            ForEach-Object Version |
+            Sort-Object -Unique
+    )
     if ($releaseVersions.Count -ne 1) {
-        $failures += "all packages must use one release version. Found: $($releaseVersions -join ', ')"
+        $failures += "all Apache.Luovell packages must use one release version. Found: $($releaseVersions -join ', ')"
     }
 
     if ($failures.Count -gt 0) {
