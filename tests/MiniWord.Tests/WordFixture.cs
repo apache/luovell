@@ -124,7 +124,8 @@ internal static class WordFixture
             Paragraph("{{if({{Company_Name}},==,MiniSofteware)ifFirst if chosen: {{Company_Name}} endif}}"),
             Paragraph("{{if({{Company_Name}},==,MaxiSoftware)ifSecond if chosen: {{Company_Name}} endif}}"),
             Paragraph("{{if({{Points}},>=,100)ifPoints are greater than 100 endif}}"),
-            Paragraph("{{if({{CreateDate}},>,2020-12-31)ifCreateDate is not less than 2021 endif}}")
+            Paragraph("{{if({{CreateDate}},>,2020-12-31)ifCreateDate is not less than 2021 endif}}"),
+            Paragraph("{{if({{CreateDate}},<,2020-12-31)ifCreateDate is not greater than 2021 endif}}")
         ],
         "TestIssue11.docx" => [Table(["Managers", "{{managers}}"], ["Employees", "{{employees}}"])],
         "TestIssue17.docx" =>
@@ -140,9 +141,7 @@ internal static class WordFixture
         ],
         "TestIssue37.docx" =>
         [
-            SplitParagraph("{{Co", "ntent}}", " is red"),
-            Paragraph("{{Content}}"),
-            Paragraph("{{Content2}}")
+            ColoredMultiPlaceholderParagraph("{{Content}}", " is red ", "{{Content2}}", "C00000")
         ],
         "TestIssue47.docx" =>
         [
@@ -162,6 +161,21 @@ internal static class WordFixture
             {
                 Space = part != part.Trim() ? SpaceProcessingModeValues.Preserve : null
             })).ToArray());
+
+    private static Paragraph ColoredMultiPlaceholderParagraph(
+        string first,
+        string separator,
+        string second,
+        string color) =>
+        new(
+            ColoredRun(first, color),
+            ColoredRun(separator, color),
+            ColoredRun(second, color));
+
+    private static Run ColoredRun(string text, string color) =>
+        new(
+            new RunProperties(new Color { Val = color }),
+            new Text(text) { Space = SpaceProcessingModeValues.Preserve });
 
     private static Table Table(params string[][] rows) =>
         new(rows.Select(values =>

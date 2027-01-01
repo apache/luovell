@@ -102,6 +102,7 @@ namespace MiniWordTests
                 var xml = Helpers.GetZipFileContent(path, "word/document.xml");
                 Assert.Contains(@"Test", xml);
                 Assert.Contains(@"Test2", xml);
+                Assert.Contains(@"<w:color w:val=""C00000""", xml);
             }
 
             {
@@ -124,6 +125,7 @@ namespace MiniWordTests
                 var xml = Helpers.GetZipFileContent(path, "word/document.xml");
                 Assert.Contains(@"Test", xml);
                 Assert.Contains(@"Test2", xml);
+                Assert.Contains(@"<w:color w:val=""C00000""", xml);
             }
         }
 
