@@ -669,7 +669,7 @@ internal partial class OpenXmlReader : IMiniExcelReader
         return sheetRecords;
     }
 
-    internal class CellAndColumn(object? cellValue, int columnIndex)
+    internal readonly struct CellAndColumn(object? cellValue, int columnIndex)
     {
         public object? CellValue { get; } = cellValue;
         public int ColumnIndex { get; } = columnIndex;
