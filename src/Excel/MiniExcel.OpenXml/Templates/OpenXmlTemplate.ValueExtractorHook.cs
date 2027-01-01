@@ -33,7 +33,7 @@ internal partial class OpenXmlTemplate
     /// Recursively flattens an object graph into a dictionary of "key.subkey" pairs and fully formats the values.
     /// Includes protection against circular references and stack overflow via depth limiting.
     /// </summary>
-    private void FlattenAndFormatValues(Dictionary<string, string> replacements, string key, object? value, int maxDepth, PropertyInfo? propInfo = null)
+    private void FlattenAndFormatValues(Dictionary<string, string> replacements, HashSet<string> nullKeys, string key, object? value, int maxDepth, PropertyInfo? propInfo = null)
     {
         // Initialize a HashSet with reference equality comparer to track visited objects and prevent infinite loops from circular references.
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance); 
@@ -54,12 +54,14 @@ internal partial class OpenXmlTemplate
             int currentDepth,
             HashSet<object> visited)
         {
-            // Handle null values or invalid types
-            if (value?.GetType() is not { } type)
+            if (value is null or DBNull)
             {
+                nullKeys.Add(key);
                 replacements[key] = string.Empty;
                 return;
             }
+
+            var type = value.GetType();
 
             // 1. Primitive types / Enums: Format directly, do not consume depth and do not enter reference tracking.
             if (type.IsPrimitive || type.IsEnum ||
@@ -68,6 +70,7 @@ internal partial class OpenXmlTemplate
                 type == typeof(byte[]) ||
                 Nullable.GetUnderlyingType(type) != null)
             {
+                nullKeys.Remove(key);
                 replacements[key] = GetFormattedValueWithImages(propInfo, value, type);
                 return;
             }
@@ -94,6 +97,7 @@ internal partial class OpenXmlTemplate
                     return;
                 }
 
+                nullKeys.Remove(key);
                 replacements[key] = GetFormattedValueWithImages(propInfo, value, type);
 
                 // 5. Object property recursion: Get public instance properties filtering out indexers and write-only properties.

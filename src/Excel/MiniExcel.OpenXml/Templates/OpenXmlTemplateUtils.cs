@@ -26,7 +26,7 @@ internal class XRowInfo
     public IDictionary<string, MemberInfo> PropsMap { get; set; }
     public bool IsDictionary { get; set; }
     public bool IsDataTable { get; set; }
-    public Dictionary<string, string>? SingleItemReplacements { get; set; }
+    public Dictionary<string, string?>? SingleItemReplacements { get; set; }
     public int CellIEnumerableValuesCount { get; set; }
     public IList<object>? CellIlListValues { get; set; }
     public IEnumerable? CellIEnumerableValues { get; set; }

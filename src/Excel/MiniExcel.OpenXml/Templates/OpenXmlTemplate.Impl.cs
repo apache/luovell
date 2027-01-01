@@ -399,7 +399,7 @@ internal partial class OpenXmlTemplate
 
         // for grouped cells
         bool groupingStarted = false;
-        bool hasEverGroupStarted = false;
+        int groupStartCount = 0; // the @group rows left out so far
         int groupStartRowIndex = 0;
         IList<object>? cellIEnumerableValues = null;
         bool isCellIEnumerableValuesSet = false;
@@ -437,7 +437,7 @@ internal partial class OpenXmlTemplate
             if (specialCellType == SpecialCellType.Group)
             {
                 groupingStarted = true;
-                hasEverGroupStarted = true;
+                groupStartCount++;
                 groupStartRowIndex = rowNo;
                 isFirstRound = true;
                 prevHeader = "";
@@ -445,7 +445,12 @@ internal partial class OpenXmlTemplate
             }
             else if (specialCellType == SpecialCellType.Endgroup)
             {
-                if (cellIEnumerableValuesIndex >= cellIEnumerableValues?.Count - 1)
+                // Without an open group there is nothing to repeat or to close: the marker row is only left out
+                if (!groupingStarted)
+                    continue;
+
+                // The rows are only repeated while the group has an item left. A group without rows has no items at all.
+                if (cellIEnumerableValues is null || cellIEnumerableValuesIndex >= cellIEnumerableValues.Count - 1)
                 {
                     groupingStarted = false;
                     groupStartRowIndex = 0;
@@ -476,8 +481,9 @@ internal partial class OpenXmlTemplate
                 isCellIEnumerableValuesSet = true;
             }
 
-            var groupingRowDiff = hasEverGroupStarted
-                ? cellIEnumerableValuesIndex * groupRowCount - headerDiff - 1 : 0;
+            // headerDiff counts the @endgroup rows and the headers left out, so the @group rows are subtracted on their own
+            var groupingRowDiff = groupStartCount > 0
+                ? cellIEnumerableValuesIndex * groupRowCount - headerDiff - groupStartCount : 0;
 
             if (groupingStarted)
             {
@@ -737,25 +743,45 @@ internal partial class OpenXmlTemplate
 
         // https://github.com/mini-software/MiniExcel/issues/771 Saving by template introduces unintended value replication in each row #771
         var notFirstRowElement = new XElement(rowElement);
+        var wholeCellKeys = new HashSet<string>();
         foreach (var cell in notFirstRowElement.Elements(SpreadsheetNs + "c"))
         {
-            // Try <v> first (for t="n"/t="b" cells), then <is><t> (for t="inlineStr" cells)
-            if (cell.Element(SpreadsheetNs + "v") is { } vTag)
-            {
-                if (!NonTemplateRegex.IsMatch(vTag.Value))
-                    vTag.Value = string.Empty;
-            }
-            else
-            {
-                // Handle inline string cells
-                var t = cell.Element(SpreadsheetNs + "is")?.Element(SpreadsheetNs + "t");
-                if (t is not null && !NonTemplateRegex.IsMatch(t.Value))
-                    t.Value = string.Empty;
-            }
+            var value = cell.Element(SpreadsheetNs + "v") ?? cell.Element(SpreadsheetNs + "is")?.Element(SpreadsheetNs + "t");
+            if (value is null)
+                continue;
+
+            var text = value.Value;
+            if (!NonTemplateRegex.IsMatch(text))
+                value.Value = string.Empty;
+            else if (GetWholeCellKey(text) is { } key)
+                wholeCellKeys.Add(key);
         }
+
+        var replacements = new Dictionary<string, string>();
+        var nullKeys = new HashSet<string>();
+        MatchEvaluator replace = match => replacements.GetValueOrDefault(match.Groups[1].Value, string.Empty);
+        Func<string, bool> isNullKey = key =>
+        {
+            if (nullKeys.Contains(key))
+                return true;
+
+            // A dictionary can supply an explicit dotted key even when its parent is null.
+            if (replacements.ContainsKey(key))
+                return false;
+
+            foreach (var parent in nullKeys)
+            {
+                if (key.Length > parent.Length && key[parent.Length] == '.' && key.StartsWith(parent, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        };
 
         foreach (var item in rowInfo.CellIEnumerableValues)
         {
+            replacements.Clear();
+            nullKeys.Clear();
             iEnumerableIndex++;
 
             rowXml.Clear()
@@ -831,17 +857,17 @@ internal partial class OpenXmlTemplate
                 rowXml.Replace(extract, newCellValue);
             }
 
-            var substXmlRow = rowXml.ToString();
-
+            string substXmlRow;
             if (item is null)
             {
+                substXmlRow = rowXml.ToString();
+                if (wholeCellKeys.Count > 0 || newCellValue is not null)
+                    substXmlRow = ClearNullCells(substXmlRow, static _ => true, serializer);
+
                 substXmlRow = ReplaceCollectionPlaceholders(substXmlRow, static _ => string.Empty);
             }
             else
             {
-                var replacements = new Dictionary<string, string>();
-                string MatchDelegate(Match x) => replacements.GetValueOrDefault(x.Groups[1].Value, "");
-
                 foreach (var prop in rowInfo.PropsMap)
                 {
                     var propInfo = prop.Value.PropertyInfo;
@@ -864,7 +890,12 @@ internal partial class OpenXmlTemplate
                     }
 
                     if (cellValue is null)
+                    {
+                        // A skipped null entry must not hide a value already flattened under the same key.
+                        if (!replacements.ContainsKey(key))
+                            nullKeys.Add(key);
                         continue;
+                    }
 
                     var type = isDictOrTable
                         ? prop.Value.UnderlyingMemberType
@@ -878,9 +909,10 @@ internal partial class OpenXmlTemplate
 
                     var replacementValue = GetFormattedValueWithImages(propInfo, cellValue, type);
                     
+                    nullKeys.Remove(key);
                     replacements[key] = replacementValue;
                     if (cellValue is not byte[] && !isDictionaryBoolean)
-                        FlattenAndFormatValues(replacements, key, cellValue, _configuration.RecursivePropertiesMaxDepth, propInfo);
+                        FlattenAndFormatValues(replacements, nullKeys, key, cellValue, _configuration.RecursivePropertiesMaxDepth, propInfo);
 
                     rowXml.Replace($"@header{{{{{key}}}}}", replacementValue);
 
@@ -896,7 +928,12 @@ internal partial class OpenXmlTemplate
                 if (rowInfo.SingleItemReplacements is not null)
                 {
                     foreach (var entry in rowInfo.SingleItemReplacements)
-                        replacements[entry.Key] = entry.Value;
+                    {
+                        if (entry.Value is null)
+                            nullKeys.Add(entry.Key);
+                        else
+                            replacements[entry.Key] = entry.Value;
+                    }
                 }
 
                 // A header that repeats the previous one is skipped before its placeholders are replaced: the row is not written, so a value that cannot be written as markup (in a comment, for instance) must not stop the fill for it.
@@ -907,7 +944,11 @@ internal partial class OpenXmlTemplate
                 }
 
                 substXmlRow = rowXml.ToString();
-                substXmlRow = ReplaceCollectionPlaceholders(substXmlRow, MatchDelegate);
+                // A conditional or header replacement can expose a whole-cell placeholder at render time.
+                if (nullKeys.Count > 0 && (newCellValue is not null || isHeaderRow || wholeCellKeys.Any(isNullKey)))
+                    substXmlRow = ClearNullCells(substXmlRow, isNullKey, serializer);
+
+                substXmlRow = ReplaceCollectionPlaceholders(substXmlRow, replace);
                 var conditionalTouchesMarkup = !string.IsNullOrEmpty(newCellValue) && extract.AsSpan().IndexOfAny('<', '>') >= 0;
                 substXmlRow = RemoveEmptyCellValues(substXmlRow, canRemoveEmptyValuesDirectly && !conditionalTouchesMarkup);
             }
@@ -1312,6 +1353,46 @@ internal partial class OpenXmlTemplate
         static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
     }
 
+    // Excel counts an empty inline string as a value. Keep the cell and its style, but omit the value and type.
+    private static bool TryClearCellValue(XElement cell, XElement value)
+    {
+        if (cell.Element(SpreadsheetNs + "f") is not null)
+            return false;
+
+        if (value.Name == SpreadsheetNs + "v" && value.Attributes().Any(a => !a.IsNamespaceDeclaration))
+            return false;
+
+        var content = value.Name == SpreadsheetNs + "t" ? value.Parent! : value;
+        if (content.Value != value.Value)
+            return false;
+
+        cell.Attribute("t")?.Remove();
+        content.Remove();
+        return true;
+    }
+
+    private static string? GetWholeCellKey(string text)
+    {
+        // XElement has already decoded the text, so angle brackets are literal, just as in CDATA.
+        var match = LiteralTemplateRegex.Match(text);
+        return match.Success && match.Length == text.Length ? match.Groups[1].Value : null;
+    }
+
+    private string ClearNullCells(string rowXml, Func<string, bool> isNullKey, ScopedXmlSerializer serializer)
+    {
+        // Check the original placeholders before substitution so literal text and explicit empty strings survive.
+        var rows = ParseRows(rowXml);
+        var changed = false;
+        foreach (var cell in rows.Elements(SpreadsheetNs + "row").Elements(SpreadsheetNs + "c"))
+        {
+            var value = cell.Element(SpreadsheetNs + "v") ?? cell.Element(SpreadsheetNs + "is")?.Element(SpreadsheetNs + "t");
+            if (value is not null && GetWholeCellKey(value.Value) is { } key && isNullKey(key))
+                changed |= TryClearCellValue(cell, value);
+        }
+
+        return changed ? serializer.SerializeContent(rows) : rowXml;
+    }
+
     private static void SetCellType(XElement cell, string type)
     {
         // Force inlineStr for strings
@@ -1466,8 +1547,11 @@ internal partial class OpenXmlTemplate
 
                             object? field;
                             if (item is IDictionary<string, object?> dictionary && propNames.Length == 2)
-                                dictionary.TryGetValue(propNames[1], out field);
-                            else if (!TryResolvePropertyPath(item, propNames, out field))
+                            {
+                                if (!dictionary.TryGetValue(propNames[1], out field))
+                                    continue;
+                            }
+                            else if (!TryResolvePropertyPath(item, propNames, resolveNullParent: !isMultiMatch, out field))
                                 continue;
 
                             var fieldType = field?.GetType();
@@ -1482,7 +1566,9 @@ internal partial class OpenXmlTemplate
                                 ? item.GetType().GetProperty(propNames[1])
                                 : null;
                             xRowInfo.SingleItemReplacements ??= new();
-                            xRowInfo.SingleItemReplacements[formatText] = GetFormattedValueWithImages(property, field, fieldType);
+                            xRowInfo.SingleItemReplacements[formatText] = field is null or DBNull
+                                ? null
+                                : GetFormattedValueWithImages(property, field, fieldType);
                             continue;
                         }
 
@@ -1681,7 +1767,7 @@ internal partial class OpenXmlTemplate
                     {
                         // Resolve the full property path so that nested scalars such as {{Company.Logo}} work.
                         var resolvedValue = cellValue;
-                        if (propNames.Length > 1 && !TryResolvePropertyPath(cellValue, propNames, out resolvedValue))
+                        if (propNames.Length > 1 && !TryResolvePropertyPath(cellValue, propNames, resolveNullParent: !isMultiMatch, out resolvedValue))
                             continue;
 
                         if (GetImageMarker(resolvedValue) is { } imageMarker)
@@ -1691,6 +1777,9 @@ internal partial class OpenXmlTemplate
                             v?.SetValue(v.Value.Replace($"{{{{{formatText}}}}}", imageMarker));
                             continue;
                         }
+
+                        if (!isMultiMatch && resolvedValue is (null or DBNull) && v is not null && TryClearCellValue(cell, v))
+                            continue;
 
                         // Convert to string using invariant culture: if the current culture were to be set to de-DE or tr-TR
                         // a value such as the date "01.01.2021" would read as the number 1012021 once converted back to decimal,

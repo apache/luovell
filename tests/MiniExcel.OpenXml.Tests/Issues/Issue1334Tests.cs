@@ -126,4 +126,30 @@ public class Issue1334Tests
         Assert.Equal(17d, output.Cell("E1").GetDouble());
         Assert.Equal("Tom", output.Cell("F1").GetString());
     }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", false)]
+    [InlineData("Sue", false)]
+    public void SingleItemGroupDistinguishesNullFromEmptyString(string? name, bool blank)
+    {
+        using var template = new MemoryStream();
+        using (var book = new XLWorkbook())
+        {
+            var sheet = book.AddWorksheet("Data");
+            sheet.Cell("A1").Value = "{{a.name}}";
+            sheet.Cell("B1").Value = "{{b.name}}";
+            sheet.Cell("C1").Value = "Name: {{b.name}}";
+            book.SaveAs(template);
+        }
+
+        var values = new { a = new[] { new { name = "Tom" } }, b = new[] { new { name } } };
+        using var output = new MemoryStream();
+        MiniExcelV2.Templaters.GetOpenXmlTemplater().FillTemplate(output, template, values);
+        using var result = new XLWorkbook(output);
+        var row = result.Worksheet(1);
+        row.Cell("D1").FormulaA1 = "ISBLANK(B1)";
+        Assert.Equal(blank, row.Cell("D1").GetBoolean());
+        Assert.Equal("Name: " + name, row.Cell("C1").GetString());
+    }
 }
