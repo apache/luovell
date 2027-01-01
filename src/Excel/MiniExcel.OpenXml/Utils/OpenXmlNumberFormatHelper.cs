@@ -61,8 +61,8 @@ internal static class Evaluator
         {
             string => sections.Count >= 4 ? sections[3] : null,
             DateTime => GetFirstSection(sections, SectionType.Date), // TODO: Check date conditions need date helpers and Date1904 knowledge
-            TimeSpan => GetNumericSection(sections),
-            double or int or short => GetNumericSection(sections),
+            TimeSpan duration => GetNumericSection(sections, duration.TotalDays),
+            double or int or short => GetNumericSection(sections, Convert.ToDouble(value, CultureInfo.InvariantCulture)),
             _ => null
         };
     }
@@ -72,9 +72,28 @@ internal static class Evaluator
         return sections.FirstOrDefault(section => section.Type == type);
     }
 
-    private static Section? GetNumericSection(List<Section> sections)
+    public static Section? GetNumericSection(List<Section> sections, double value)
     {
-        return sections.Count < 3 ? null : sections[2];
+        var numericCount = sections.Count;
+        if (numericCount > 0 && sections[^1].HasTextPlaceholder)
+            numericCount--;
+
+        if (numericCount == 0)
+            return null;
+
+        // With two sections, zero shares the positive format. A third section gives zero its own format.
+        var useFirst = numericCount == 1 || value > 0 || (value == 0 && numericCount == 2);
+        if (sections[0].Condition?.Invoke(value) ?? useFirst)
+            return sections[0];
+
+        if (numericCount < 2)
+            return null;
+
+        var useSecond = numericCount == 2 || value < 0;
+        if (sections[1].Condition?.Invoke(value) ?? useSecond)
+            return sections[1];
+
+        return numericCount >= 3 ? sections[2] : null;
     }
 }
 
@@ -93,6 +112,8 @@ internal class Section
 {
     public int SectionIndex { get; set; }
     public SectionType Type { get; set; }
+    public Func<double, bool>? Condition { get; set; }
+    public bool HasTextPlaceholder { get; set; }
     public List<string>? GeneralTextDateDurationParts { get; set; }
 }
 
@@ -581,18 +602,18 @@ internal static class Parser
     {
         var tokenizer = new Tokenizer(formatString);
         var sections = new List<Section>();
-        syntaxError = false;
         while (true)
         {
-            var section = ParseSection(tokenizer, sections.Count, out var sectionSyntaxError);
-
-            if (sectionSyntaxError)
-                syntaxError = true;
-
+            var section = ParseSection(tokenizer, sections.Count, out syntaxError);
             if (section is null)
                 break;
 
             sections.Add(section);
+            if (tokenizer.Peek() != ';')
+                break;
+
+            // Empty sections still occupy a position, including after a trailing separator.
+            tokenizer.Advance();
         }
 
         return sections;
@@ -606,31 +627,27 @@ internal static class Parser
         bool hasTextPart = false;
         bool hasPlaceholders = false;
         List<string> tokens = [];
+        Func<double, bool>? condition = null;
 
         syntaxError = false;
-        while (ReadToken(reader, out syntaxError) is { } token)
+        while (reader.Peek() != ';' && ReadToken(reader, out syntaxError) is { } token)
         {
-            if (token == ";")
-                break;
-
+            tokens.Add(token);
             hasPlaceholders |= Token.IsPlaceholder(token);
+            hasGeneralPart |= Token.IsGeneral(token);
+            if (token.Length >= 4 && token[0] == '[' && token[1] is '<' or '>' or '=')
+                condition = ParseCondition(token);
 
-            if (Token.IsDatePart(token))
+            // The color directive also starts with "[m".
+            if (Token.IsDatePart(token) && !token.Equals("[Magenta]", StringComparison.OrdinalIgnoreCase))
             {
                 hasDateParts = true;
                 hasDurationParts |= Token.IsDurationPart(token);
-                tokens.Add(token);
-            }
-            else
-            {
-                tokens.Add(token);
             }
         }
 
-        if (syntaxError || tokens.Count == 0)
-        {
+        if (syntaxError)
             return null;
-        }
 
         if (
             (hasDateParts && (hasGeneralPart || hasTextPart)) ||
@@ -686,7 +703,29 @@ internal static class Parser
         {
             Type = type,
             SectionIndex = index,
+            Condition = condition,
+            // Empty sections and literals are also parsed as Text but still occupy a numeric position.
+            HasTextPlaceholder = type == SectionType.Text && tokens.Contains("@"),
             GeneralTextDateDurationParts = generalTextDateDuration
+        };
+    }
+
+    private static Func<double, bool>? ParseCondition(string token)
+    {
+        var operatorLength = token[2] is '=' or '>' ? 2 : 1;
+        var operand = token.Substring(1 + operatorLength, token.Length - operatorLength - 2);
+        if (!double.TryParse(operand, NumberStyles.Float, CultureInfo.InvariantCulture, out var threshold))
+            return null;
+
+        return token.Substring(1, operatorLength) switch
+        {
+            "<" => value => value < threshold,
+            "<=" => value => value <= threshold,
+            ">" => value => value > threshold,
+            ">=" => value => value >= threshold,
+            "=" => value => value == threshold,
+            "<>" => value => value != threshold,
+            _ => null
         };
     }
 
@@ -768,14 +807,14 @@ internal static class Parser
     private static string? ReadToken(Tokenizer reader, out bool syntaxError)
     {
         var offset = reader.Position;
-        if (ReadLiteral(reader) ||
+        if (reader.ReadString("General", true) ||
+            ReadLiteral(reader) ||
             reader.ReadEnclosed('[', ']') ||
 
             // Symbols
             reader.ReadOneOf("#?,!&%+-$€£0123456789{}():;/.@ ") ||
             reader.ReadString("e+", true) ||
             reader.ReadString("e-", true) ||
-            reader.ReadString("General", true) ||
 
             // Date
             reader.ReadString("am/pm", true) ||

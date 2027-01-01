@@ -200,7 +200,7 @@ internal partial class OpenXmlStyles
         if (value is not double number)
             return value;
 
-        var sf = GetStyleFormat(index);
+        var sf = GetStyleFormat(index)?.ForValue(number);
         
         if (sf?.Type is null)
             return value;
@@ -266,6 +266,33 @@ internal class NumberFormatString(string? formatCode, Type type, bool needConver
     public string? FormatCode { get; } = formatCode;
     public Type Type { get; set; } = type;
     public bool NeedConvertToString { get; } = needConvertToString;
+
+    // Resolve the value type separately from the format code exposed by the metadata reader.
+    private static readonly NumberFormatString Duration = new(null, typeof(TimeSpan?));
+    private static readonly NumberFormatString Date = new(null, typeof(DateTime?));
+    private readonly List<Section>? _durationSections = GetDurationSections(formatCode);
+
+    private static List<Section>? GetDurationSections(string? code)
+    {
+        if (code is null || !code.Contains("["))
+            return null;
+
+        var sections = new OpenXmlNumberFormatHelper(code).Sections;
+        return sections.Exists(section => section.Type == SectionType.Duration) ? sections : null;
+    }
+
+    public NumberFormatString? ForValue(double number)
+    {
+        if (_durationSections is null)
+            return this;
+
+        return Evaluator.GetNumericSection(_durationSections, number)?.Type switch
+        {
+            SectionType.Duration => Duration,
+            SectionType.Date => Date,
+            _ => null
+        };
+    }
 }
 
 internal class StyleRecord
