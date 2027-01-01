@@ -17,6 +17,7 @@
 
 using Apache.Luovell.OpenXml.Models;
 using Apache.Luovell.Tests.Common.Utils;
+using ClosedXML.Excel;
 
 namespace Apache.Luovell.OpenXml.Tests.MultipleSheets;
 
@@ -180,20 +181,29 @@ public class MiniExcelOpenXmlMultipleSheetTests
     [Fact]
     public void ReadSheetVisibilityStateTest()
     {
-        var path = PathHelper.GetFile("xlsx/TestMultiSheetWithHiddenSheet.xlsx");
+        using var file = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("Sheet2");
+            workbook.AddWorksheet("Sheet1");
+            workbook.AddWorksheet("Sheet3");
+            workbook.AddWorksheet("HiddenSheet4").Hide();
+            workbook.SaveAs(file.ToString());
+        }
+        var path = file.ToString();
         var sheetInfos =  _excelImporter.GetSheetInformations(path).ToList();
         Assert.Collection(sheetInfos,
             i =>
             {
                 Assert.Equal(0u, i.Index);
-                Assert.Equal(2u, i.Id);
+                Assert.Equal(1u, i.Id);
                 Assert.Equal(SheetState.Visible, i.State);
                 Assert.Equal("Sheet2", i.Name);
             },
             i =>
             {
                 Assert.Equal(1u, i.Index);
-                Assert.Equal(1u, i.Id);
+                Assert.Equal(2u, i.Id);
                 Assert.Equal(SheetState.Visible, i.State);
                 Assert.Equal("Sheet1", i.Name);
             },
@@ -207,7 +217,7 @@ public class MiniExcelOpenXmlMultipleSheetTests
             i =>
             {
                 Assert.Equal(3u, i.Index);
-                Assert.Equal(5u, i.Id);
+                Assert.Equal(4u, i.Id);
                 Assert.Equal(SheetState.Hidden, i.State);
                 Assert.Equal("HiddenSheet4", i.Name);
             });

@@ -28,8 +28,8 @@ records.
 
 The provenance check covers:
 
-- all 126 files currently tracked below `tests/data`;
-- all 17 files currently tracked below `tests/MiniWord.Tests/TestData`;
+- all 109 files currently tracked below `tests/data`;
+- all 4 files currently tracked below `tests/MiniWord.Tests/TestData`;
 - documentation images below `docs/images`;
 - sample package assets below `samples/MiniExcel.Samples.Blazor/wwwroot`;
 - package and project icons below `src`.
@@ -40,9 +40,9 @@ Run the check from the repository root:
 pwsh -File eng/verify-binary-provenance.ps1
 ```
 
-For every pre-existing fixture, the check requires a Git commit that introduced
-it. The commit hash, author, date, and subject are therefore available from
-local repository history and can be reproduced with:
+For every retained fixture, the manifest records a SHA-256 and project-generated
+status. For historical review references, an introduction commit can be
+reproduced with:
 
 ```powershell
 git log --follow --diff-filter=A --format=fuller -- <path>
@@ -52,11 +52,10 @@ Most Office fixtures are linked to issue-specific or regression-test commits,
 while generated OOXML documents and screenshots were contributed alongside the
 tests or documentation that consume them.
 
-The machine-readable `test-fixture-provenance.json` file contains SHA-256,
-Git-origin metadata, and a rights-review status for all 143 test fixtures:
+The machine-readable `test-fixture-provenance.json` file contains SHA-256 and
+generation metadata for all 113 retained test fixtures:
 
-- 23 neutral or data-only fixtures are `project-generated`;
-- 120 pre-existing Office files are `pmc-review-required`.
+- 90 retained XLSX files and 23 data/image fixtures are `project-generated`.
 
 Unreferenced Office outputs, media, and extracted OOXML directories were removed
 instead of being retained solely because they had once been generated or
@@ -70,11 +69,9 @@ neutral images.
 | ExcelNumberFormat-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | ExcelDataReader-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | `tests/data/images/test-image-*.png` | Generated geometrically by this project; these files contain no third-party logos |
-| Issue-reproduction Office files and embedded media | Git origin is recorded; any third-party material embedded by the original submitter remains subject to PMC review |
+| Historical issue-reproduction Office files | Replaced by project-generated XLSX content or test-time OpenXML generation |
 
-Issue-reproduction files and their embedded material remain disclosed in
-`DISCLAIMER-WIP`. New binary files require a provenance review before
-`DISCLAIMER-WIP` is updated or the file is admitted to an ASF release.
+New binary files require provenance review before admission to an ASF release.
 
 ## Repository strategy
 
@@ -83,6 +80,5 @@ remains self-contained and can be built and tested without downloading an
 uncontrolled external test-data repository. There is currently no external
 test-data repository.
 
-Files without sufficient rights evidence must either be replaced by a
-project-generated fixture, removed from the release and its tests, or remain
-explicitly disclosed for PMC review under the work-in-progress disclaimer.
+Files without sufficient rights evidence must be replaced by a
+project-generated fixture or removed from the release and its tests.

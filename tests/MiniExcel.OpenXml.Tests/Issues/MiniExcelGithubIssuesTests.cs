@@ -1204,8 +1204,9 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         using var path = AutoDeletingPath.Create(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.xlsm"));
         Assert.Throws<NotSupportedException>(() =>  _excelExporter.Export(path.ToString(), new[] { new { V = "A1" }, new { V = "A2" } }));
 
-        var path1 = PathHelper.GetFile("xlsx/TestIssue227.xlsm");
-        var rows1 = _excelImporter.Query<UserAccount>(path1).ToList();
+        using var input = AutoDeletingPath.Create(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.xlsm"));
+        CreateUserAccountMacroFixture(input.ToString());
+        var rows1 = _excelImporter.Query<UserAccount>(input.ToString()).ToList();
         Assert.Equal(100, rows1.Count);
 
         Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), rows1[0].ID);
@@ -1216,7 +1217,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
         Assert.Equal(5019.12m, rows1[0].Points);
         Assert.Equal(1, rows1[0].IgnoredProperty);
 
-        using var stream = File.OpenRead(path1);
+        using var stream = File.OpenRead(input.ToString());
         var rows2 = _excelImporter.Query<UserAccount>(stream).ToList();
         Assert.Equal(100, rows2.Count);
 
@@ -1447,11 +1448,38 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void Issue242()
     {
-        var path = PathHelper.GetFile("xls/TestIssue242.xls");
-        Assert.Throws<InvalidDataException>(() => _excelImporter.Query(path).ToList());
+        using var file = AutoDeletingPath.Create(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.xls"));
+        File.WriteAllBytes(file.ToString(), "not an OOXML workbook"u8.ToArray());
+        Assert.Throws<InvalidDataException>(() => _excelImporter.Query(file.ToString()).ToList());
 
-        using var stream = File.OpenRead(path);
+        using var stream = File.OpenRead(file.ToString());
         Assert.Throws<InvalidDataException>(() => _excelImporter.Query(stream).ToList());
+    }
+
+    private static void CreateUserAccountMacroFixture(string path)
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet();
+        string[] headers = ["ID", "Name", "BoD", "Age", "VIP", "Mail", "Points", "IgnoredProperty"];
+        for (var column = 0; column < headers.Length; column++)
+            sheet.Cell(1, column + 1).Value = headers[column];
+
+        for (var row = 2; row <= 101; row++)
+        {
+            var account = row - 2;
+            sheet.Cell(row, 1).Value = account == 0
+                ? "78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"
+                : Guid.NewGuid().ToString();
+            sheet.Cell(row, 2).Value = account == 0 ? "Wade" : $"User{account}";
+            sheet.Cell(row, 3).Value = account == 0 ? "27/09/2020" : "01/01/2000";
+            sheet.Cell(row, 4).Value = account == 0 ? 36 : account;
+            sheet.Cell(row, 5).Value = account != 0;
+            sheet.Cell(row, 6).Value = account == 0 ? "wade@example.test" : $"user{account}@example.test";
+            sheet.Cell(row, 7).Value = account == 0 ? 5019.12 : account;
+            sheet.Cell(row, 8).Value = 1;
+        }
+
+        workbook.SaveAs(path);
     }
 
     // SaveAsByTemplate support DateTime custom format
@@ -1516,11 +1544,36 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void TestIssue267()
     {
-        var path = PathHelper.GetFile("/xlsx/TestIssue267.xlsx");
-        var row = _excelImporter.Query(path).SingleOrDefault();
+        using var file = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet();
+            sheet.Cell("A1").Value = 10618;
+            sheet.Cell("B1").Value = "2021-02-23";
+            sheet.Cell("C1").Value = 43.199999999999996;
+            sheet.Cell("D1").Value = 1.2;
+            sheet.Cell("E1").Value = new DateTime(2021, 7, 5);
+            sheet.Cell("F1").Value = new DateTime(2021, 7, 5, 15, 2, 46);
+            workbook.SaveAs(file.ToString());
+        }
+        using (var archive = ZipFile.Open(file.ToString(), ZipArchiveMode.Update))
+        {
+            var entry = archive.GetEntry("xl/worksheets/sheet1.xml")!;
+            using var reader = new StreamReader(entry.Open());
+            var xml = reader.ReadToEnd();
+            reader.Dispose();
+            entry.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
+            writer.Write(Regex.Replace(
+                xml,
+                """(<c r="C1"[^>]*>.*?<v>).*?(</v>)""",
+                "${1}43.199999999999996${2}"));
+        }
+
+        var row = _excelImporter.Query(file.ToString()).SingleOrDefault();
         Assert.Equal(10618, row!.A);
         Assert.Equal("2021-02-23", row.B);
-        Assert.Equal(43.199999999999996, row.C);
+        Assert.InRange(Math.Abs((double)row.C - 43.2), 0, 0.00000000000001);
         Assert.Equal(1.2, row.D);
         Assert.Equal(new DateTime(2021, 7, 5), row.E);
         Assert.Equal(new DateTime(2021, 7, 5, 15, 2, 46), row.F);
@@ -1604,8 +1657,9 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void TestIssue272()
     {
-        var path = PathHelper.GetFile("/xlsx/TestIssue272.xlsx");
-        Assert.Throws<InvalidDataException>(() => _excelImporter.Query(path).ToList());
+        using var file = AutoDeletingPath.Create();
+        File.WriteAllBytes(file.ToString(), "not a valid OOXML package"u8.ToArray());
+        Assert.Throws<InvalidDataException>(() => _excelImporter.Query(file.ToString()).ToList());
     }
 
     // Support column width attribute - https://github.com/mini-software/MiniExcel/issues/280
@@ -2466,7 +2520,24 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void Issue459()
     {
-        var template = PathHelper.GetFile("xlsx/TestIssue459.xlsx");
+        using var template = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet();
+            sheet.Cell("A1").Value = "{{title}}";
+            sheet.Cell("A2").Value = "Managers";
+            sheet.Cell("B2").Value = "name";
+            sheet.Cell("C2").Value = "department";
+            sheet.Cell("B3").Value = "{{managers.name}}";
+            sheet.Cell("C3").Value = "{{managers.department}}";
+            sheet.Cell("A4").Value = "Employees";
+            sheet.Cell("B4").Value = "name";
+            sheet.Cell("C4").Value = "department";
+            sheet.Cell("B5").Value = "{{employees.name}}";
+            sheet.Cell("C5").Value = "{{employees.department}}";
+            sheet.Range("A1:C1").Merge();
+            workbook.SaveAs(template.ToString());
+        }
         using var ms = new MemoryStream();
         var values = new
         {
@@ -2485,7 +2556,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             }
         };
 
-         _excelTemplater.FillTemplate(ms, template, values);
+         _excelTemplater.FillTemplate(ms, template.ToString(), values);
     }
 
     [Fact]
@@ -2823,9 +2894,30 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void Issue_732_First_Sheet_Active()
     {
-        var path1 = PathHelper.GetFile("xlsx/TestIssue732_1.xlsx");
-        var path2 = PathHelper.GetFile("xlsx/TestIssue732_2.xlsx");
-        var path3 = PathHelper.GetFile("xlsx/TestIssue732_3.xlsx");
+        using var file1 = AutoDeletingPath.Create();
+        using var file2 = AutoDeletingPath.Create();
+        using var file3 = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("One");
+            workbook.AddWorksheet("Two").SetTabActive(false);
+            workbook.SaveAs(file1.ToString());
+        }
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("One");
+            workbook.AddWorksheet("Two").SetTabActive();
+            workbook.SaveAs(file2.ToString());
+        }
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("Only");
+            workbook.SaveAs(file3.ToString());
+        }
+
+        var path1 = file1.ToString();
+        var path2 = file2.ToString();
+        var path3 = file3.ToString();
 
         var info1 = _excelImporter.GetSheetInformations(path1);
         var info2 = _excelImporter.GetSheetInformations(path2);

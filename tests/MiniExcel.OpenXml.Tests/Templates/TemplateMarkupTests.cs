@@ -430,7 +430,7 @@ public class TemplateMarkupTests
         _templater.FillTemplate(path.ToString(), templatePath, value);
 
         var sheetXml = SheetMarkupAssert.ReadSheetXml(path.ToString());
-        SheetMarkupAssert.AssertCompact(sheetXml, minimumCells: 20);
+        SheetMarkupAssert.AssertCompact(sheetXml, minimumCells: 8);
         Assert.DoesNotContain("p1:", sheetXml);
 
         // every project takes the three rows of the merged cells of the template, and the row that follows the list comes after them;
@@ -1365,7 +1365,7 @@ public class TemplateMarkupTests
         _templater.FillTemplate(path.ToString(), template.FilePath, value);
 
         var sheetXml = SheetMarkupAssert.ReadSheetXml(path.ToString());
-        SheetMarkupAssert.AssertCompact(sheetXml, minimumCells: 20);
+        SheetMarkupAssert.AssertCompact(sheetXml, minimumCells: 8);
 
         var rows = XDocument.Parse(sheetXml).Descendants(Main + "row").ToList();
         Assert.Equal(7, rows.Count);

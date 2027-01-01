@@ -26,15 +26,12 @@ The release manager must also complete the external Incubator release process.
 
 1. Update the release version consistently across the source and convenience
    packages. Every distributed artifact name must contain `incubating`.
-2. Review `LICENSE`, `NOTICE`, and `DISCLAIMER-WIP` against the exact content of
+2. Review `LICENSE`, `NOTICE`, and `DISCLAIMER` against the exact content of
    the source archive and every convenience binary.
-3. Review `docs/legal/binary-provenance.md` and complete PMC review of every item
-   still disclosed in `DISCLAIMER-WIP`. Keep the official source release
-   self-contained; this project does not rely on an external test-data
-   repository.
-4. Confirm that newly added fixtures have enough rights evidence to change
-   `rightsStatus` from `pmc-review-required`. Git origin alone is not rights
-   evidence, and an issue attachment must not be assumed to be Apache-licensed.
+3. Review `docs/legal/binary-provenance.md`. Keep the official source release
+   self-contained; this project does not rely on an external test-data repository.
+4. Confirm that every new fixture is project-generated. Git origin alone is not
+   rights evidence, and an issue attachment must not be assumed to be Apache-licensed.
 5. Run:
 
    ```powershell

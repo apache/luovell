@@ -16,6 +16,8 @@
 // under the License.
 
 using ExcelDataReader;
+using ClosedXML.Excel;
+using System.Text.RegularExpressions;
 using Apache.Luovell.Core.Exceptions;
 using Apache.Luovell.OpenXml.Tests.Utils;
 using Apache.Luovell.Tests.Common.Utils;
@@ -470,7 +472,31 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
     [Fact]
     public void QuerySheetWithoutRAttribute()
     {
-        var path = PathHelper.GetFile("xlsx/TestWihoutRAttribute.xlsx");
+        using var file = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("mySheet");
+            sheet.Cell("A1").Value = 1;
+            sheet.Cell("A2").Value = 1;
+            sheet.Cell("B2").Value = "\"<>+}{\\nHello World";
+            sheet.Cell("C2").Value = true;
+            sheet.Cell("D2").Value = "2021-03-16T19:10:21";
+            sheet.Cell("E2").Value = 1;
+            workbook.SaveAs(file.ToString());
+        }
+
+        using (var archive = ZipFile.Open(file.ToString(), ZipArchiveMode.Update))
+        {
+            var entry = archive.GetEntry("xl/worksheets/sheet1.xml")!;
+            using var reader = new StreamReader(entry.Open());
+            var xml = reader.ReadToEnd();
+            reader.Dispose();
+            entry.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
+            writer.Write(Regex.Replace(xml, " r=\"[A-Z]+[0-9]+\"", ""));
+        }
+
+        var path = file.ToString();
         using var stream = File.OpenRead(path);
         var rows = _excelImporter.Query(stream).ToList();
         var keys = (rows.First() as IDictionary<string, object>)!.Keys;

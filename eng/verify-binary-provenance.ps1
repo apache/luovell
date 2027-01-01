@@ -115,9 +115,7 @@ try {
             $entry.originCommit -ne $origin) {
             throw "Manifest origin commit mismatch for $file"
         }
-        if ($entry.rightsStatus -ne "pmc-review-complete" -and
-            $entry.rightsStatus -ne "pmc-review-required" -and
-            $entry.rightsStatus -ne "project-generated") {
+        if ($entry.rightsStatus -ne "project-generated") {
             throw "Invalid rights status for $file"
         }
         if ($entry.rightsStatus -eq "project-generated" -and
@@ -132,4 +130,4 @@ finally {
 }
 
 Write-Host "Verified introduction commits for $($files.Count) binary, fixture, and sample asset files"
-Write-Host "Verified SHA-256 and Git origin manifest entries for $($fixtureFiles.Count) fixtures"
+Write-Host "Verified SHA-256 and project-generated manifest entries for $($fixtureFiles.Count) fixtures"

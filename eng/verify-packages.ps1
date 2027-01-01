@@ -140,7 +140,7 @@ function Get-MissingLegalFiles {
 
     # Only a file at the root of the package counts, and the name is matched exactly.
     # The result is empty when nothing is missing, so callers wrap the call in @().
-    foreach ($name in "LICENSE", "NOTICE", "DISCLAIMER-WIP") {
+    foreach ($name in "LICENSE", "NOTICE", "DISCLAIMER") {
         if ($entries -cnotcontains $name) {
             $name
         }
@@ -159,7 +159,7 @@ function Assert-LegalFileContents {
         $expectedText = [ordered]@{
             "LICENSE" = "Apache License"
             "NOTICE" = "Apache Luovell"
-            "DISCLAIMER-WIP" = "Apache Luovell is an effort undergoing incubation"
+            "DISCLAIMER" = "Apache Luovell is an effort undergoing incubation"
         }
 
         foreach ($name in $expectedText.Keys) {
@@ -609,5 +609,5 @@ finally {
 }
 
 Write-Host "Verified package assembly payloads and dependencies"
-Write-Host "Verified LICENSE, NOTICE, and DISCLAIMER-WIP in $(@($packages).Count) packages"
+Write-Host "Verified LICENSE, NOTICE, and DISCLAIMER in $(@($packages).Count) packages"
 Write-Host "Verified incubating versions and ASF package metadata in $(@($packages).Count) packages"
