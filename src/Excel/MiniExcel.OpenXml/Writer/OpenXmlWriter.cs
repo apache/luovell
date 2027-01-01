@@ -326,12 +326,16 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                 return 0;
             }
 
+            var tableOptions = _configuration.Table;
+            if (tableOptions is not null && mappings.Any(m => m is null))
+                throw new NotSupportedException("A table needs adjacent columns, so it can't be used with column indexes that leave gaps");
+
             _sheetStyleBuilderContext.UpdateFormatIds(mappings);
 
             var dropDowns = GetDropDownValidations(mappings!);
 
             int maxRowIndex;
-            var maxColumnIndex = mappings.Count(x => x is not { ExcelIgnoreColumn: true });
+            var maxColumnIndex = mappings.Count;
             long dimensionPlaceholderPostition = 0;
 
             await writer.WriteAsync(WorksheetXml.StartWorksheetWithRelationship, cancellationToken).ConfigureAwait(false);
@@ -340,7 +344,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             if (isKnownCount)
             {
                 maxRowIndex = _printHeader ? count + 1 : count;
-                await writer.WriteAsync(WorksheetXml.Dimension(GetDimensionRef(maxRowIndex, mappings.Count)), cancellationToken).ConfigureAwait(false);
+                await writer.WriteAsync(WorksheetXml.Dimension(GetDimensionRef(maxRowIndex, maxColumnIndex)), cancellationToken).ConfigureAwait(false);
             }
             else if (_archive.Mode == ZipArchiveMode.Update)
             {
@@ -411,8 +415,8 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             await writer.WriteAsync(WorksheetXml.EndSheetData, cancellationToken).ConfigureAwait(false);
 
             // A sheet can't have its own autofilter on top of a table's
-            var table = _configuration.Table is { } tableOptions ? GetTableXml(tableOptions, mappings, maxRowIndex, maxColumnIndex) : null;
-            if (_configuration.AutoFilter && _configuration.Table is null)
+            var table = tableOptions is not null ? GetTableXml(tableOptions, mappings, maxRowIndex, maxColumnIndex) : null;
+            if (_configuration.AutoFilter && tableOptions is null)
             {
                 await writer.WriteAsync(WorksheetXml.Autofilter(GetDimensionRef(maxRowIndex, maxColumnIndex)), cancellationToken).ConfigureAwait(false);
             }
@@ -519,9 +523,6 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             //reason : https://github.com/mini-software/MiniExcel/issues/142
             if (map is not null)
             {
-                if (map.ExcelIgnoreColumn)
-                    continue;
-
                 var r = CellReferenceConverter.GetCellFromCoordinates(xIndex, yIndex);
                 await writer.WriteAsync(WorksheetXml.Cell(r, ExcelDataTypes.InlineString, HeaderCellStyleIndex, map.ExcelColumnName), cancellationToken).ConfigureAwait(false);
             }
@@ -567,7 +568,7 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
             return;
         }
 
-        var columnType = columnMapping.ExcelColumnType;
+        var columnType = columnMapping?.ExcelColumnType ?? default;
         var (styleIndex, dataType, cellValue) = GetCellValue(rowIndex, cellIndex, value, columnMapping, valueIsNull);
         widthCollection?.AdjustWidth(cellIndex, cellValue);
 

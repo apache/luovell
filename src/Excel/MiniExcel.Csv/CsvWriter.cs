@@ -98,6 +98,10 @@ internal sealed partial class CsvWriter : IMiniExcelWriter, IDisposable, IAsyncD
 #endif
             }
             
+            // Keep the requested empty header, but don't consume the source for a layout with no fields.
+            if (mappings.Count == 0)
+                return 0;
+
             var rowBuilder = new StringBuilder();
             var rowsWritten = 0;
     
@@ -219,7 +223,7 @@ internal sealed partial class CsvWriter : IMiniExcelWriter, IDisposable, IAsyncD
     
     private string GetHeader(List<MiniExcelColumnMapping> mappings) => string.Join(
         _configuration.Seperator.ToString(),
-        mappings.Select(s => CsvSanitizer.SanitizeCsvField(s?.ExcelColumnName, _configuration)));
+        mappings.Select(s => CsvSanitizer.SanitizeCsvField(s?.ExcelColumnName ?? "", _configuration)));
     
     public void Dispose()
     {
