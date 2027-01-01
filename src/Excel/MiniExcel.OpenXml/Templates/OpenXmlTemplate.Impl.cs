@@ -1462,10 +1462,10 @@ internal partial class OpenXmlTemplate
 
     // Match only the requested path. A column or dictionary key may itself contain dots.
     private GroupFieldMatch ResolveGroupField(object? item, string[] path, int index, int depth,
-        out object? value, out PropertyInfo? property)
+        PropertyInfo? containingProperty, out object? value, out PropertyInfo? property)
     {
         value = null;
-        property = null;
+        property = containingProperty;
         if (index == path.Length || item is null or DBNull)
         {
             value = item;
@@ -1483,7 +1483,7 @@ internal partial class OpenXmlTemplate
                 value = member;
                 return GroupFieldMatch.Exact;
             }
-            return ResolveGroupField(member, path, index + 1, depth + 1, out value, out property);
+            return ResolveGroupField(member, path, index + 1, depth + 1, property, out value, out property);
         }
 
         if (index + 1 == path.Length)
@@ -1513,7 +1513,7 @@ internal partial class OpenXmlTemplate
             if (field is null && depth == 0 && match == GroupFieldMatch.Exact)
                 continue;
 
-            var candidate = ResolveGroupField(field, path, next, depth + 1, out var result, out var metadata);
+            var candidate = ResolveGroupField(field, path, next, depth + 1, containingProperty, out var result, out var metadata);
             // An explicit dotted key takes precedence over an absent or null ancestor.
             if (candidate == GroupFieldMatch.Missing || (candidate == GroupFieldMatch.NullParent && match == GroupFieldMatch.Exact))
                 continue;
@@ -1556,7 +1556,7 @@ internal partial class OpenXmlTemplate
         if (items.Length != 1)
             return;
 
-        if (ResolveGroupField(items[0], path, 1, 0, out var field, out var property) == GroupFieldMatch.Missing)
+        if (ResolveGroupField(items[0], path, 1, 0, null, out var field, out var property) == GroupFieldMatch.Missing)
             return;
 
         var type = field?.GetType();

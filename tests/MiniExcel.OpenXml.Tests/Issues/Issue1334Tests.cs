@@ -172,6 +172,32 @@ public class Issue1334Tests
         CheckSecondary(new[] { new { Person = new Person() } }, "Person.Time", "2022");
     }
 
+    private sealed class FormattedDates
+    {
+        [MiniExcelFormat("yyyy")]
+        public Dictionary<string, object> Dates { get; } = new()
+        {
+            ["Time"] = new DateTime(2022, 1, 15),
+            ["Nested"] = new Dictionary<string, object> { ["Time"] = new DateTime(2023, 3, 1) },
+            ["Event"] = new FormattedEvent()
+        };
+    }
+
+    private sealed class FormattedEvent
+    {
+        [MiniExcelFormat("MM-dd")]
+        public DateTime Time { get; } = new(2022, 1, 15);
+    }
+
+    [Theory]
+    [InlineData("Dates.Time", "2022")]
+    [InlineData("Dates.Nested.Time", "2023")]
+    [InlineData("Dates.Event.Time", "01-15")]
+    public void SecondaryDictionaryKeepsTheNearestPropertyFormat(string path, string expected)
+    {
+        CheckSecondary(new[] { new FormattedDates() }, path, expected);
+    }
+
     [Fact]
     public void SecondaryDataRowResolvesNestedAndDottedColumns()
     {
