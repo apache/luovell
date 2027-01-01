@@ -29,11 +29,6 @@ public static class PathHelper
             return TemplateFixture.Get(fileName);
         }
 
-        if (fileName.EndsWith("TestDimensionC3.xlsx", StringComparison.Ordinal))
-        return WorkbookFixture.CreateSingleCellDimension();
-        if (fileName.EndsWith("TestWihoutRAttribute.xlsx", StringComparison.Ordinal))
-        return WorkbookFixture.CreateWithoutCellReferences();
-
         return $"../../../../data/{fileName}";
     }
 }

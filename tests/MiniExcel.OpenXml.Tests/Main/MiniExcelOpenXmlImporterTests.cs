@@ -518,8 +518,9 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
     [Fact]
     public void FixDimensionJustOneColumnParsingError_Test()
     {
-        var path = PathHelper.GetFile("xlsx/TestDimensionC3.xlsx");
-        using var stream = File.OpenRead(path);
+        using var file = AutoDeletingPath.Create();
+        WorkbookFixture.CreateSingleCellDimension(file.ToString());
+        using var stream = File.OpenRead(file.ToString());
         var rows = _excelImporter.Query(stream).ToList();
         var keys = ((IDictionary<string, object>)rows.First()).Keys;
         Assert.Equal(3, keys.Count);

@@ -125,7 +125,7 @@ internal static class WordFixture
             Paragraph("{{if({{Company_Name}},==,MaxiSoftware)ifSecond if chosen: {{Company_Name}} endif}}"),
             Paragraph("{{if({{Points}},>=,100)ifPoints are greater than 100 endif}}"),
             Paragraph("{{if({{CreateDate}},>,2020-12-31)ifCreateDate is not less than 2021 endif}}"),
-            Paragraph("{{if({{CreateDate}},<,2020-12-31)ifCreateDate is not greater than 2021 endif}}")
+            Paragraph("{{if({{CreateDate}},<=,2020-12-31)ifCreateDate is not greater than 2021 endif}}")
         ],
         "TestIssue11.docx" => [Table(["Managers", "{{managers}}"], ["Employees", "{{employees}}"])],
         "TestIssue17.docx" =>

@@ -1551,7 +1551,9 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             sheet.Cell("A1").Value = 10618;
             sheet.Cell("B1").Value = "2021-02-23";
             sheet.Cell("C1").Value = 43.199999999999996;
+            sheet.Cell("C1").Style.NumberFormat.Format = "#,##0.000_);[Red]\\(#,##0.000\\)";
             sheet.Cell("D1").Value = 1.2;
+            sheet.Cell("D1").Style.NumberFormat.Format = "#,##0.000_);[Red]\\(#,##0.000\\)";
             sheet.Cell("E1").Value = new DateTime(2021, 7, 5);
             sheet.Cell("F1").Value = new DateTime(2021, 7, 5, 15, 2, 46);
             workbook.SaveAs(file.ToString());
@@ -1564,10 +1566,7 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             reader.Dispose();
             entry.Delete();
             using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
-            writer.Write(Regex.Replace(
-                xml,
-                """(<c r="C1"[^>]*>.*?<v>).*?(</v>)""",
-                "${1}43.199999999999996${2}"));
+            writer.Write(xml);
         }
 
         var row = _excelImporter.Query(file.ToString()).SingleOrDefault();

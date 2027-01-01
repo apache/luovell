@@ -18,6 +18,7 @@
 using Apache.Luovell.OpenXml.Models;
 using Apache.Luovell.Tests.Common.Utils;
 using ClosedXML.Excel;
+using System.Xml.Linq;
 
 namespace Apache.Luovell.OpenXml.Tests.MultipleSheets;
 
@@ -190,20 +191,41 @@ public class MiniExcelOpenXmlMultipleSheetTests
             workbook.AddWorksheet("HiddenSheet4").Hide();
             workbook.SaveAs(file.ToString());
         }
+        using (var archive = ZipFile.Open(file.ToString(), ZipArchiveMode.Update))
+        {
+            var entry = archive.GetEntry("xl/workbook.xml")!;
+            using var reader = new StreamReader(entry.Open());
+            var xml = reader.ReadToEnd();
+            reader.Dispose();
+            entry.Delete();
+            var workbookXml = XDocument.Parse(xml);
+            var sheets = workbookXml
+                .Descendants()
+                .Where(element => element.Name.LocalName == "sheet")
+                .ToDictionary(
+                    element => element.Attribute("name")!.Value,
+                    element => element);
+            sheets["Sheet2"].SetAttributeValue("sheetId", 2);
+            sheets["Sheet1"].SetAttributeValue("sheetId", 1);
+            sheets["Sheet3"].SetAttributeValue("sheetId", 3);
+            sheets["HiddenSheet4"].SetAttributeValue("sheetId", 5);
+            using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
+            workbookXml.Save(writer, System.Xml.Linq.SaveOptions.DisableFormatting);
+        }
         var path = file.ToString();
         var sheetInfos =  _excelImporter.GetSheetInformations(path).ToList();
         Assert.Collection(sheetInfos,
             i =>
             {
                 Assert.Equal(0u, i.Index);
-                Assert.Equal(1u, i.Id);
+                Assert.Equal(2u, i.Id);
                 Assert.Equal(SheetState.Visible, i.State);
                 Assert.Equal("Sheet2", i.Name);
             },
             i =>
             {
                 Assert.Equal(1u, i.Index);
-                Assert.Equal(2u, i.Id);
+                Assert.Equal(1u, i.Id);
                 Assert.Equal(SheetState.Visible, i.State);
                 Assert.Equal("Sheet1", i.Name);
             },
@@ -217,7 +239,7 @@ public class MiniExcelOpenXmlMultipleSheetTests
             i =>
             {
                 Assert.Equal(3u, i.Index);
-                Assert.Equal(4u, i.Id);
+                Assert.Equal(5u, i.Id);
                 Assert.Equal(SheetState.Hidden, i.State);
                 Assert.Equal("HiddenSheet4", i.Name);
             });

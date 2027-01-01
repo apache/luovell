@@ -134,7 +134,7 @@ public class Issue1622Tests
     public void GetSheetDimensions_ReadsSingleCellReferenceOtherThanA1()
     {
         using var file = AutoDeletingPath.Create();
-        CreateSingleCellDimensionFile(file.ToString());
+        WorkbookFixture.CreateSingleCellDimension(file.ToString());
         var path = file.ToString();
         Assert.Equal("C2", SheetHelper.GetFirstSheetDimensionRefValue(path));
 
@@ -149,7 +149,7 @@ public class Issue1622Tests
     public async Task GetSheetDimensionsAsync_ReadsSingleCellReferenceOtherThanA1()
     {
         using var file = AutoDeletingPath.Create();
-        CreateSingleCellDimensionFile(file.ToString());
+        WorkbookFixture.CreateSingleCellDimension(file.ToString());
         var path = file.ToString();
         Assert.Equal("C2", SheetHelper.GetFirstSheetDimensionRefValue(path));
 
@@ -206,24 +206,6 @@ public class Issue1622Tests
 
         // ClosedXML gives an empty sheet the same single cell dimension as Excel does
         Assert.Equal("A1", SheetHelper.GetFirstSheetDimensionRefValue(path));
-    }
-
-    private static void CreateSingleCellDimensionFile(string path)
-    {
-        using (var workbook = new XLWorkbook())
-        {
-            workbook.AddWorksheet().Cell("C2").Value = "B";
-            workbook.SaveAs(path);
-        }
-
-        using var archive = ZipFile.Open(path, ZipArchiveMode.Update);
-        var entry = archive.GetEntry("xl/worksheets/sheet1.xml")!;
-        using var reader = new StreamReader(entry.Open());
-        var xml = reader.ReadToEnd();
-        reader.Dispose();
-        entry.Delete();
-        using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
-        writer.Write(xml.Replace("ref=\"A1:C2\"", "ref=\"C2\""));
     }
 
     private static void AssertRange(ExcelRange range, string startCell, string endCell, int rows, int columns)

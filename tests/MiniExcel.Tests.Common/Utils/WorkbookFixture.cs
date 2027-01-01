@@ -23,21 +23,18 @@ namespace Apache.Luovell.Tests.Common.Utils;
 
 public static class WorkbookFixture
 {
-    public static string CreateSingleCellDimension()
+    public static void CreateSingleCellDimension(string path)
     {
-        var path = CreatePath();
         using (var workbook = new XLWorkbook())
         {
             workbook.AddWorksheet().Cell("C2").Value = "B";
             workbook.SaveAs(path);
         }
         RewriteWorksheet(path, xml => xml.Replace("ref=\"A1:C2\"", "ref=\"C2\""));
-        return path;
     }
 
-    public static string CreateWithoutCellReferences()
+    public static void CreateWithoutCellReferences(string path)
     {
-        var path = CreatePath();
         using (var workbook = new XLWorkbook())
         {
             var sheet = workbook.AddWorksheet("mySheet");
@@ -50,11 +47,7 @@ public static class WorkbookFixture
             workbook.SaveAs(path);
         }
         RewriteWorksheet(path, xml => Regex.Replace(xml, " r=\"[A-Z]+[0-9]+\"", ""));
-        return path;
     }
-
-    private static string CreatePath() =>
-        Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
 
     private static void RewriteWorksheet(string path, Func<string, string> rewrite)
     {
