@@ -23,11 +23,14 @@ public static class PathHelper
     {
         if (fileName.EndsWith("TestTemplateBasicIEmumerableFill.xlsx", StringComparison.Ordinal) ||
             fileName.EndsWith("TestTemplateBasicIEnumerableFillWithFormulas.xlsx", StringComparison.Ordinal) ||
-        fileName.EndsWith("TestIssue207_Template_Merge_row_list_rendering_without_merge/template.xlsx", StringComparison.Ordinal) ||
-        fileName.EndsWith("TestIssue1077.xlsx", StringComparison.Ordinal))
+            fileName.EndsWith("TestIssue207_Template_Merge_row_list_rendering_without_merge/template.xlsx", StringComparison.Ordinal) ||
+            fileName.EndsWith("TestIssue1077.xlsx", StringComparison.Ordinal))
         {
             return TemplateFixture.Get(fileName);
         }
+
+        if (fileName.EndsWith("TestStrictOpenXml.xlsx", StringComparison.Ordinal))
+            return WorkbookFixture.CreateStrict();
 
         return $"../../../../data/{fileName}";
     }

@@ -53,9 +53,9 @@ while generated OOXML documents and screenshots were contributed alongside the
 tests or documentation that consume them.
 
 The machine-readable `test-fixture-provenance.json` file contains SHA-256 and
-generation metadata for all 113 retained test fixtures:
+generation metadata for all 112 retained test fixtures:
 
-- 90 retained XLSX files and 23 data/image fixtures are `project-generated`.
+- 89 retained XLSX files and 23 data/image fixtures are `project-generated`.
 
 Unreferenced Office outputs, media, and extracted OOXML directories were removed
 instead of being retained solely because they had once been generated or

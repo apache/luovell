@@ -28,40 +28,42 @@ public static class TableFixture
         using var workbook = new XLWorkbook();
 
         var sheet = workbook.AddWorksheet("Sheet1");
-        sheet.Cell("A1").Value = "Col1";
-        sheet.Cell("B1").Value = "Col2";
-        sheet.Cell("C1").Value = "Col3";
-        sheet.Cell("A2").Value = "aaa";
-        sheet.Cell("B2").Value = 123;
-        sheet.Cell("C2").Value = new DateTime(2026, 5, 17);
-        sheet.Cell("A3").Value = "bbb";
-        sheet.Cell("B3").Value = 456;
-        sheet.Cell("C3").Value = new DateTime(2026, 5, 18);
-        sheet.Cell("A4").Value = "ccc";
-        sheet.Cell("B4").Value = 789;
-        sheet.Cell("C4").Value = new DateTime(2026, 5, 19);
-        sheet.Range("A1:C4").CreateTable("Table1");
-
-        sheet.Cell("E1").Value = "Prop1";
-        sheet.Cell("F1").Value = "Prop2";
-        sheet.Cell("G1").Value = "Prop3";
-        sheet.Cell("H1").Value = "Prop4";
-        sheet.Cell("E2").Value = "test";
-        sheet.Cell("F2").Value = 11;
-        sheet.Cell("G2").Value = "aaa";
-        sheet.Cell("H2").Value = new TimeSpan(10, 30, 0);
-        sheet.Cell("E3").Value = "other";
-        sheet.Cell("F3").Value = 22;
-        sheet.Cell("G3").Value = "bbb";
-        sheet.Cell("H3").Value = new TimeSpan(11, 45, 0);
-        sheet.Range("E1:H3").CreateTable("Table2");
-
         var customSheet = workbook.AddWorksheet("CustomSheet");
-        customSheet.Cell("A1").Value = "Name";
-        customSheet.Cell("B1").Value = "Value";
-        customSheet.Cell("A2").Value = "custom";
-        customSheet.Cell("B2").Value = 1;
-        customSheet.Range("A1:B2").CreateTable("CustomTable");
+        customSheet.Cell("B3").Value = "T1";
+        customSheet.Cell("C3").Value = "T2";
+        customSheet.Cell("B4").Value = "test";
+        customSheet.Cell("C4").Value = 1;
+        customSheet.Range("B3:C4").CreateTable("CustomTable");
+
+        sheet.Cell("D6").Value = "Col1";
+        sheet.Cell("E6").Value = "Col2";
+        sheet.Cell("F6").Value = "Col3";
+        sheet.Cell("D7").Value = "aaa";
+        sheet.Cell("E7").Value = 123;
+        sheet.Cell("F7").Value = new DateTime(2026, 5, 17);
+        sheet.Cell("D8").Value = "bbb";
+        sheet.Cell("E8").Value = 456;
+        sheet.Cell("F8").Value = new DateTime(2026, 5, 18);
+        sheet.Cell("D9").Value = "ccc";
+        sheet.Cell("E9").Value = 789;
+        sheet.Cell("F9").Value = new DateTime(2026, 5, 19);
+        sheet.Range("D6:F9").CreateTable("Table1");
+
+        sheet.Cell("I10").Value = "Prop1";
+        sheet.Cell("J10").Value = "Prop2";
+        sheet.Cell("K10").Value = "Prop3";
+        sheet.Cell("L10").Value = "Prop4";
+        sheet.Cell("I11").Value = "test";
+        sheet.Cell("J11").Value = 11;
+        sheet.Cell("K11").Value = "aaa";
+        sheet.Cell("L11").Value = 0.4375;
+        sheet.Cell("L11").Style.NumberFormat.Format = "h:mm";
+        sheet.Cell("I12").Value = "tt";
+        sheet.Cell("J12").Value = 42;
+        sheet.Cell("K12").Value = "bbbbb";
+        sheet.Cell("L12").Value = 0.614583333333333;
+        sheet.Cell("L12").Style.NumberFormat.Format = "h:mm";
+        sheet.Range("I10:L12").CreateTable("Table2");
 
         workbook.SaveAs(path);
         using (var archive = ZipFile.Open(path, ZipArchiveMode.Update))

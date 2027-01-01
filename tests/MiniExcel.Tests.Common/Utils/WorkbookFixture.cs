@@ -23,6 +23,45 @@ namespace Apache.Luovell.Tests.Common.Utils;
 
 public static class WorkbookFixture
 {
+    public static string CreateStrict()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+        using (var workbook = new XLWorkbook())
+        {
+            for (var index = 1; index <= 3; index++)
+            {
+                var sheet = workbook.AddWorksheet($"Sheet{index}");
+                sheet.Cell("A1").Value = "title1";
+                sheet.Cell("B1").Value = "title2";
+                sheet.Cell("C1").Value = "title3";
+                sheet.Cell("A2").Value = "value1";
+                sheet.Cell("B2").Value = "value2";
+                sheet.Cell("C2").Value = "value3";
+            }
+            workbook.SaveAs(path);
+        }
+        RewritePackage(path, xml => xml
+            .Replace(
+                "http://schemas.openxmlformats.org/drawingml/2006/main",
+                "http://purl.oclc.org/ooxml/drawingml/main")
+            .Replace(
+                "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes",
+                "http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes")
+            .Replace(
+                "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties",
+                "http://purl.oclc.org/ooxml/officeDocument/extendedProperties")
+            .Replace(
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+                "http://purl.oclc.org/ooxml/officeDocument/relationships/extendedProperties")
+            .Replace(
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                "http://purl.oclc.org/ooxml/officeDocument/relationships")
+            .Replace(
+                "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+                "http://purl.oclc.org/ooxml/spreadsheetml/main"));
+        return path;
+    }
+
     public static void CreateSingleCellDimension(string path)
     {
         using (var workbook = new XLWorkbook())
@@ -59,5 +98,22 @@ public static class WorkbookFixture
         entry.Delete();
         using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
         writer.Write(rewrite(xml));
+    }
+
+    private static void RewritePackage(string path, Func<string, string> rewrite)
+    {
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Update);
+        foreach (var entry in archive.Entries
+                     .Where(entry => entry.FullName.EndsWith(".xml", StringComparison.Ordinal) ||
+                                     entry.FullName.EndsWith(".rels", StringComparison.Ordinal))
+                     .ToArray())
+        {
+            using var reader = new StreamReader(entry.Open());
+            var content = reader.ReadToEnd();
+            reader.Dispose();
+            entry.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
+            writer.Write(rewrite(content));
+        }
     }
 }

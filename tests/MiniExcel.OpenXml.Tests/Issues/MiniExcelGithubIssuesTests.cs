@@ -1565,14 +1565,20 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
             var xml = reader.ReadToEnd();
             reader.Dispose();
             entry.Delete();
+            XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            var document = XDocument.Parse(xml);
+            document.Descendants(main + "c")
+                .Single(cell => (string?)cell.Attribute("r") == "C1")
+                .Element(main + "v")!
+                .Value = "43.199999999999996";
             using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
-            writer.Write(xml);
+            writer.Write(document.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
         }
 
         var row = _excelImporter.Query(file.ToString()).SingleOrDefault();
         Assert.Equal(10618, row!.A);
         Assert.Equal("2021-02-23", row.B);
-        Assert.InRange(Math.Abs((double)row.C - 43.2), 0, 0.00000000000001);
+        Assert.Equal(43.199999999999996, row.C);
         Assert.Equal(1.2, row.D);
         Assert.Equal(new DateTime(2021, 7, 5), row.E);
         Assert.Equal(new DateTime(2021, 7, 5, 15, 2, 46), row.F);

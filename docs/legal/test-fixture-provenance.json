@@ -1067,17 +1067,6 @@
     "licenseNotes": "Generated from project-owned test values and/or OpenXML structure; contains no historical Office binary."
   },
   {
-    "path": "tests/data/xlsx/TestStrictOpenXml.xlsx",
-    "sha256": "4cff8edc6a40f3b97ab3863fddafe7589927ccf320bf26756a27ecc84046c703",
-    "originCommit": null,
-    "originDate": null,
-    "originAuthor": "The Apache Software Foundation",
-    "originEmail": null,
-    "originSubject": "Project-generated regression fixture",
-    "rightsStatus": "project-generated",
-    "licenseNotes": "Generated from project-owned test values and/or OpenXML structure; contains no historical Office binary."
-  },
-  {
     "path": "tests/data/xlsx/TestTemplateBasicIEmumerableFillConditional.xlsx",
     "sha256": "eccb9527cb655fc046af7640be43aad2c04f0282e1d7103e7526887869a1e53b",
     "originCommit": null,

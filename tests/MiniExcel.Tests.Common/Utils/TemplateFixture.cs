@@ -104,8 +104,8 @@ public static class TemplateFixture
         sheet.Range("A1:B3").Merge();
         sheet.Cell("C1").Value = "{{project.content}}";
         sheet.Range("C1:E3").Merge();
-        sheet.Cell("A4").Value = "Foo Project";
-        sheet.Range("A4:E4").Merge();
+        sheet.Cell("A6").Value = "Foo Project";
+        sheet.Range("A6:E6").Merge();
     }
 
     private static void AddX14AcAttributes(string path, string name)
@@ -174,11 +174,34 @@ public static class TemplateFixture
         }
         else if (name.EndsWith("TestIssue207_Template_Merge_row_list_rendering_without_merge/template.xlsx", StringComparison.Ordinal))
         {
-            xml = xml.Replace("ref=\"A1:C4\"", "ref=\"A1:E6\"");
-            xml = new Regex("""(?=<row [^>]*r="4")""").Replace(
-                xml,
-                """<row x14ac:dyDescent="0.25" r="2"><c r="B2" t="inlineStr"><is><t> </t></is></c><c r="D2" t="inlineStr"><is><t> </t></is></c></row><row x14ac:dyDescent="0.25" r="3"><c r="B3" t="inlineStr"><is><t> </t></is></c><c r="D3" t="inlineStr"><is><t> </t></is></c></row>""",
-                1);
+            XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            var document = XDocument.Parse(xml);
+            document.Root!.Element(main + "dimension")!.SetAttributeValue("ref", "A1:E6");
+            var sheetData = document.Root!.Element(main + "sheetData")!;
+            foreach (var rowNumber in new[] { 1, 2, 3, 6 })
+            {
+                var row = sheetData.Elements(main + "row")
+                    .SingleOrDefault(row => (int?)row.Attribute("r") == rowNumber);
+                if (row is null)
+                {
+                    row = new XElement(
+                        main + "row",
+                        new XAttribute("r", rowNumber),
+                        new XAttribute(XNamespace.Get(X14Ac) + "dyDescent", "0.25"));
+                    sheetData.Add(row);
+                }
+                var cells = row.Elements(main + "c")
+                    .ToDictionary(cell => (string)cell.Attribute("r")!);
+                row.ReplaceNodes(
+                    "ABCDE".Select(column =>
+                        cells.TryGetValue($"{column}{rowNumber}", out var cell)
+                            ? cell
+                            : new XElement(main + "c", new XAttribute("r", $"{column}{rowNumber}"))));
+            }
+            sheetData.ReplaceNodes(
+                sheetData.Elements(main + "row")
+                    .OrderBy(row => (int)row.Attribute("r")!));
+            xml = document.ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
         }
         using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
         writer.Write(xml);
