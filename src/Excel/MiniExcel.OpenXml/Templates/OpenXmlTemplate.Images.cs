@@ -122,26 +122,27 @@ internal partial class OpenXmlTemplate
             if (value is null or DBNull)
                 return resolveNullParent;
 
-            var type = value.GetType();
-            var property = type.GetProperty(segments[i], BindingFlags.Public | BindingFlags.Instance);
-            if (property is { CanRead: true } && property.GetIndexParameters().Length == 0)
-            {
-                value = property.GetValue(value);
-                continue;
-            }
-
-            var field = type.GetField(segments[i], BindingFlags.Public | BindingFlags.Instance);
-            if (field is not null)
-            {
-                value = field.GetValue(value);
-                continue;
-            }
-
-            value = null;
-            return false;
+            if (!TryReadMember(value, segments[i], out value, out _))
+                return false;
         }
 
         return true;
+    }
+
+    private static bool TryReadMember(object instance, string name, out object? value, out PropertyInfo? property)
+    {
+        var type = instance.GetType();
+        property = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        if (property is { CanRead: true } && property.GetIndexParameters().Length == 0)
+        {
+            value = property.GetValue(instance);
+            return true;
+        }
+
+        property = null;
+        var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+        value = field?.GetValue(instance);
+        return field is not null;
     }
 
     /// <summary>

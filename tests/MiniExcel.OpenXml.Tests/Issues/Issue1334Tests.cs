@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+using Apache.Luovell.Core.Attributes;
 using ClosedXML.Excel;
 
 namespace Apache.Luovell.OpenXml.Tests.Issues;
@@ -106,13 +107,14 @@ public class Issue1334Tests
             sheet.Cell("D1").Value = "Count: {{b.count}}";
             sheet.Cell("E1").Value = "{{b.count}}";
             sheet.Cell("F1").Value = "{{a.name}}";
+            sheet.Cell("G1").Value = "Row {{$rowindex}}";
             workbook.SaveAs(template);
         }
 
         var values = new
         {
             a = new[] { new { name = "Tom" } },
-            b = new[] { new { name = "A & B <{{a.name}}>", active = true, count = 17 } }
+            b = new[] { new { name = "A & B <{{a.name}}> {{$rowindex}}", active = true, count = 17 } }
         };
         using var filled = new MemoryStream();
         MiniExcelV2.Templaters.GetOpenXmlTemplater().FillTemplate(filled, template, values);
@@ -120,11 +122,103 @@ public class Issue1334Tests
         using var result = new XLWorkbook(filled);
         var output = result.Worksheet(1);
         Assert.Equal("Tom", output.Cell("A1").GetString());
-        Assert.Equal("A & B <{{a.name}}>", output.Cell("B1").GetString());
+        Assert.Equal("A & B <{{a.name}}> {{$rowindex}}", output.Cell("B1").GetString());
         Assert.True(output.Cell("C1").GetBoolean());
         Assert.Equal("Count: 17", output.Cell("D1").GetString());
         Assert.Equal(17d, output.Cell("E1").GetDouble());
         Assert.Equal("Tom", output.Cell("F1").GetString());
+        Assert.Equal("Row 1", output.Cell("G1").GetString());
+    }
+
+    private sealed class Person
+    {
+        [MiniExcelFormat("yyyy")]
+        public DateTime Time { get; } = new(2022, 1, 15);
+    }
+
+    [Fact]
+    public void SecondaryHeaderParticipatesInDuplicateDetection()
+    {
+        using var template = new MemoryStream();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("Sheet1");
+            for (var i = 1; i <= 3; i++)
+            {
+                sheet.Cell(i, 1).Value = "{{a.name}}";
+                sheet.Cell(i, 2).Value = i == 1 ? "@header{{b.name}}" : "@header{{c.name}}";
+            }
+            workbook.SaveAs(template);
+        }
+
+        using var filled = new MemoryStream();
+        MiniExcelV2.Templaters.GetOpenXmlTemplater().FillTemplate(filled, template, new
+        {
+            a = new[] { new { name = "Tom" } },
+            b = new[] { new { name = "Sue" } },
+            c = new[] { new { name = "Ann" } }
+        });
+
+        using var result = new XLWorkbook(filled);
+        var output = result.Worksheet(1);
+        Assert.Equal("Sue", output.Cell("B1").GetString());
+        Assert.Equal("Ann", output.Cell("B2").GetString());
+        Assert.True(output.Cell("B3").IsEmpty());
+    }
+
+    [Fact]
+    public void SecondaryNestedDateKeepsItsFormat()
+    {
+        CheckSecondary(new[] { new { Person = new Person() } }, "Person.Time", "2022");
+    }
+
+    [Fact]
+    public void SecondaryDataRowResolvesNestedAndDottedColumns()
+    {
+        using var table = new DataTable();
+        table.Columns.Add("Person", typeof(object));
+        table.Rows.Add(new { Name = "Sue" });
+        CheckSecondary(table, "Person.Name", "Sue");
+        table.Columns.Add("Person.Name");
+        table.Rows[0]["Person.Name"] = "Ann";
+        CheckSecondary(table, "Person.Name", "Ann");
+    }
+
+    [Theory]
+    [InlineData(false, "Sue", "Ann", "Ann")]
+    [InlineData(true, "Sue", "Ann", "Sue")]
+    [InlineData(false, "Sue", null, "Sue")]
+    [InlineData(true, null, "Ann", null)]
+    public void SecondaryDictionaryUsesCollectionKeyOrder(bool dottedFirst, string? nested, string? dotted, string? expected)
+    {
+        var person = new Dictionary<string, object?> { ["Name"] = nested };
+        var item = dottedFirst
+            ? new Dictionary<string, object?> { ["Person.Name"] = dotted, ["Person"] = person }
+            : new Dictionary<string, object?> { ["Person"] = person, ["Person.Name"] = dotted };
+        CheckSecondary(new[] { item }, "Person.Name", expected);
+    }
+
+    private static void CheckSecondary(object b, string path, string? expected)
+    {
+        using var template = new MemoryStream();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("Sheet1");
+            sheet.Cell("A1").Value = "{{a.name}}";
+            sheet.Cell("B1").Value = "{{b." + path + "}}";
+            sheet.Cell("C1").Value = "Value: {{b." + path + "}}";
+            workbook.SaveAs(template);
+        }
+
+        using var filled = new MemoryStream();
+        MiniExcelV2.Templaters.GetOpenXmlTemplater().FillTemplate(filled, template, new { a = new[] { new { name = "Tom" } }, b });
+        using var result = new XLWorkbook(filled);
+        var output = result.Worksheet(1);
+        if (expected is null)
+            Assert.True(output.Cell("B1").IsEmpty());
+        else
+            Assert.Equal(expected, output.Cell("B1").GetString());
+        Assert.Equal("Value: " + expected, output.Cell("C1").GetString());
     }
 
     [Theory]

@@ -929,6 +929,12 @@ internal partial class OpenXmlTemplate
                 {
                     foreach (var entry in rowInfo.SingleItemReplacements)
                     {
+                        if (isHeaderRow && headerPlaceholders.Contains(entry.Key))
+                        {
+                            rowXml.Replace($"@header{{{{{entry.Key}}}}}", $"{{{{{entry.Key}}}}}");
+                            currentHeader += entry.Value;
+                        }
+
                         if (entry.Value is null)
                             nullKeys.Add(entry.Key);
                         else
@@ -982,9 +988,6 @@ internal partial class OpenXmlTemplate
 
             var mergeBaseRowIndex = newRowIndex;
             newRowIndex += rowInfo.IEnumerableMercell?.Height ?? 1;
-
-            // Replace {{$rowindex}} in the already-built substXmlRow
-            rowXml.Replace("{{$rowindex}}", mergeBaseRowIndex.ToString());
 
             // replace formulas
             ProcessFormulas(rowXml, newRowIndex, serializer);
@@ -1455,6 +1458,85 @@ internal partial class OpenXmlTemplate
             SetCellType(cell, ExcelDataTypes.Boolean);
     }
 
+    // Match only the requested path. A column or dictionary key may itself contain dots.
+    private bool TryResolveGroupField(object? item, string[] path, int index, int depth,
+        out object? value, out PropertyInfo? property)
+    {
+        value = null;
+        property = null;
+        if (index == path.Length || item is null or DBNull)
+        {
+            value = item;
+            return true;
+        }
+        if (depth > _configuration.RecursivePropertiesMaxDepth)
+            return false;
+
+        if (item is not (DataRow or IDictionary<string, object?>))
+        {
+            if (!TryReadMember(item, path[index], out var member, out property))
+                return false;
+            if (index + 1 == path.Length)
+            {
+                value = member;
+                return true;
+            }
+            return TryResolveGroupField(member, path, index + 1, depth + 1, out value, out property);
+        }
+
+        if (index + 1 == path.Length)
+        {
+            if (item is IDictionary<string, object?> fields)
+                return fields.TryGetValue(path[index], out value);
+
+            var row = (DataRow)item;
+            if (!row.Table.Columns.Contains(path[index]))
+                return false;
+            value = row[path[index]];
+            return true;
+        }
+
+        // Follow collection enumeration order. A skipped top-level null cannot
+        // overwrite a flattened value, but a nested null is a real replacement.
+        var found = false;
+        IEnumerable names = item is DataRow dataRow ? dataRow.Table.Columns : ((IDictionary<string, object?>)item).Keys;
+        foreach (var column in names)
+        {
+            var name = column is DataColumn dataColumn ? dataColumn.ColumnName : (string)column;
+            var next = MatchGroupKey(name, path, index);
+            if (next < 0)
+                continue;
+
+            var field = item is DataRow tableRow ? tableRow[name] : ((IDictionary<string, object?>)item)[name];
+            if (found && ((field is null && depth == 0) || (field is null or DBNull && next < path.Length)))
+                continue;
+            if (TryResolveGroupField(field, path, next, depth + 1, out var candidate, out var metadata))
+            {
+                found = true;
+                value = candidate;
+                property = metadata;
+            }
+        }
+        return found;
+    }
+
+    private static int MatchGroupKey(string name, string[] path, int index)
+    {
+        var remaining = name.AsSpan();
+        while (index < path.Length)
+        {
+            var dot = remaining.IndexOf('.');
+            var segment = dot < 0 ? remaining : remaining.Slice(0, dot);
+            if (!segment.SequenceEqual(path[index].AsSpan()))
+                return -1;
+            index++;
+            if (dot < 0)
+                return index;
+            remaining = remaining.Slice(dot + 1);
+        }
+        return -1;
+    }
+
     private void BindSingleItem(XRowInfo row, Dictionary<string, object?[]> groups, object source,
         XElement cell, string key, string[] path, bool isMultiMatch)
     {
@@ -1469,25 +1551,11 @@ internal partial class OpenXmlTemplate
         if (items.Length != 1)
             return;
 
-        var item = items[0];
-        object? field;
-        if (item is DataRow dataRow && path.Length == 2)
-        {
-            if (!dataRow.Table.Columns.Contains(path[1]))
-                return;
-            field = dataRow[path[1]];
-        }
-        else if (item is IDictionary<string, object?> dictionary && path.Length == 2)
-        {
-            if (!dictionary.TryGetValue(path[1], out field))
-                return;
-        }
-        else if (!TryResolvePropertyPath(item, path, resolveNullParent: !isMultiMatch, out field))
+        if (!TryResolveGroupField(items[0], path, 1, 0, out var field, out var property))
             return;
 
         var type = field?.GetType();
         SetCollectionCellType(cell, type, isMultiMatch);
-        var property = field is DateTime && path.Length == 2 ? item?.GetType().GetProperty(path[1]) : null;
         row.SingleItemReplacements ??= new();
         row.SingleItemReplacements[key] = field is null or DBNull
             ? null
