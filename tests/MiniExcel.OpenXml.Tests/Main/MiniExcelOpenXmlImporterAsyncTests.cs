@@ -18,6 +18,7 @@
 using ClosedXML.Excel;
 using ExcelDataReader;
 using Apache.Luovell.Core.Exceptions;
+using Apache.Luovell.OpenXml.Models;
 using Apache.Luovell.OpenXml.Tests.Utils;
 using Apache.Luovell.Tests.Common.Utils;
 
@@ -218,6 +219,24 @@ public class MiniExcelOpenXmlImporterAsyncTests
         var path = PathHelper.GetFile("xlsx/TestTypeMapping_AutoCheckFormat.xlsx");
         await using var stream = File.OpenRead(path);
         _ =  await _excelImporter.QueryAsync<AutoCheckType>(stream).ToListAsync();
+    }
+
+    [Theory]
+    [InlineData(0.5, 1899, 12, 30, 12)]
+    [InlineData(1, 1900, 1, 1, 0)]
+    [InlineData(59.5, 1900, 2, 28, 12)]
+    [InlineData(60, 1900, 2, 28, 0)]
+    [InlineData(61, 1900, 3, 1, 0)]
+    public async Task QueryEarly1900DateSerialsAsync(double serial, int year, int month, int day, int hour)
+    {
+        var date = new OpenXmlCellValue(serial) { NumberFormat = "yyyy-mm-dd hh:mm" };
+        await using var stream = new MemoryStream();
+        await _excelExporter.ExportAsync(stream, new[] { new { Date = date, Number = serial } });
+        stream.Position = 0;
+
+        var row = await _excelImporter.QueryAsync(stream, hasHeaderRow: true).Cast<IDictionary<string, object>>().SingleAsync();
+        Assert.Equal(new DateTime(year, month, day, hour, 0, 0), row["Date"]);
+        Assert.Equal(serial, row["Number"]);
     }
 
     [Fact]

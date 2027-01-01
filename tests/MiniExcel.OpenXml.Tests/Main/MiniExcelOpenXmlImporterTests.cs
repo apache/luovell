@@ -427,6 +427,21 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         Assert.Equal(TimeSpan.FromSeconds(11), (TimeSpan)row.Duration);
     }
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 28)]
+    [InlineData(3, 1)]
+    public void Early1900DatesRoundTrip(int month, int day)
+    {
+        var date = new DateTime(1900, month, day);
+        using var stream = new MemoryStream();
+        _excelExporter.Export(stream, new[] { new { Date = date } });
+        stream.Position = 0;
+
+        var row = _excelImporter.Query(stream, hasHeaderRow: true).Single();
+        Assert.Equal(date, (DateTime)row.Date);
+    }
+
     [Fact]
     public void TestDatetimeSpanFormat_ClosedXml()
     {

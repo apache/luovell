@@ -205,8 +205,14 @@ internal partial class OpenXmlStyles
         if (sf?.Type is null)
             return value;
 
-        if (sf.Type == typeof(DateTime?))
-            return DateTimeHelper.IsValidOADateTime(number) ? DateTime.FromOADate(number) : value;
+        if (sf.Type == typeof(DateTime?) && DateTimeHelper.IsValidOADateTime(number))
+        {
+            // Excel dates start at 1 and trail OLE Automation by a day until the fictitious 1900-02-29 (serial 60).
+            if (number is >= 1 and < 60)
+                number++;
+
+            return DateTime.FromOADate(number);
+        }
 
         if (sf.Type == typeof(TimeSpan?))
             return TimeSpan.FromMilliseconds(Math.Round(number * 86400000d));
