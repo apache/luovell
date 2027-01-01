@@ -61,6 +61,7 @@ try {
         $assets = Get-Content $assetsFile.FullName -Raw | ConvertFrom-Json
         $packageFolder = $assets.packageFolders.PSObject.Properties.Name |
             Select-Object -First 1
+        $packageFolder = (Resolve-Path $packageFolder).Path
 
         foreach ($library in $assets.libraries.PSObject.Properties) {
             if ($library.Value.type -ne "package") {
@@ -75,9 +76,10 @@ try {
                 continue
             }
 
-            $nuspecFiles = @(Get-ChildItem (Join-Path $packageFolder $id) `
-                -Recurse -Filter "*.nuspec" -ErrorAction SilentlyContinue |
-                Where-Object DirectoryName -Match ([regex]::Escape($version)))
+            $packageIdFolder = Join-Path $packageFolder $id.ToLowerInvariant()
+            $versionFolder = Join-Path $packageIdFolder $version.ToLowerInvariant()
+            $nuspecFiles = @(Get-ChildItem $versionFolder `
+                -Filter "*.nuspec" -ErrorAction SilentlyContinue)
             $nuspec = $nuspecFiles | Select-Object -First 1
             if ($null -eq $nuspec) {
                 throw "Cannot locate nuspec for $key"
