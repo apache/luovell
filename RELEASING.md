@@ -26,7 +26,7 @@ The release manager must also complete the external Incubator release process.
 
 1. Update the release version consistently across the source and convenience
    packages. Every distributed artifact name must contain `incubating`.
-2. Review `LICENSE`, `NOTICE`, and `DISCLAIMER` against the exact content of
+2. Review `LICENSE`, `NOTICE`, and `DISCLAIMER-WIP` against the exact content of
    the source archive and every convenience binary.
 3. Review `docs/legal/binary-provenance.md`. Keep the official source release
    self-contained; this project does not rely on an external test-data repository.

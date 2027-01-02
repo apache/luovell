@@ -26,13 +26,10 @@ records.
 
 ## Inventory coverage
 
-The provenance check covers:
-
-- all 109 files currently tracked below `tests/data`;
-- all 4 files currently tracked below `tests/MiniWord.Tests/TestData`;
-- documentation images below `docs/images`;
-- sample package assets below `samples/MiniExcel.Samples.Blazor/wwwroot`;
-- package and project icons below `src`.
+The provenance check scans the whole Git repository for tracked or newly added
+files with known binary extensions. This avoids relying on a directory allowlist
+that could miss a binary outside the test-data folders. Explicit package icon
+paths are validated separately.
 
 Run the check from the repository root:
 
@@ -40,22 +37,26 @@ Run the check from the repository root:
 pwsh -File eng/verify-binary-provenance.ps1
 ```
 
-For every retained fixture, the manifest records a SHA-256 and project-generated
-status. For historical review references, an introduction commit can be
+For every retained fixture, the manifest records a SHA-256 and one of two review
+statuses: `project-generated` or `resaved-existing-fixture`. For historical
+review references, an introduction commit can be
 reproduced with:
 
 ```powershell
 git log --follow --diff-filter=A --format=fuller -- <path>
 ```
 
-Most Office fixtures are linked to issue-specific or regression-test commits,
-while generated OOXML documents and screenshots were contributed alongside the
-tests or documentation that consume them.
+Most XLSX fixtures are linked to issue-specific or regression-test commits.
+Their current bytes were re-saved from historical fixtures during this cleanup;
+the original provenance of those fixtures has not been reviewed. Generated
+OOXML documents and screenshots were contributed alongside the tests or
+documentation that consume them.
 
 The machine-readable `test-fixture-provenance.json` file contains SHA-256 and
-generation metadata for all 112 retained test fixtures:
+provenance metadata for all 112 retained test fixtures:
 
-- 89 retained XLSX files and 23 data/image fixtures are `project-generated`.
+- 89 retained XLSX files are `resaved-existing-fixture`;
+- 23 data/image fixtures are `project-generated`.
 
 Unreferenced Office outputs, media, and extracted OOXML directories were removed
 instead of being retained solely because they had once been generated or
@@ -69,7 +70,8 @@ neutral images.
 | ExcelNumberFormat-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | ExcelDataReader-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | `tests/data/images/test-image-*.png` | Generated geometrically by this project; these files contain no third-party logos |
-| Historical issue-reproduction Office files | Replaced by project-generated XLSX content or test-time OpenXML generation |
+| Historical XLSX test files | Re-saved from existing fixtures; original provenance remains under review in `DISCLAIMER-WIP` |
+| Historical DOCX/XLS/XLSM test files | Removed and replaced with test-time generation |
 
 New binary files require provenance review before admission to an ASF release.
 
@@ -81,4 +83,5 @@ uncontrolled external test-data repository. There is currently no external
 test-data repository.
 
 Files without sufficient rights evidence must be replaced by a
-project-generated fixture or removed from the release and its tests.
+project-generated fixture, removed from the release and its tests, or disclosed
+accurately in `DISCLAIMER-WIP`.

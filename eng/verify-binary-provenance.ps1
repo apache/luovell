@@ -18,14 +18,13 @@
 $ErrorActionPreference = "Stop"
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
-$paths = @(
-    "tests/data",
-    "tests/MiniWord.Tests/TestData",
-    "docs/images",
-    "samples/MiniExcel.Samples.Blazor/wwwroot",
-    "src/icon.png",
-    "src/logo_asf.png",
-    "src/Word/MiniWord/icon.png"
+$binaryExtensions = @(
+    ".bmp", ".doc", ".docm", ".docx", ".eot", ".gif", ".ico", ".jpeg", ".jpg",
+    ".otf", ".pdf", ".png", ".ppt", ".pptx", ".ttf", ".webp", ".woff", ".woff2",
+    ".xls", ".xlsm", ".xlsx"
+)
+$officeExtensions = @(
+    ".doc", ".docm", ".docx", ".pdf", ".ppt", ".pptx", ".xls", ".xlsm", ".xlsx"
 )
 $manifestPath = Join-Path $repositoryRoot "docs/legal/test-fixture-provenance.json"
 $requiredFiles = @(
@@ -64,7 +63,10 @@ try {
         throw "$($missingRequiredFiles.Count) required tracked file(s) are missing"
     }
 
-    $files = @(git ls-files --cached --others --exclude-standard -- $paths |
+    $files = @(git ls-files --cached --others --exclude-standard |
+        Where-Object {
+            $binaryExtensions -ccontains [System.IO.Path]::GetExtension($_).ToLowerInvariant()
+        } |
         Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
         Sort-Object -Unique)
     if ($LASTEXITCODE -ne 0) {
@@ -137,6 +139,16 @@ try {
         throw "The fixture provenance manifest is not synchronized with Git"
     }
 
+    $officeFiles = @($files | Where-Object {
+        $officeExtensions -ccontains [System.IO.Path]::GetExtension($_).ToLowerInvariant()
+    })
+    $officeWithoutManifest = @($officeFiles | Where-Object { -not $manifestByPath.ContainsKey($_) })
+    if ($officeWithoutManifest.Count -gt 0) {
+        Write-Host "Tracked Office files missing from the provenance manifest:"
+        $officeWithoutManifest | ForEach-Object { Write-Host "  $_" }
+        throw "$($officeWithoutManifest.Count) tracked Office file(s) are missing from the provenance manifest"
+    }
+
     foreach ($file in $fixtureFiles) {
         $entry = $manifestByPath[$file]
         $bytes = [System.IO.File]::ReadAllBytes((Join-Path $repositoryRoot $file))
@@ -149,12 +161,12 @@ try {
         if ($entry.sha256 -ne $sha256) {
             throw "Manifest SHA-256 mismatch for $file"
         }
-        if ($entry.rightsStatus -ne "project-generated" -and
-            $entry.originCommit -ne $origin) {
-            throw "Manifest origin commit mismatch for $file"
-        }
-        if ($entry.rightsStatus -ne "project-generated") {
+        if ($entry.rightsStatus -notin @("project-generated", "resaved-existing-fixture")) {
             throw "Invalid rights status for $file"
+        }
+        if ($entry.rightsStatus -eq "resaved-existing-fixture" -and
+            ($entry.originCommit -ne $origin -or [string]::IsNullOrWhiteSpace($entry.originCommit))) {
+            throw "Manifest origin commit mismatch for $file"
         }
         if ($entry.rightsStatus -eq "project-generated" -and
             $entry.originCommit -ne $null -and
@@ -168,4 +180,4 @@ finally {
 }
 
 Write-Host "Verified introduction commits for $($files.Count) binary, fixture, and sample asset files"
-Write-Host "Verified SHA-256 and project-generated manifest entries for $($fixtureFiles.Count) fixtures"
+Write-Host "Verified SHA-256 and provenance status for $($fixtureFiles.Count) fixtures"

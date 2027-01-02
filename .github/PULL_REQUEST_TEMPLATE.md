@@ -30,5 +30,5 @@ List the commands run and their results.
 - [ ] This PR adds no binary, Office, image, font, or other non-source fixture.
 - [ ] Every added fixture is created by the contributor, generated from ASF-owned source, or has documented third-party permission and license information.
 - [ ] New fixtures contain no confidential, personal, trademark, or regulated material.
-- [ ] `LICENSE`, `NOTICE`, or `DISCLAIMER` was updated when required by the exact distribution contents.
+- [ ] `LICENSE`, `NOTICE`, or `DISCLAIMER-WIP` was updated when required by the exact distribution contents.
 - [ ] The fixture provenance manifest and `pwsh -File eng/verify-binary-provenance.ps1` were updated when fixtures changed.
