@@ -781,17 +781,6 @@
     "licenseNotes": "Re-saved from an existing test fixture during this cleanup. The original provenance has not been reviewed; covered by DISCLAIMER-WIP."
   },
   {
-    "path": "tests/data/xlsx/TestIssue772.xlsx",
-    "sha256": "d3ecc911a361c64f8399f720ce885a1663127e8b87a5061bfe141b796f75f29e",
-    "originCommit": "d95e00bf09c351cd1741aa8347bc0a2fc234d847",
-    "originDate": null,
-    "originAuthor": null,
-    "originEmail": null,
-    "originSubject": "Re-saved existing fixture; original provenance not reviewed",
-    "rightsStatus": "resaved-existing-fixture",
-    "licenseNotes": "Re-saved from an existing test fixture during this cleanup. The original provenance has not been reviewed; covered by DISCLAIMER-WIP."
-  },
-  {
     "path": "tests/data/xlsx/TestIssue773_Template.xlsx",
     "sha256": "11c6150cde40e620ab7783c7300447913299f56eb4cf37543412dec888336b04",
     "originCommit": "c3b43de72c7628d7d8ae8b51a4714c353f3b840b",

@@ -3072,13 +3072,25 @@ public class MiniExcelGithubIssuesTests(ITestOutputHelper output)
     [Fact]
     public void TestIssue772()
     {
-        var path = PathHelper.GetFile("xlsx/TestIssue772.xlsx");
-        var testValue = _excelImporter.Query(path, sheetName: "Supply plan(daily)", startCell: "A1")
+        using var file = AutoDeletingPath.Create();
+        WorkbookFixture.CreateDuplicateNumberFormat(file.FilePath);
+        using (var archive = ZipFile.OpenRead(file.FilePath))
+        {
+            using var reader = new StreamReader(archive.GetEntry("xl/styles.xml")!.Open());
+            XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            var formats = XDocument.Parse(reader.ReadToEnd())
+                .Descendants(main + "numFmt")
+                .Where(format => (int?)format.Attribute("numFmtId") == 164)
+                .ToList();
+            Assert.Equal(2, formats.Count);
+        }
+
+        var testValue = _excelImporter.Query(file.FilePath, sheetName: "SyntheticPlan", startCell: "A1")
             .Skip(19)
             .First().C
             .ToString();
 
-        Assert.Equal("01108083-1Delta", testValue);
+        Assert.Equal("synthetic-772", testValue);
     }
 
     [Fact]

@@ -18,11 +18,53 @@
 using ClosedXML.Excel;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Apache.Luovell.Tests.Common.Utils;
 
 public static class WorkbookFixture
 {
+    public static void CreateDuplicateNumberFormat(string path)
+    {
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("SyntheticPlan");
+            for (var row = 1; row <= 20; row++)
+            {
+                sheet.Cell(row, 1).Value = row;
+                sheet.Cell(row, 2).Value = "synthetic-row";
+                sheet.Cell(row, 3).Value = row == 20 ? "synthetic-772" : $"row-{row}";
+            }
+            workbook.SaveAs(path);
+        }
+
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Update);
+        var entry = archive.GetEntry("xl/styles.xml")!;
+        using var reader = new StreamReader(entry.Open());
+        var document = XDocument.Parse(reader.ReadToEnd());
+        reader.Dispose();
+        entry.Delete();
+
+        XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var root = document.Root!;
+        root.Element(main + "numFmts")?.Remove();
+        root.AddFirst(
+            new XElement(
+                main + "numFmts",
+                new XAttribute("count", 2),
+                new XElement(
+                    main + "numFmt",
+                    new XAttribute("numFmtId", 164),
+                    new XAttribute("formatCode", "0")),
+                new XElement(
+                    main + "numFmt",
+                    new XAttribute("numFmtId", 164),
+                    new XAttribute("formatCode", "0.00"))));
+
+        using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
+        writer.Write(document.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
+    }
+
     public static void CreateStrict(string path)
     {
         using (var workbook = new XLWorkbook())
