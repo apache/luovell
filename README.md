@@ -41,7 +41,7 @@ Luovell is a .NET library for reading and writing spreadsheets, filling Word tem
 | Module | Capabilities | Get started |
 | --- | --- | --- |
 | **Excel** | Read and write XLSX and CSV files. Stream rows, map rows to .NET objects, and fill Excel templates. | [Guide and examples](#excel-module) |
-| **Word** | Fill DOCX templates with application data to generate Word documents. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
+| **Word** | Fill DOCX templates or create Word documents from Markdown. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
 | **PDF** | Generate PDFs or convert supported Excel, Word, and PowerPoint documents to PDF in your application process. | [Quick start](#pdf-module) · [Full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) |
 
 Install the single unified package for Excel, Word, and PDF:
@@ -53,6 +53,8 @@ dotnet add package Apache.Luovell
 For existing applications only, the former `MiniExcel`, `MiniWord`, and `MiniPdf` package IDs remain as compatibility shells that depend on `Apache.Luovell`. They are not recommended for new projects and may be removed in a future release.
 
 ## Word module
+
+### Fill a DOCX template
 
 Put placeholders such as `{{title}}` in a DOCX template, then pass values with matching keys. The template controls the formatting of the generated document.
 
@@ -100,6 +102,33 @@ Set one dimension to scale proportionally without the width limit, or set both t
 SVG, EMF, WMF, ICO, PCX, and images with unreadable dimensions default to 400 × 400 pixels. If you specify one dimension, the other defaults to 400 pixels.
 
 Recompile callers that used the previous optional arguments to enable automatic sizing. Previously compiled C# calls pass `400` for each omitted argument.
+
+### Create a DOCX from Markdown
+
+Pass Markdown text directly to `MiniWord.SaveAsByMarkdown`. The output can be a file path or a writable stream. MiniWord leaves the stream open.
+
+```csharp
+using Apache.Luovell;
+
+var markdown = @"# Release notes
+
+The **first draft** is ready for *review*. See the [project](https://github.com/apache/luovell).
+
+- Updated examples
+- New tests
+
+1. Review the changes
+2. Publish the notes
+
+| Task | Owner |
+| --- | --- |
+| Review | Sam |
+| Publish | Alex |";
+
+MiniWord.SaveAsByMarkdown("release.docx", markdown);
+```
+
+Blank lines separate paragraphs. The writer supports `#` through `######` headings, bold and italic text, HTTP and HTTPS links, single-level lists, and pipe tables with a header, a divider row and at least two columns. Use the same column count in every row. Nested formatting, images, and HTML rendering are outside this subset. `SaveAsByTemplate` treats Markdown markers in string values as literal text.
 
 ## PDF module
 

@@ -49,6 +49,45 @@ namespace Apache.Luovell
                 .Max() + 1;
         }
 
+        internal MiniWordPackage() : this(new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase))
+        {
+        }
+
+        internal void CreateDocument(MiniWordPart mainPart, XElement styles, XElement numbering)
+        {
+            const string wordType = "application/vnd.openxmlformats-officedocument.wordprocessingml.";
+            var types = new XElement(ContentTypesNamespace + "Types",
+                new XElement(ContentTypesNamespace + "Default",
+                    new XAttribute("Extension", "rels"),
+                    new XAttribute("ContentType", "application/vnd.openxmlformats-package.relationships+xml")),
+                new XElement(ContentTypesNamespace + "Override",
+                    new XAttribute("PartName", "/" + mainPart.Path),
+                    new XAttribute("ContentType", wordType + "document.main+xml")));
+            var root = new XElement(RelationshipsNamespace + "Relationships",
+                new XElement(RelationshipsNamespace + "Relationship",
+                    new XAttribute("Id", "rId1"),
+                    new XAttribute("Type", mainPart.OfficeRelationshipNamespace.ToString() + "/officeDocument"),
+                    new XAttribute("Target", mainPart.Path)));
+
+            foreach (var element in new[] { styles, numbering })
+            {
+                if (element == null) continue;
+
+                var name = element.Name.LocalName;
+                var target = name + ".xml";
+                var path = GetDirectory(mainPart.Path) + target;
+                types.Add(new XElement(ContentTypesNamespace + "Override",
+                    new XAttribute("PartName", "/" + path),
+                    new XAttribute("ContentType", wordType + name + "+xml")));
+                AddRelationship(mainPart, mainPart.OfficeRelationshipNamespace.ToString() + "/" + name, target, false);
+                UpdatePart(new MiniWordPart(path, new XDocument(element)));
+            }
+
+            UpdatePart(new MiniWordPart("[Content_Types].xml", new XDocument(types)));
+            UpdatePart(new MiniWordPart("_rels/.rels", new XDocument(root)));
+            UpdatePart(mainPart);
+        }
+
         internal static MiniWordPackage Open(
             byte[] template,
             CancellationToken cancellationToken = default(CancellationToken),
