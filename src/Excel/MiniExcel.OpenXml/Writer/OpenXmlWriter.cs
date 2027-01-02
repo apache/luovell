@@ -99,19 +99,20 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         var sheets = GetSheets();
         var rowsWritten = new List<int>();
 
-        foreach (var sheet in sheets)
+        foreach (var (sheet, data) in sheets)
         {
-            _sheets.Add(sheet.Sheet); //TODO:remove
-            _currentSheetIndex = sheet.Sheet.SheetIdx;
+            _currentSheetIndex++;
+            var sheetDto = sheet.ToDto(_currentSheetIndex);
+            _sheets.Add(sheetDto);
 
-            if (sheet.Data is OpenXmlChartSheet chartSheet)
+            if (data is OpenXmlChartSheet chartSheet)
             {
-                await CreateChartSheetXmlAsync(sheet.Sheet, chartSheet.Chart, cancellationToken).ConfigureAwait(false);
+                await CreateChartSheetXmlAsync(sheetDto, chartSheet.Chart, cancellationToken).ConfigureAwait(false);
                 rowsWritten.Add(0);
                 continue;
             }
 
-            var rows = await CreateSheetXmlAsync(sheet.Data, sheet.Sheet.Path, progress, cancellationToken).ConfigureAwait(false);
+            var rows = await CreateSheetXmlAsync(data, sheet, progress, cancellationToken).ConfigureAwait(false);
             rowsWritten.Add(rows);
         }
 
@@ -203,22 +204,19 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
              }
          }
 
-        int rowsWritten;
+        var insertSheetInfo = GetSheetInfos(_sheetName);
         if (existingSheetDto is null)
         {
             _currentSheetIndex = (int)rels.Max(m => m.Id) + 1;
-            var insertSheetInfo = GetSheetInfos(_sheetName);
-            var insertSheetDto = insertSheetInfo.ToDto(_currentSheetIndex);
-            _sheets.Add(insertSheetDto);
-            rowsWritten = await CreateSheetXmlAsync(_value, insertSheetDto.Path, progress, cancellationToken).ConfigureAwait(false);
+            _sheets.Add(insertSheetInfo.ToDto(_currentSheetIndex));
         }
         else
         {
             _currentSheetIndex = existingSheetDto.SheetIdx;
             _archive.Entries.Single(s => s.FullName == existingSheetDto.Path).Delete();
-            rowsWritten = await CreateSheetXmlAsync(_value, existingSheetDto.Path, progress, cancellationToken).ConfigureAwait(false);
         }
 
+        var rowsWritten = await CreateSheetXmlAsync(_value, insertSheetInfo, progress, cancellationToken).ConfigureAwait(false);
         await styleBuilder.BuildAsync(cancellationToken).ConfigureAwait(false);
         await AddFilesToZipAsync(cancellationToken).ConfigureAwait(false);
 
@@ -237,8 +235,9 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
     }
 
     [CreateSyncVersion]
-    private async Task<int> CreateSheetXmlAsync(object? values, string sheetPath, IProgress<int>? progress, CancellationToken cancellationToken)
+    private async Task<int> CreateSheetXmlAsync(object? values, ExcelSheetInfo sheet, IProgress<int>? progress, CancellationToken cancellationToken)
     {
+        var sheetPath = ExcelFileNames.Worksheet(_currentSheetIndex);
         var entry = _archive.CreateEntry(sheetPath, _compressionLevel);
         var rowsWritten = 0;
 
@@ -254,7 +253,8 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         }
         else
         {
-            rowsWritten = await WriteValuesAsync(writer, values, cancellationToken, progress).ConfigureAwait(false);
+            var sheetConfiguration = _configuration.WithDynamicColumns(sheet.DynamicColumns);
+            rowsWritten = await WriteValuesAsync(writer, values, sheetConfiguration, cancellationToken, progress).ConfigureAwait(false);
         }
 
         _zipContentsMap.Add(sheetPath, ExcelContentTypes.Worksheet);
@@ -299,12 +299,13 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
     }
 
     [CreateSyncVersion]
-    private async Task<int> WriteValuesAsync(MiniExcelStreamWriter writer, object values, CancellationToken cancellationToken, IProgress<int>? progress = null)
+    private async Task<int> WriteValuesAsync(MiniExcelStreamWriter writer, object values, OpenXmlConfiguration sheetConfiguration,
+        CancellationToken cancellationToken, IProgress<int>? progress = null)
     {
         IMiniExcelWriteAdapter? writeAdapter = null;
-        if (!MiniExcelWriteAdapterFactory.TryGetAsyncWriteAdapter(values, _configuration, out var asyncWriteAdapter))
+        if (!MiniExcelWriteAdapterFactory.TryGetAsyncWriteAdapter(values, sheetConfiguration, out var asyncWriteAdapter))
         {
-            writeAdapter = MiniExcelWriteAdapterFactory.GetWriteAdapter(values, _configuration);
+            writeAdapter = MiniExcelWriteAdapterFactory.GetWriteAdapter(values, sheetConfiguration);
         }
 
         try
@@ -319,6 +320,13 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
                 ? await asyncWriteAdapter.GetColumnsAsync().ConfigureAwait(false)
                 : writeAdapter?.GetColumns() ?? [];
 #endif
+
+            if (values is DataTable or IDataReader && mappings is not null &&
+                mappings.Exists(map => map.ExcelColumnIndex.HasValue || map.ExcelIgnoreColumn))
+            {
+                mappings.RemoveAll(map => map.ExcelIgnoreColumn);
+                mappings = ColumnMappingsProvider.SortMappings(mappings!)!;
+            }
 
             if (mappings is null or [])
             {

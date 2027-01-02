@@ -38,6 +38,7 @@ internal class DataReaderWriteAdapter(IDataReader reader, MiniExcelBaseConfigura
                 _configuration.DynamicColumns?.Any(d => string.Equals(d.Key, columnName, StringComparison.OrdinalIgnoreCase)) is true)
             {
                 var map = ColumnMappingsProvider.GetColumnMappingFromDynamicConfiguration(columnName, _configuration);
+                map.SourceOrdinal = i;
                 mappings.Add(map);
             }
         }
@@ -46,32 +47,23 @@ internal class DataReaderWriteAdapter(IDataReader reader, MiniExcelBaseConfigura
 
     public IEnumerable<CellWriteInfo[]> GetRows(List<MiniExcelColumnMapping> mappings, CancellationToken cancellationToken = default)
     {
+        // Sequential readers require source order even when the sheet reorders columns.
+        var readOrder = mappings
+            .Where(map => map is not { ExcelIgnoreColumn: true })
+            .Select((map, outputIndex) => (map, outputIndex))
+            .OrderBy(column => column.map?.SourceOrdinal)
+            .ToArray();
+
         while (_reader.Read())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return GetRowValues(mappings);
-        }
-    }
-
-    private CellWriteInfo[] GetRowValues(List<MiniExcelColumnMapping> mappings)
-    {
-        var column = 1;
-        var result = new List<CellWriteInfo>(mappings.Count);
-    
-        for (int i = 0; i < mappings.Count; i++)
-        {
-            var map = mappings[i];
-            if (map is not { ExcelIgnoreColumn: true })
+            var row = new CellWriteInfo[readOrder.Length];
+            foreach (var (map, outputIndex) in readOrder)
             {
-                var columnIndex = _configuration.UseOnlyDynamicColumns
-                    ? _reader.GetOrdinal(map.Key.ToString())
-                    : i;
-
-                result.Add(new CellWriteInfo(_reader.GetValue(columnIndex), column, map));
-                column++;
+                var value = map is null ? null : _reader.GetValue(map.SourceOrdinal);
+                row[outputIndex] = new CellWriteInfo(value, outputIndex + 1, map);
             }
+            yield return row;
         }
-
-        return result.ToArray();
     }
 }

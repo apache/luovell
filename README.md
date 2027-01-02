@@ -253,6 +253,8 @@ await lv.SaveAsAsync(outputPath, values);
 
 ### Release Notes
 
+**Unreleased** — Excel exports from `DataTable` and `IDataReader` now honor `DynamicExcelColumn.Index`. Earlier versions ignored this setting for both sources. If your mappings already specify an index, the column and its values may move when you upgrade.
+
 You can check the full release notes on the [GitHub releases page](https://github.com/apache/luovell/releases).
 
 ### TODO
@@ -1651,6 +1653,54 @@ var sheets = new Dictionary<string, object>
 lv.SaveAs(path, sheets, configuration: configuration);
 ```
 
+#### 11. Configure dynamic columns per worksheet
+
+Set `DynamicColumns` on each `DynamicExcelSheetAttribute` to give the same field a different header, position and width on each sheet. Match the original dictionary key or `DataTable.TableName`, even when `Name` changes the tab label. Column indexes start at zero.
+
+```csharp
+using Apache.Luovell;
+using Apache.Luovell.Core.Attributes;
+using Apache.Luovell.OpenXml;
+
+var rows = new[] { new { Id = 7, Name = "Ada" } };
+var sheets = new Dictionary<string, object>
+{
+    ["people"] = rows,
+    ["Owners"] = rows,
+    ["Archive"] = rows
+};
+var configuration = new OpenXmlConfiguration
+{
+    DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Full name", Width = 16 }],
+    DynamicSheets =
+    [
+        new DynamicExcelSheetAttribute("people")
+        {
+            Name = "Contacts",
+            DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Contact", Index = 0, Width = 32 }]
+        },
+        new DynamicExcelSheetAttribute("Owners")
+        {
+            DynamicColumns = [new DynamicExcelColumn("Name") { Name = "Owner", Index = 1, Width = 20 }]
+        }
+    ]
+};
+
+var lv = new Luovell();
+lv.SaveAs("contacts.xlsx", sheets, configuration: configuration);
+```
+
+`Contacts` shows `Contact` in column A and `Owners` shows `Owner` in column B. `Archive` inherits the workbook settings and shows `Full name` in column B.
+
+A sheet's `DynamicColumns` array replaces the workbook's entire array. Omit the property or set it to `null` to inherit the workbook settings. Use `[]` to restore the default mappings for that sheet. For an `IDataReader` with `UseOnlyDynamicColumns = true`, the exporter includes only the listed columns, so `[]` exports no columns.
+
+For `DataTable` and `IDataReader` exports, `DynamicExcelColumn.Index` sets the column position at either the workbook or sheet level. For example, if the source columns are `Id, Name, City`, adding `new DynamicExcelColumn("Id") { Index = 1 }` to `DynamicColumns` exports them as `Name, Id, City`. A row containing `7, Ada, London` becomes `Ada, 7, London`.
+
+Existing applications can pass the same configuration to the v1 compatibility API.
+
+```csharp
+MiniExcelLibs.MiniExcel.SaveAs("contacts-v1.xlsx", sheets, configuration: configuration);
+```
 
 ### Fluent Cell Mapping <a name="docs-mapping" />
 
