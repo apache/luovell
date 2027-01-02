@@ -71,6 +71,29 @@ lv.SaveAsByTemplate("report.docx", "template.docx", values);
 
 The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) covers template tags for images, hyperlinks, and repeating data, as well as file and stream inputs and outputs.
 
+### Multiple lists in a Word table
+
+Put the placeholders for each list in the same template row in `team.docx`.
+
+| Author | Editor | Reviewer |
+| --- | --- | --- |
+| `{{Authors.Name}}` | `{{Editors.Name}}` | `{{Reviewers.Name}}` |
+
+```csharp
+using Apache.Luovell;
+
+var lv = new Luovell();
+var team = new
+{
+    Authors = new[] { new { Name = "Ada" }, new { Name = "Sam" } },
+    Editors = new[] { new { Name = "Eve" } },
+    Reviewers = new[] { new { Name = "Jo" }, new { Name = "Lee" } }
+};
+lv.SaveAsByTemplate("report.docx", "team.docx", team);
+```
+
+MiniWord pairs items by position and repeats the row until the longest list ends. The first row contains Ada, Eve, and Jo. The second contains Sam and Lee with a blank editor cell. An empty list leaves its fields blank in every row. If all lists are empty, MiniWord removes the template row.
+
 ### Size pictures in a Word template
 
 Put `{{logo}}`, `{{photo}}`, `{{signature}}`, and `{{badge}}` in the template. `MiniWordPicture` accepts a file path or an image byte array with its format.

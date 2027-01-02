@@ -102,100 +102,124 @@ namespace Apache.Luovell
             foreach (var row in rows)
             {
                 var innerText = GetInnerText(row)
-                    .Replace("{{foreach", "")
-                    .Replace("endforeach}}", "")
                     .Replace("{{if(", "")
                     .Replace(")if", "")
                     .Replace("endif}}", "");
 
-                var matches = Regex.Matches(innerText, "(?<={{).*?\\..*?(?=}})")
-                    .Cast<Match>()
-                    .GroupBy(x => x.Value)
-                    .Select(x => x.First().Value)
-                    .ToArray();
-
-                if (matches.Length > 0)
+                if (!innerText.Contains("{{"))
                 {
-                    var listLevelKeys = matches
-                        .Select(x => x.Substring(0, x.LastIndexOf('.')))
-                        .Distinct()
-                        .ToArray();
-
-                    if (listLevelKeys.Length > 2)
-                    {
-                        throw new NotSupportedException(
-                            "MiniWord doesn't support more than 2 list in same row");
-                    }
-
-                    var tagObject = GetObjVal(tags, listLevelKeys[0]);
-                    if (tagObject == null)
-                    {
-                        continue;
-                    }
-
-                    var values = tagObject as IEnumerable;
-                    if (values == null)
-                    {
-                        var valuesByKey = new Dictionary<string, object>();
-                        foreach (var property in tagObject.GetType().GetProperties())
-                        {
-                            valuesByKey[listLevelKeys[0] + "." + property.Name] =
-                                property.GetValue(tagObject);
-                        }
-
-                        ReplaceIfStatements(row, tags: tagObject.ToDictionary());
-                        ReplaceText(row, package, part, valuesByKey);
-                        continue;
-                    }
-
-                    foreach (var item in values)
-                    {
-                        var valuesByKey = new Dictionary<string, object>();
-                        var dictionary = item as IDictionary;
-                        var newRow = new XElement(row);
-
-                        if (dictionary != null)
-                        {
-                            foreach (DictionaryEntry entry in dictionary)
-                            {
-                                valuesByKey[listLevelKeys[0] + "." + entry.Key] = entry.Value;
-                            }
-                        }
-                        else
-                        {
-                            foreach (var property in item.GetType().GetProperties())
-                            {
-                                valuesByKey[listLevelKeys[0] + "." + property.Name] =
-                                    property.GetValue(item);
-                            }
-                        }
-
-                        ReplaceIfStatements(newRow, tags: valuesByKey);
-                        ReplaceText(newRow, package, part, valuesByKey);
-
-                        if (table.Descendants(part.WordNamespace + "tr").Contains(row))
-                        {
-                            row.AddBeforeSelf(newRow);
-                        }
-                        else
-                        {
-                            table.Add(newRow);
-                        }
-                    }
-
-                    row.Remove();
+                    continue;
                 }
-                else
-                {
-                    var matchTextProperty = new Regex(@"(?<={{).*?\.?.*?(?=}})")
-                        .Match(innerText);
 
-                    if (matchTextProperty.Success)
+                var loops = Regex.Matches(innerText, @"{{foreach.*?endforeach}}", RegexOptions.Singleline)
+                    .Cast<Match>().ToArray();
+                var sources = Regex.Matches(innerText, @"\{\{([^{}]+\.[^{}.]+)\}\}")
+                    .Cast<Match>()
+                    .Select(match =>
                     {
-                        ReplaceText(row, package, part, tags);
+                        var key = match.Groups[1].Value;
+                        var source = GetTableSource(tags, key);
+                        // Only a foreach body needs the collection (Rows.Details) instead of the full path.
+                        var lastDot = key.LastIndexOf('.');
+                        var isLoop = lastDot > source.Length && loops.Any(loop =>
+                            match.Index >= loop.Index && match.Index < loop.Index + loop.Length);
+                        if (isLoop)
+                        {
+                            key = key.Substring(0, lastDot);
+                        }
+                        return new { Source = source, Key = key, Path = key.Substring(source.Length + 1), IsLoop = isLoop };
+                    })
+                    .Distinct()
+                    .GroupBy(field => field.Source)
+                    .Select(group =>
+                    {
+                        var value = GetObjVal(tags, group.Key);
+                        return new
+                        {
+                            Value = value,
+                            Items = GetTableItems(value),
+                            Fields = group.ToArray()
+                        };
+                    }).ToArray();
+
+                if (sources.Length == 0)
+                {
+                    ReplaceText(row, package, part, tags);
+                    continue;
+                }
+
+                var valuesByKey = new Dictionary<string, object>();
+                foreach (var source in sources.Where(x => x.Items == null && x.Value != null))
+                {
+                    foreach (var field in source.Fields)
+                    {
+                        valuesByKey[field.Key] = GetObjVal(source.Value, field.Path);
                     }
+                }
+
+                var lists = sources.Where(x => x.Items != null).ToArray();
+                if (lists.Length == 0)
+                {
+                    if (sources[0].Value != null)
+                    {
+                        ReplaceIfStatements(row, sources[0].Value.ToDictionary());
+                    }
+                    ReplaceText(row, package, part, valuesByKey);
+                    continue;
+                }
+
+                // Align the lists by position and clear fields once their list runs out.
+                var rowCount = lists.Max(list => list.Items.Count);
+                for (var index = 0; index < rowCount; index++)
+                {
+                    foreach (var list in lists)
+                    {
+                        var item = index < list.Items.Count ? list.Items[index] : null;
+                        foreach (var field in list.Fields)
+                        {
+                            valuesByKey[field.Key] = GetObjVal(item, field.Path) ??
+                                (field.IsLoop ? new List<MiniWordForeach>() : null);
+                        }
+                    }
+
+                    var newRow = new XElement(row);
+                    ReplaceIfStatements(newRow, valuesByKey);
+                    ReplaceText(newRow, package, part, valuesByKey);
+                    row.AddBeforeSelf(newRow);
+                }
+
+                row.Remove();
+            }
+        }
+
+        private static string GetTableSource(Dictionary<string, object> tags, string key)
+        {
+            // Split at the first list, whether the nesting is before or after it.
+            var lastDot = key.LastIndexOf('.');
+            for (var dot = key.IndexOf('.'); dot < lastDot; dot = key.IndexOf('.', dot + 1))
+            {
+                var prefix = key.Substring(0, dot);
+                if (IsTableList(GetObjVal(tags, prefix)))
+                {
+                    return prefix;
                 }
             }
+            return key.Substring(0, lastDot);
+        }
+
+        private static bool IsTableList(object value)
+        {
+            return value is IEnumerable && !(value is string) && !(value is IDictionary);
+        }
+
+        private static IList GetTableItems(object value)
+        {
+            if (!IsTableList(value))
+            {
+                return null;
+            }
+
+            return value as IList ?? ((IEnumerable)value).Cast<object>().ToList();
         }
 
         private static object GetObjVal(object source, string propertyNames)
@@ -441,7 +465,7 @@ namespace Apache.Luovell
             var word = part.WordNamespace;
             var texts = paragraph.Descendants(word + "t").ToArray();
             var source = string.Concat(texts.Select(text => text.Value));
-            if (texts.Length < 2 || !source.Contains("{{foreach"))
+            if (!source.Contains("{{foreach"))
             {
                 return;
             }
@@ -453,15 +477,12 @@ namespace Apache.Luovell
             {
                 var first = textAt[loop.Index];
                 var last = textAt[loop.Index + loop.Length - 1];
-                if (first.Parent == last.Parent)
-                {
-                    continue;
-                }
-
                 var body = loop.Groups[1];
                 var tag = tags.FirstOrDefault(pair => pair.Value is List<MiniWordForeach> &&
                     body.Value.Contains("{{" + pair.Key + "."));
-                if (!(tag.Value is List<MiniWordForeach> items))
+                // Empty loops must remove just the matched range, even within a single run.
+                if (!(tag.Value is List<MiniWordForeach> items) ||
+                    (items.Count != 0 && first.Parent == last.Parent))
                 {
                     continue;
                 }
@@ -638,6 +659,7 @@ namespace Apache.Luovell
                             text,
                             fullMatch ? tag.Key : partialMatch.Groups[1].Value,
                             fullMatch ? tag.Value : GetObjVal(tags, partialMatch.Groups[1].Value),
+                            tags,
                             package,
                             part);
                         if (text.Parent == null)
@@ -660,6 +682,7 @@ namespace Apache.Luovell
             XElement text,
             string key,
             object value,
+            IEnumerable<KeyValuePair<string, object>> tags,
             MiniWordPackage package,
             MiniWordPart part)
         {
@@ -668,6 +691,9 @@ namespace Apache.Luovell
 
             if (strings != null && !(value is string))
             {
+                // Only resolve sibling placeholders present in the template, not tags from item data.
+                var remaining = tags.Where(tag => tag.Key != key &&
+                    text.Value.Contains("{{" + tag.Key + "}}")).ToArray();
                 var first = true;
                 foreach (var item in strings)
                 {
@@ -677,9 +703,21 @@ namespace Apache.Luovell
                     }
 
                     var clone = new XElement(text);
-                    clone.Value = EvaluateIfStatement(
-                        text.Value.Replace(placeholder, item));
+                    clone.Value = text.Value.Replace(placeholder, item);
                     text.AddBeforeSelf(clone);
+                    foreach (var field in remaining)
+                    {
+                        ReplaceValue(run, clone, field.Key, field.Value, remaining, package, part);
+                        if (clone.Parent == null)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (clone.Parent != null)
+                    {
+                        clone.Value = EvaluateIfStatement(clone.Value);
+                    }
                     first = false;
                 }
 

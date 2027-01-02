@@ -80,6 +80,17 @@ public class LiteralTextTests
     }
 
     [Fact]
+    public async Task StringCollectionValuesDoNotIntroduceNewPlaceholders()
+    {
+        var template = WordTemplate.Create(WordTemplate.Paragraph("{{Items}} / {{Label}}"));
+        var values = new { Items = new[] { "{{Other}}" }, Label = "Eve", Other = "unexpected" };
+        var bytes = await WordTemplate.Render(template, values, false);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        Assert.Equal("{{Other}} / Eve", document.MainDocumentPart!.Document.InnerText);
+    }
+
+    [Fact]
     public async Task RemovedCollectionPlaceholderIsNotSplitAgain()
     {
         var template = WordTemplate.Create(WordTemplate.Paragraph("{{Value}}\n"));
