@@ -86,9 +86,17 @@ public class Issue1748Tests
     [InlineData(true)]
     public async Task MergeSameCellsToLongerStreamReplacesTrailingContent(bool useAsync)
     {
-        using var source = new MemoryStream();
-        _exporter.Export(source, new[] { new { Id = 1, Name = "new" } });
-        var sourceBytes = source.ToArray();
+        using var source = AutoDeletingPath.Create();
+        using (var sourceWorkbook = new XLWorkbook())
+        {
+            var sheet = sourceWorkbook.AddWorksheet("Sheet1");
+            sheet.Cell("A1").Value = "Id";
+            sheet.Cell("B1").Value = "Name";
+            sheet.Cell("A2").Value = 1;
+            sheet.Cell("B2").Value = "new";
+            sourceWorkbook.SaveAs(source.FilePath);
+        }
+        var sourceBytes = File.ReadAllBytes(source.FilePath);
         using var output = new NonClosingMemoryStream();
         _exporter.Export(output, Enumerable.Range(1, 5000).Select(i => new { Id = i, Name = $"old {i}" }));
         var oldLength = output.Length;
@@ -104,6 +112,38 @@ public class Issue1748Tests
         output.Position = 0;
         using var workbook = new XLWorkbook(output);
         Assert.Equal("new", workbook.Worksheet(1).Cell("B2").GetString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergeSameCellsInPlaceOnReadWriteFileStream(bool useAsync)
+    {
+        using var file = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("Sheet1");
+            string[] values = ["@merge", "North", "North", "South", "South", "@endmerge"];
+            for (var i = 0; i < values.Length; i++)
+                sheet.Cell(i + 1, 1).Value = values[i];
+            workbook.SaveAs(file.FilePath);
+        }
+
+        using (var stream = new FileStream(file.FilePath, FileMode.Open, FileAccess.ReadWrite))
+        {
+            if (useAsync)
+                await _templater.MergeSameCellsAsync(stream, file.FilePath);
+            else
+                _templater.MergeSameCells(stream, file.FilePath);
+        }
+
+        Assert.True(new FileInfo(file.FilePath).Length > 0);
+        using var result = new XLWorkbook(file.FilePath);
+        var worksheet = result.Worksheet(1);
+        Assert.Equal("North", worksheet.Cell("A1").GetString());
+        Assert.Equal(
+            ["A1:A2", "A3:A4"],
+            worksheet.MergedRanges.Select(range => range.RangeAddress.ToString()).OrderBy(range => range));
     }
 
     [Theory]
