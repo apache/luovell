@@ -40,11 +40,6 @@ header:
     - '**/*.json'
     # Generated code: the header would be lost when the file is regenerated.
     - '**/*.Designer.cs'
-    # Build, solution and resource files, treated as having no creative content.
-    # This is a PMC judgement that is still to be confirmed with the mentors.
-    - '**/*.csproj'
-    - '**/*.resx'
-    - '**/*.slnx'
     # Starts with a byte order mark, and git would read the first header line as an attribute line.
     - '**/.gitattributes'
     # Licensing files and files whose format does not allow a comment header.
