@@ -71,8 +71,7 @@ public static partial class MiniExcelConverter
     public static async Task ConvertCsvToXlsxAsync(Stream csvStream, Stream xlsxStream, bool csvHasHeader = false, CancellationToken cancellationToken = default)
     {
         var value = MiniExcelV2.Importers.GetCsvImporter()
-            .QueryAsync(csvStream, hasHeaderRow: csvHasHeader, leaveOpen: true, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
+            .QueryAsync(csvStream, hasHeaderRow: csvHasHeader, leaveOpen: true, cancellationToken: cancellationToken);
 
         await MiniExcelV2.Exporters.GetOpenXmlExporter()
             .ExportAsync(xlsxStream, value, printHeader: csvHasHeader, cancellationToken: cancellationToken)
@@ -123,8 +122,7 @@ public static partial class MiniExcelConverter
     public static async Task ConvertXlsxToCsvAsync(Stream xlsxStream, Stream csvStream, bool xlsxHasHeader = true, CancellationToken cancellationToken = default)
     {
         var value = MiniExcelV2.Importers.GetOpenXmlImporter()
-            .QueryAsync(xlsxStream, hasHeaderRow: xlsxHasHeader, leaveOpen: true, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
+            .QueryAsync(xlsxStream, hasHeaderRow: xlsxHasHeader, leaveOpen: true, cancellationToken: cancellationToken);
         
         await MiniExcelV2.Exporters.GetCsvExporter()
             .ExportAsync(csvStream, value, printHeader: xlsxHasHeader, cancellationToken: cancellationToken)

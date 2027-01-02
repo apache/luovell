@@ -22,6 +22,47 @@ public class MiniExcelCsvAsyncTests
     private readonly CsvExporter _csvExporter = MiniExcelV2.Exporters.GetCsvExporter();
     private readonly CsvImporter _csvImporter = MiniExcelV2.Importers.GetCsvImporter();
     
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConvertCsvToXlsxAsync_PreservesRows(bool hasHeader)
+    {
+        using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Name,City\nAva,Rome\nLeo,Lima"));
+        using var xlsx = new MemoryStream();
+
+        await MiniExcelConverter.ConvertCsvToXlsxAsync(csv, xlsx, hasHeader);
+
+        xlsx.Position = 0;
+        var rows = MiniExcelV2.Importers.GetOpenXmlImporter().Query(xlsx).ToList();
+        Assert.Equal(3, rows.Count);
+        Assert.Equal("Name", rows[0].A);
+        Assert.Equal("City", rows[0].B);
+        Assert.Equal("Ava", rows[1].A);
+        Assert.Equal("Rome", rows[1].B);
+        Assert.Equal("Leo", rows[2].A);
+        Assert.Equal("Lima", rows[2].B);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConvertXlsxToCsvAsync_PreservesRows(bool hasHeader)
+    {
+        using var xlsx = new MemoryStream();
+        using var csv = new MemoryStream();
+        var rows = new[] { new { Name = "Ava", City = "Rome" }, new { Name = "Leo", City = "Lima" } };
+        MiniExcelV2.Exporters.GetOpenXmlExporter().Export(xlsx, rows);
+        xlsx.Position = 0;
+
+        await MiniExcelConverter.ConvertXlsxToCsvAsync(xlsx, csv, hasHeader);
+
+        using var reader = new StreamReader(new MemoryStream(csv.ToArray()));
+        Assert.Equal("Name,City", await reader.ReadLineAsync());
+        Assert.Equal("Ava,Rome", await reader.ReadLineAsync());
+        Assert.Equal("Leo,Lima", await reader.ReadLineAsync());
+        Assert.Null(await reader.ReadLineAsync());
+    }
+
     [Fact]
     public async Task Gb2312_Encoding_Read_Test()
     {
