@@ -44,7 +44,7 @@ public partial class CsvExporter
         var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.SequentialScan);
         await using var disposableStream = stream.ConfigureAwait(false);
 
-        return await AppendAsync(stream, value, configuration, progress, cancellationToken).ConfigureAwait(false);
+        return await AppendAsync(stream, value, configuration, progress, cancellationToken, printHeader).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -55,15 +55,19 @@ public partial class CsvExporter
     /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
     /// <param name="progress">An optional <see cref="IProgress{T}"/> to report progress as values are written.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <param name="printHeader">If true and the stream is still empty, the header row is written before the data rows. Default is true.</param>
     /// <returns>The number of rows appended.</returns>
     [CreateSyncVersion]
-    public async Task<int> AppendAsync(Stream stream, object value, CsvConfiguration? configuration = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+    public async Task<int> AppendAsync(Stream stream, object value, CsvConfiguration? configuration = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default, bool printHeader = true)
     {
         stream.Seek(0, SeekOrigin.End);
 
         var newValue = value is IEnumerable or IDataReader or DataTable ? value : new[] { value };
 
-        var writer = new CsvWriter(stream, newValue, false, configuration);
+        // Appending to a stream that has no content yet starts a new CSV document,
+        // so it gets the header row like an export would; appending to existing
+        // content must not repeat it.
+        var writer = new CsvWriter(stream, newValue, printHeader && stream.Length == 0, configuration);
         await using var disposableWriter = writer.ConfigureAwait(false);
         return await writer.InsertAsync(false, progress, cancellationToken).ConfigureAwait(false);
     }
