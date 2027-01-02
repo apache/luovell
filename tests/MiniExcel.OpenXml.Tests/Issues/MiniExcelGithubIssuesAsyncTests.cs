@@ -1,4 +1,4 @@
-// Licensed to the Apache Software Foundation (ASF) under one
+﻿// Licensed to the Apache Software Foundation (ASF) under one
 // or more contributor license agreements.  See the NOTICE file
 // distributed with this work for additional information
 // regarding copyright ownership.  The ASF licenses this file
@@ -454,38 +454,38 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
                 new()
                 {
                     ID = new Guid("78de23d2-dcb6-bd3d-ec67-c112bbc322a2"),
-                    Name = "Wade",
-                    BoD = new DateTime(2020, 9, 27),
-                    Points = 5019.12m
+                    Name = "Account-001",
+                    BoD = new DateTime(2000, 1, 1),
+                    Points = 1000.25m
                 },
                 new()
                 {
                     ID = new Guid("20d3bfce-27c3-ad3e-4f70-35c81c7e8e45"),
-                    Name = "Felix",
-                    BoD = new DateTime(2020, 10, 25),
-                    Points = 7028.46m
+                    Name = "Account-002",
+                    BoD = new DateTime(2000, 2, 2),
+                    Points = 1002.00m
                 },
                 new()
                 {
                     ID = new Guid("52013bf0-9aeb-48e6-e5f5-e9500afb034f"),
-                    Name = "Phelan",
-                    BoD = new DateTime(2020, 10, 25),
-                    Points = 3835.7m,
+                    Name = "Account-003",
+                    BoD = new DateTime(2000, 2, 2),
+                    Points = 1003.75m,
                     VIP = true
                 },
                 new()
                 {
                     ID = new Guid("3b97b87c-7afe-664f-1af5-6914d313ae25"),
-                    Name = "Samuel",
+                    Name = "Account-004",
                     BoD = new DateTime(2020, 6, 21),
                     Points = 9351.71m
                 },
                 new()
                 {
                     ID = new Guid("9a989c43-d55f-5306-0d2f-0fbafae135bb"),
-                    Name = "Raymond",
+                    Name = "Account-005",
                     BoD = new DateTime(2021, 7, 12),
-                    Points = 8209.76m,
+                    Points = 1007.25m,
                     VIP = true
                 }
             ];
@@ -522,11 +522,11 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
                 var rows = await _excelImporter.QueryAsync<UserAccount>(path, sheetName: "Sheet1").ToListAsync();
                 Assert.Equal(5, rows.Count);
 
-                Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), rows[0].ID);
-                Assert.Equal("Wade", rows[0].Name);
-                Assert.Equal(DateTime.ParseExact("27/09/2020", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows[0].BoD);
+                Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000001"), rows[0].ID);
+                Assert.Equal("Account-001", rows[0].Name);
+                Assert.Equal(DateTime.ParseExact("01/01/2000", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows[0].BoD);
                 Assert.False(rows[0].VIP);
-                Assert.Equal(5019.12m, rows[0].Points);
+                Assert.Equal(1000.25m, rows[0].Points);
                 Assert.Equal(1, rows[0].IgnoredProperty);
             }
         }
@@ -551,8 +551,8 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
                 },
                 employees = new[] 
                 {
-                    new {name="Wade",department="HR"},
-                    new {name="Felix",department="HR"},
+                    new {name="Account-001",department="HR"},
+                    new {name="Account-002",department="HR"},
                     new {name="Eric",department="IT"},
                     new {name="Keaton",department="IT"}
                 }
@@ -570,9 +570,9 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
                 Assert.Equal("Loan", rows[3].B);
                 Assert.Equal("IT", rows[3].C);
 
-                Assert.Equal("Wade", rows[5].B);
+                Assert.Equal("Account-001", rows[5].B);
                 Assert.Equal("HR", rows[5].C);
-                Assert.Equal("Felix", rows[6].B);
+                Assert.Equal("Account-002", rows[6].B);
                 Assert.Equal("HR", rows[6].C);
 
                 Assert.Equal("Eric", rows[7].B);
@@ -604,8 +604,8 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
                 },
                 ["employees"] = new[] 
                 {
-                    new {name="Wade",department="HR"},
-                    new {name="Felix",department="HR"},
+                    new {name="Account-001",department="HR"},
+                    new {name="Account-002",department="HR"},
                     new {name="Eric",department="IT"},
                     new {name="Keaton",department="IT"}
                 }
@@ -619,9 +619,9 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
             Assert.Equal("Loan", rows[3].B);
             Assert.Equal("IT", rows[3].C);
 
-            Assert.Equal("Wade", rows[5].B);
+            Assert.Equal("Account-001", rows[5].B);
             Assert.Equal("HR", rows[5].C);
-            Assert.Equal("Felix", rows[6].B);
+            Assert.Equal("Account-002", rows[6].B);
             Assert.Equal("HR", rows[6].C);
 
             Assert.Equal("Eric", rows[7].B);
@@ -917,12 +917,12 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
         var rows1 = await _excelImporter.QueryAsync<UserAccount>(input.FilePath).ToListAsync();
         Assert.Equal(100, rows1.Count);
 
-        Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), rows1[0].ID);
-        Assert.Equal("Wade", rows1[0].Name);
-        Assert.Equal(DateTime.ParseExact("27/09/2020", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows1[0].BoD);
-        Assert.Equal(36, rows1[0].Age);
+        Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000001"), rows1[0].ID);
+        Assert.Equal("Account-001", rows1[0].Name);
+        Assert.Equal(DateTime.ParseExact("01/01/2000", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows1[0].BoD);
+        Assert.Equal(20, rows1[0].Age);
         Assert.False(rows1[0].VIP);
-        Assert.Equal(5019.12m, rows1[0].Points);
+        Assert.Equal(1000.25m, rows1[0].Points);
         Assert.Equal(1, rows1[0].IgnoredProperty);
 
         
@@ -930,12 +930,12 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
         var rows2 = await _excelImporter.QueryAsync<UserAccount>(stream).ToListAsync();
         Assert.Equal(100, rows2.Count);
 
-        Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), rows2[0].ID);
-        Assert.Equal("Wade", rows2[0].Name);
-        Assert.Equal(DateTime.ParseExact("27/09/2020", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows2[0].BoD);
-        Assert.Equal(36, rows2[0].Age);
+        Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000001"), rows2[0].ID);
+        Assert.Equal("Account-001", rows2[0].Name);
+        Assert.Equal(DateTime.ParseExact("01/01/2000", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows2[0].BoD);
+        Assert.Equal(20, rows2[0].Age);
         Assert.False(rows2[0].VIP);
-        Assert.Equal(5019.12m, rows2[0].Points);
+        Assert.Equal(1000.25m, rows2[0].Points);
         Assert.Equal(1, rows2[0].IgnoredProperty);
     }
 
@@ -1172,15 +1172,14 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
         for (var row = 2; row <= 101; row++)
         {
             var account = row - 2;
-            sheet.Cell(row, 1).Value = account == 0
-                ? "78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"
-                : Guid.NewGuid().ToString();
-            sheet.Cell(row, 2).Value = account == 0 ? "Wade" : $"User{account}";
-            sheet.Cell(row, 3).Value = account == 0 ? "27/09/2020" : "01/01/2000";
-            sheet.Cell(row, 4).Value = account == 0 ? 36 : account;
-            sheet.Cell(row, 5).Value = account != 0;
-            sheet.Cell(row, 6).Value = account == 0 ? "wade@example.test" : $"user{account}@example.test";
-            sheet.Cell(row, 7).Value = account == 0 ? 5019.12 : account;
+            var ordinal = account + 1;
+            sheet.Cell(row, 1).Value = $"00000000-0000-4000-8000-{ordinal:D12}";
+            sheet.Cell(row, 2).Value = $"Account-{ordinal:D3}";
+            sheet.Cell(row, 3).Value = new DateTime(2000, account % 12 + 1, account % 20 + 1);
+            sheet.Cell(row, 4).Value = 20 + account % 50;
+            sheet.Cell(row, 5).Value = account % 2 == 1;
+            sheet.Cell(row, 6).Value = $"account-{ordinal:D3}@example.test";
+            sheet.Cell(row, 7).Value = 1000.25 + account * 1.75;
             sheet.Cell(row, 8).Value = 1;
         }
 
@@ -1390,7 +1389,7 @@ public class MiniExcelGithubIssuesAsyncTests(ITestOutputHelper output)
         {
             ["title"] = "FooCompany",
             ["managers"] = new[] { new { name = "Jack", department = "HR" }, new { name = "Loan", department = "IT" } },
-            ["employees"] = new[] { new { name = "Wade", department = "HR" }, new { name = "Keaton", department = "IT" } }
+            ["employees"] = new[] { new { name = "Account-001", department = "HR" }, new { name = "Keaton", department = "IT" } }
         };
 
         using var expected = AutoDeletingPath.Create();

@@ -7,13 +7,6 @@
 		<RootNamespace>Apache.Luovell.Samples.MinimalApis</RootNamespace>
 	</PropertyGroup>
 
-    <ItemGroup>
-        <None Include="..\..\tests\data\xlsx\TestTemplateComplex.xlsx"
-              Link="TestTemplateComplex.xlsx">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-    </ItemGroup>
-
 	<ItemGroup>
 		<Reference Include="MiniExcel">
 			<HintPath>..\..\src\Excel\MiniExcel\bin\Release\net10.0\MiniExcel.dll</HintPath>

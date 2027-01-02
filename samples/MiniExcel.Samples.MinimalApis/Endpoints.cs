@@ -78,8 +78,9 @@ internal static class Endpoints
                 }
             };
 
+            await using var templateStream = await SampleTemplate.CreateAsync(Exporter);
             var memoryStream = new MemoryStream();
-            await Templater.FillTemplateAsync(memoryStream, "TestTemplateComplex.xlsx", value);
+            await Templater.FillTemplateAsync(memoryStream, templateStream, value);
             memoryStream.Seek(0, SeekOrigin.Begin);
             
             return Results.Stream(memoryStream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "template_demo.xlsx");

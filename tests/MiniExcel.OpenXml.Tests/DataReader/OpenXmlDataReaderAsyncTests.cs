@@ -1,4 +1,4 @@
-// Licensed to the Apache Software Foundation (ASF) under one
+﻿// Licensed to the Apache Software Foundation (ASF) under one
 // or more contributor license agreements.  See the NOTICE file
 // distributed with this work for additional information
 // regarding copyright ownership.  The ASF licenses this file
@@ -40,16 +40,16 @@ public class OpenXmlDataReaderAsyncTests
         Assert.Equal("Points", reader.GetName(6));
 
         Assert.True(await reader.ReadAsync());
-        Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), reader.GetGuid(0));
+        Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000001"), reader.GetGuid(0));
         Assert.False(reader.IsDBNull(1));
-        Assert.Equal("Wade", reader.GetString(1));
-        Assert.Equal(new DateTime(2020, 9, 27), reader.GetDateTime(2));
-        Assert.Equal(36, reader.GetByte(3));
-        Assert.Equal(36, reader.GetInt16(3));
-        Assert.Equal(36, reader.GetInt32(3));
-        Assert.Equal(36, reader.GetInt64(3));
+        Assert.Equal("Account-001", reader.GetString(1));
+        Assert.Equal(new DateTime(2000, 1, 1), reader.GetDateTime(2));
+        Assert.Equal(20, reader.GetByte(3));
+        Assert.Equal(20, reader.GetInt16(3));
+        Assert.Equal(20, reader.GetInt32(3));
+        Assert.Equal(20, reader.GetInt64(3));
         Assert.False(reader.GetBoolean(4));
-        Assert.Equal(5019.12, reader.GetDouble(6));
+        Assert.Equal(1000.25, reader.GetDouble(6));
     }
 
     [Fact]
@@ -87,11 +87,11 @@ public class OpenXmlDataReaderAsyncTests
         await using var reader = await _excelImporter.GetAsyncDataReader(stream, hasHeaderRow: false, startCell: "C3");
 
         Assert.True(await reader.ReadAsync());
-        Assert.Equal(new DateTime(2020, 10, 25), reader.GetDateTime(0));
-        Assert.Equal(44, reader.GetInt32(1));
+        Assert.Equal(new DateTime(2000, 2, 2), reader.GetDateTime(0));
+        Assert.Equal(21, reader.GetInt32(1));
         Assert.True(reader.GetBoolean(2));
-        Assert.Equal("elit.elit.fermentum@enim.edu", reader.GetString(3));
-        Assert.Equal(7028.46, reader.GetDouble(4));
+        Assert.Equal("account-002@example.test", reader.GetString(3));
+        Assert.Equal(1002.00, reader.GetDouble(4));
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class OpenXmlDataReaderAsyncTests
         await using var reader = _excelImporter.GetDataReader(stream, hasHeaderRow: true);
 
         Assert.True(await reader.ReadAsync());
-        Assert.Equal("Wade", reader.GetString(1));
+        Assert.Equal("Account-001", reader.GetString(1));
     }
 
     [Fact]
