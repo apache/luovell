@@ -757,12 +757,12 @@ namespace Apache.Luovell
 
         private static void AddLineBreaks(XElement text)
         {
-            if (text.Value.IndexOf('\n') < 0)
+            if (text.Value.IndexOf('\r') < 0 && text.Value.IndexOf('\n') < 0)
             {
                 return;
             }
 
-            var lines = Regex.Split(text.Value, "\r\n|\n");
+            var lines = Regex.Split(text.Value, "\r\n|\r|\n");
             for (var i = 0; i < lines.Length; i++)
             {
                 if (i > 0)
