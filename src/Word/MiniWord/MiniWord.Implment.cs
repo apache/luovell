@@ -613,6 +613,7 @@ namespace Apache.Luovell
                 var texts = run.Elements(wordNamespace + "t").ToArray();
                 foreach (var text in texts)
                 {
+                    var hasListBreaks = false;
                     foreach (var tag in tags)
                     {
                         var fullMatch = text.Value.Contains("{{" + tag.Key + "}}");
@@ -639,7 +640,8 @@ namespace Apache.Luovell
                             fullMatch ? tag.Key : partialMatch.Groups[1].Value,
                             fullMatch ? tag.Value : GetObjVal(tags, partialMatch.Groups[1].Value),
                             package,
-                            part);
+                            part,
+                            ref hasListBreaks);
                         if (text.Parent == null)
                         {
                             break;
@@ -661,7 +663,8 @@ namespace Apache.Luovell
             string key,
             object value,
             MiniWordPackage package,
-            MiniWordPart part)
+            MiniWordPart part,
+            ref bool hasListBreaks)
         {
             var placeholder = "{{" + key + "}}";
             if (value.IsPlainValueList())
@@ -676,7 +679,9 @@ namespace Apache.Luovell
                         return;
                 }
 
-                value = string.Join("\n", ((System.Collections.IEnumerable)value).Cast<object>().Select(FormatValue));
+                var joined = string.Join("\n", ((System.Collections.IEnumerable)value).Cast<object>().Select(FormatValue));
+                hasListBreaks |= joined.Contains("\n");
+                value = joined;
             }
             var strings = value as IEnumerable<string>;
 
@@ -694,7 +699,8 @@ namespace Apache.Luovell
                     clone.Value = EvaluateIfStatement(
                         text.Value.Replace(placeholder, item));
                     text.AddBeforeSelf(clone);
-                    AddLineBreaks(clone);
+                    if (hasListBreaks)
+                        AddLineBreaks(clone);
                     first = false;
                 }
 
