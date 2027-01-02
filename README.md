@@ -940,6 +940,28 @@ lv.SaveAs("speed.xlsx", sheets);
 
 Series read from a cell range or from literal values (`OpenXmlChartData.FromValues`). A chart can combine several plots, such as stacked columns on the secondary axes behind a line on the primary ones, and each axis can set its title, bounds, number format, label rotation, tick marks and gridlines. Colors with an alpha channel are drawn transparent, and `ShowInLegend = false` leaves a series out of the legend.
 
+#### 18. Header font color
+
+With `TableStyles.Default`, the header text is white by default. Set `OpenXmlHeaderStyle.FontColor` to change the text color of the header row. `TableStyles.None` ignores header styles.
+
+```csharp
+using System.Drawing;
+using Apache.Luovell;
+using Apache.Luovell.OpenXml;
+using Apache.Luovell.OpenXml.Styles;
+
+var lv = new Luovell();
+var config = new OpenXmlConfiguration();
+config.StyleOptions.HeaderStyle = new OpenXmlHeaderStyle
+{
+    FontColor = Color.Navy,
+    BackgroundColor = Color.LightBlue
+};
+
+var values = new[] { new { Product = "Notebook", Quantity = 3 } };
+lv.SaveAs("Book1.xlsx", values, configuration: config);
+```
+
 ### Fill Data To Excel Template <a name="docs-template" />
 
 The declarations are similar to Vue templates `{{variable_name}}` and collection renderings `{{collection_name.field_name}}`.
