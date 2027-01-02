@@ -36,6 +36,19 @@ public class MiniExcelCsvAsyncTests
     }
 
     [Fact]
+    public async Task TabSeparatedEmptyFieldsAreReadAndBlankLinesAreSkipped()
+    {
+        using var stream = new MemoryStream("A\tB\n\n  \n\t\n"u8.ToArray());
+        var config = new CsvConfiguration { Seperator = '\t', ReadEmptyFieldsAsDefault = true };
+
+        var rows = await _csvImporter.QueryAsync(stream, configuration: config).ToListAsync();
+
+        Assert.Equal(2, rows.Count);
+        Assert.Null(rows[1].A);
+        Assert.Null(rows[1].B);
+    }
+
+    [Fact]
     public async Task SeperatorTest()
     {
         using var file = AutoDeletingPath.Create(FileType.Csv);

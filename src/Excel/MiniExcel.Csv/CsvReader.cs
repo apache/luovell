@@ -65,7 +65,7 @@ internal sealed partial class CsvReader : IMiniExcelReader
             ).ConfigureAwait(false) is { } row)
         {
             rowIndex++;
-            if (string.IsNullOrWhiteSpace(row))
+            if (string.IsNullOrWhiteSpace(row) && row.IndexOf(_config.Seperator) < 0)
                 continue;
                     
             string finalRow = row;
