@@ -273,6 +273,23 @@ public class TemplateBoundaryTests
         Assert.True(output.CanWrite);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GroupRequiresACollectionOnItsFirstContentRow(bool useAsync)
+    {
+        var template = Template(Inline("<t>@group</t>"), followingRows: """
+            <row><c t="inlineStr"><is><t>Title</t></is></c></row>
+            <row><c t="inlineStr"><is><t>{{items.Name}}</t></is></c></row>
+            <row><c t="inlineStr"><is><t>@endgroup</t></is></c></row>
+            """);
+        var data = new { items = new[] { new { Name = "Joe" } } };
+
+        var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Fill(template, data, useAsync));
+        Assert.Contains("@group", error.Message);
+        Assert.Contains("row 2", error.Message);
+    }
+
     [Fact]
     public async Task ConsecutiveGroupsHaveIndependentIndicesAndEmptyGroupsEmitNoRows()
     {

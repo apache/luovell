@@ -1181,6 +1181,8 @@ Result:
 
 #### 6. Grouped Data Fill
 
+The first content row after `@group` must reference a collection, even if that collection is empty.
+
 ```csharp
 var value = new Dictionary<string, object>()
 {

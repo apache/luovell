@@ -1144,16 +1144,19 @@ internal partial class OpenXmlTemplate
             if (row.SpecialCellType == SpecialCellType.Group)
             {
                 groupSize = 0;
-                // The first content row must bind a collection to start the group.
-                if (i + 1 < _xRowInfos.Count && _xRowInfos[i + 1].Collections.Count != 0)
+                for (var j = i + 1; j < _xRowInfos.Count; j++)
                 {
-                    for (var j = i + 1; j < _xRowInfos.Count; j++)
-                    {
-                        var member = _xRowInfos[j];
-                        if (member.SpecialCellType is SpecialCellType.Endgroup or SpecialCellType.Group)
-                            break;
-                        groupSize = Math.Max(groupSize, member.ItemCount);
-                    }
+                    var member = _xRowInfos[j];
+                    if (member.SpecialCellType is SpecialCellType.Endgroup or SpecialCellType.Group)
+                        break;
+
+                    // TODO: Consider removing this compatibility check. The group size already
+                    // accounts for collections on later rows, so the first row could be static.
+                    if (j == i + 1 && member.Collections.Count == 0)
+                        throw new ArgumentOutOfRangeException(nameof(rows),
+                            $"The first row after @group (row {member.OriginalRowIndex}) must reference a collection.");
+
+                    groupSize = Math.Max(groupSize, member.ItemCount);
                 }
                 row.GroupSize = groupSize;
                 continue;
