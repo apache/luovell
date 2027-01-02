@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>net45;netstandard2.0;net10.0</TargetFrameworks>
+		<Version>0.9.1</Version>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>disable</Nullable>
+		<SignAssembly>false</SignAssembly>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+	<PropertyGroup>
+		<AssemblyName>MiniWord</AssemblyName>
+		<Title>MiniWord</Title>
+		<Product>Apache Luovell (incubating)</Product>
+		<PackageTags>word;template;micro-helper;mini;openxml;helper;</PackageTags>
+		<Description>.NET Word(docx) exporting template engine without COM+ and interop (support Linux and Mac)
+		</Description>
+		<Authors>The Apache Software Foundation</Authors>
+		<!-- Not packed. The id differs from the one of the compatibility package src/Compat/Package.MiniWord, which references this module through Apache.Luovell.Word: NuGet restore rejects two projects with the same id. -->
+		<PackageId>MiniWord.Implementation</PackageId>
+		<Copyright>Copyright 2021-2026 The Apache Software Foundation</Copyright>
+		<NeutralLanguage>en</NeutralLanguage>
+		<license>https://raw.githubusercontent.com/mini-software/Luovell/master/LICENSE</license>
+		<RootNamespace>Apache.Luovell</RootNamespace>
+		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/apache/luovell</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/apache/luovell</RepositoryUrl>
+		<PackageIcon>icon.png</PackageIcon>
+		<PackageReleaseNotes>https://github.com/apache/luovell/releases</PackageReleaseNotes>
+		<RepositoryType>git</RepositoryType>
+	</PropertyGroup>
+	<ItemGroup>
+		<None Update="icon.png">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+	<ItemGroup>
+		<None Include="icon.png" Pack="true" PackagePath="\" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' == 'net45'">
+		<Reference Include="System.IO.Compression" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="MiniWord.Tests" />
+		<Compile Include="..\..\Excel\MiniExcel.Core\Helpers\ImageSize.cs" Link="Utility\ImageSize.cs" />
+		<Compile Include="..\Compatibility\MiniWord\*.cs" Link="Compatibility\%(Filename)%(Extension)" />
+	</ItemGroup>
+</Project>

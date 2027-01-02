@@ -1,11 +1,67 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
 using System.Drawing;
 using ClosedXML.Excel;
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.Tests.Common.Utils;
 
-namespace MiniExcelLib.OpenXml.Tests.Editor;
+namespace Apache.Luovell.OpenXml.Tests.Editor;
 
 public class OpenXmlEditorTests
 {
+    [Fact]
+    public void SaveWithoutEditsCopiesWholeWorkbookToOutputStream()
+    {
+        using var path = AutoDeletingPath.Create();
+        CreateWorkbook(path.FilePath);
+        var original = File.ReadAllBytes(path.FilePath);
+        using var source = new MemoryStream(original);
+        source.Position = source.Length;
+        using var output = new MemoryStream();
+
+        MiniExcelV2.Editors.GetOpenXmlEditor()
+            .StartEditingPipeline(source)
+            .SaveChanges(output);
+
+        Assert.Equal(original, output.ToArray());
+        Assert.True(output.CanWrite);
+        Assert.False(source.CanRead);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SaveWithoutEditsInPlacePreservesStreamPosition(bool passSourceAsOutput)
+    {
+        using var path = AutoDeletingPath.Create();
+        CreateWorkbook(path.FilePath);
+        using var source = new MemoryStream(File.ReadAllBytes(path.FilePath)) { Position = 1 };
+        var original = source.ToArray();
+        var pipeline = MiniExcelV2.Editors.GetOpenXmlEditor().StartEditingPipeline(source, leaveOpen: true);
+
+        if (passSourceAsOutput)
+            pipeline.SaveChanges(source);
+        else
+            pipeline.SaveChanges();
+
+        Assert.Equal(1, source.Position);
+        Assert.Equal(original, source.ToArray());
+    }
+
     [Fact]
     public void SaveAppliesUpdatesInCellOrderAndPreservesExistingStyle()
     {

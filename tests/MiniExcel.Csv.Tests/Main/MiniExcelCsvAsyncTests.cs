@@ -1,4 +1,21 @@
-﻿namespace MiniExcelLib.Csv.Tests.Main;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+namespace Apache.Luovell.Csv.Tests.Main;
 
 public class MiniExcelCsvAsyncTests
 {
@@ -21,7 +38,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task SeperatorTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         List<Dictionary<string, object>> values =
@@ -60,7 +77,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task WriteNullValueTest()
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         await _csvExporter.ExportAsync(path.FilePath, null!);
         Assert.Equal("", File.ReadAllText(path.FilePath));
     }
@@ -69,7 +86,7 @@ public class MiniExcelCsvAsyncTests
     public async Task SaveAsByDictionary()
     {
         {
-            using var file = AutoDeletingPath.Create(ExcelType.Csv);
+            using var file = AutoDeletingPath.Create(FileType.Csv);
             var path = file.ToString();
 
             var table = new List<Dictionary<string, object>>();
@@ -78,7 +95,7 @@ public class MiniExcelCsvAsyncTests
         }
 
         {
-            using var file = AutoDeletingPath.Create(ExcelType.Csv);
+            using var file = AutoDeletingPath.Create(FileType.Csv);
             var path = file.ToString();
 
             var table = new Dictionary<string, object>(); //TODO
@@ -86,7 +103,7 @@ public class MiniExcelCsvAsyncTests
         }
 
         {
-            using var file = AutoDeletingPath.Create(ExcelType.Csv);
+            using var file = AutoDeletingPath.Create(FileType.Csv);
             var path = file.ToString();
 
             List<Dictionary<string, object>> values =
@@ -125,7 +142,7 @@ public class MiniExcelCsvAsyncTests
         }
 
         {
-            using var file = AutoDeletingPath.Create(ExcelType.Csv);
+            using var file = AutoDeletingPath.Create(FileType.Csv);
             var path = file.ToString();
             
             List<Dictionary<int, object>> values =
@@ -171,7 +188,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task SaveAsByDataTableTest()
     {
-        using var file1 = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file1 = AutoDeletingPath.Create(FileType.Csv);
         var path1 = file1.ToString();
 
         var emptyTable = new DataTable();
@@ -181,7 +198,7 @@ public class MiniExcelCsvAsyncTests
         Assert.Equal("\r\n", text);
 
         
-        using var file2= AutoDeletingPath.Create(ExcelType.Csv);
+        using var file2= AutoDeletingPath.Create(FileType.Csv);
         var path2 = file2.ToString();
 
         var table = new DataTable();
@@ -213,7 +230,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task CsvExcelTypeTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         var input = new[] { new { A = "Test1", B = "Test2" } };
@@ -242,7 +259,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task Create2x2_Test()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         await _csvExporter.ExportAsync(path, new[] 
@@ -272,7 +289,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task CsvTypeMappingTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         await _csvExporter.ExportAsync(path, new[] 
@@ -302,7 +319,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task CsvReadEmptyStringAsNullTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
         
         await _csvExporter.ExportAsync(path, new[] 
@@ -350,7 +367,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task CsvReadEmptyFieldsAsDefaultWithHeaderRowTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
         await File.WriteAllTextAsync(path, "C1,C2\nA1,\n,B2\n");
 
@@ -398,7 +415,7 @@ public class MiniExcelCsvAsyncTests
     [Fact]
     public async Task AppendToCsvTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         {

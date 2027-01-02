@@ -1,4 +1,21 @@
-﻿namespace MiniExcelLib.Csv.Tests.Issues;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+namespace Apache.Luovell.Csv.Tests.Issues;
 
 public class GithubIssuesAsyncTests
 {
@@ -44,7 +61,7 @@ public class GithubIssuesAsyncTests
     [Fact]
     public async Task Issue142()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         await _csvExporter.ExportAsync(path, new[] { new Issue142Dto { MyProperty1 = "MyProperty1", MyProperty2 = "MyProperty2", MyProperty3 = "MyProperty3", MyProperty4 = "MyProperty4", MyProperty5 = "MyProperty5", MyProperty6 = "MyProperty6", MyProperty7 = "MyProperty7" } });
@@ -78,7 +95,7 @@ public class GithubIssuesAsyncTests
         table.Rows.Add(1, "Jonathan", 23.44);
         table.Rows.Add(2, "Bill", 56.87);
 
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         await  _csvExporter.ExportAsync(path.ToString(), table);
 
         var rows = await _csvImporter.QueryAsync(path.ToString()).ToListAsync();
@@ -91,7 +108,7 @@ public class GithubIssuesAsyncTests
     [Fact]
     public async Task Issue237()
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         var value = new[]
         {
             new{ id = "\"\"1,2,3\"\"" },
@@ -114,7 +131,7 @@ public class GithubIssuesAsyncTests
             new() { Name = "Henry", InDate = new DateTime(2020, 04, 05) }
         ];
         
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
         var rowsWritten = await _csvExporter.ExportAsync(path, value);
 
@@ -134,7 +151,7 @@ public class GithubIssuesAsyncTests
     [Fact]
     public async Task Issue243()
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         var value = new[] 
         {
             new { Name = "Jack", Age = 25, InDate = new DateTime(2021,01,03) },
@@ -162,7 +179,7 @@ public class GithubIssuesAsyncTests
         await using var cn = Db.GetConnection();
         using var reader = await cn.ExecuteReaderAsync(@"select '""<>+-*//}{\\n' a,1234567890 b union all select '<test>Hello World</test>',-1234567890");
 
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         var rowsWritten = await _csvExporter.ExportAsync(path.ToString(), reader);
 
         Assert.Equal(2, rowsWritten);
@@ -184,7 +201,7 @@ public class GithubIssuesAsyncTests
     {
         {
             var value = new[] { new { col1 = "世界你好" } };
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
 
             await _csvExporter.ExportAsync(path.ToString(), value);
             const string expected =
@@ -200,7 +217,7 @@ public class GithubIssuesAsyncTests
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             var value = new[] { new { col1 = "世界你好" } };
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
 
             var config = new CsvConfiguration
             {
@@ -222,7 +239,7 @@ public class GithubIssuesAsyncTests
 
         {
             using var value = await cn.ExecuteReaderAsync("select '世界你好' col1");
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
             await _csvExporter.ExportAsync(path.ToString(), value);
             const string expected =
                 """

@@ -1,9 +1,26 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
 using System.Drawing;
 using System.Xml.Linq;
 using ClosedXML.Excel;
-using MiniExcelLib.OpenXml.Models;
+using Apache.Luovell.OpenXml.Models;
 
-namespace MiniExcelLib.OpenXml.Tests.CellValues;
+namespace Apache.Luovell.OpenXml.Tests.CellValues;
 
 public class OpenXmlCellValueAsyncTests
 {
@@ -63,6 +80,26 @@ public class OpenXmlCellValueAsyncTests
         Assert.Equal(Color.Gray.ToArgb(), sheet.Cell("A3").Style.Font.FontColor.Color.ToArgb());
         Assert.Equal(1.5, sheet.Cell("A4").GetDouble());
         Assert.NotEqual(Color.Red.ToArgb(), sheet.Cell("A4").Style.Font.FontColor.Color.ToArgb());
+    }
+
+    [Theory]
+    [InlineData(StringStorageMode.Inline)]
+    [InlineData(StringStorageMode.Shared)]
+    public async Task CellNumberFormatKeepsTheCachedResultNumericAsync(StringStorageMode stringStorageMode)
+    {
+        var rows = new[]
+        {
+            new { Amount = new OpenXmlCellValue(0.25m) { Formula = "1/4", NumberFormat = "0.0%" } },
+            new { Amount = new OpenXmlCellValue(0.25m) }
+        };
+        var configuration = new OpenXmlConfiguration { Culture = CultureInfo.GetCultureInfo("de-DE"), StringStorageMode = stringStorageMode };
+
+        using var workbook = await ExportAsync(rows, configuration);
+        var sheet = workbook.Worksheet(1);
+
+        Assert.Equal(0.25, sheet.Cell("A2").CachedValue.GetNumber());
+        Assert.Equal("0.0%", sheet.Cell("A2").Style.NumberFormat.Format);
+        Assert.Equal("0,25", sheet.Cell("A3").GetText());
     }
 
     [Fact]

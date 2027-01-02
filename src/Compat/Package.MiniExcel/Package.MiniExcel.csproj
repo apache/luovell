@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>MiniExcel</PackageId>
+        <Version>2.0.3-preview.3-incubating</Version>
+        <Title>MiniExcel compatibility package (incubating)</Title>
+        <PackageTags>excel;xlsx;csv;micro-helper;mini;openxml;helper;</PackageTags>
+        <Description>MiniExcel compatibility package. Not recommended for new projects and may be removed in a future release. Install Apache.Luovell instead.</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <IncludeSymbols>false</IncludeSymbols>
+        <NoWarn>$(NoWarn);NU5104;NU5128</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\..\icon.png" Pack="true" PackagePath="\" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Remove="Microsoft.Bcl.AsyncInterfaces" />
+        <PackageReference Remove="Microsoft.Bcl.Memory" />
+        <PackageReference Remove="Zomp.SyncMethodGenerator" />
+        <!-- Becomes the dependency on the module package in the nuspec, so the module package must be published before this one. -->
+        <ProjectReference Include="..\..\Excel\Apache.Luovell.Excel\Apache.Luovell.Excel.csproj" />
+    </ItemGroup>
+
+</Project>

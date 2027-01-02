@@ -1,4 +1,21 @@
-namespace MiniExcelLib.Csv.Tests.Issues;
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+namespace Apache.Luovell.Csv.Tests.Issues;
 
 /// <summary>
 /// https://github.com/apache/luovell/issues/1226
@@ -19,7 +36,7 @@ public class Issue1226Tests
     [Fact]
     public void AppendDataTableToPathWritesItsRows()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         _csvExporter.Export(path, CreateTable((1, "Jack"), (2, "Henry")));
@@ -32,7 +49,7 @@ public class Issue1226Tests
     [Fact]
     public async Task AppendDataTableToPathWritesItsRowsAsync()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         await _csvExporter.ExportAsync(path, CreateTable((1, "Jack"), (2, "Henry")));
@@ -69,7 +86,7 @@ public class Issue1226Tests
     [Fact]
     public void AppendSingleObjectStillWritesOneRow()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         _csvExporter.Export(path, CreateTable((1, "Jack"), (2, "Henry")));
@@ -82,7 +99,7 @@ public class Issue1226Tests
     [Fact]
     public async Task AppendSingleObjectStillWritesOneRowAsync()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         await _csvExporter.ExportAsync(path, CreateTable((1, "Jack"), (2, "Henry")));

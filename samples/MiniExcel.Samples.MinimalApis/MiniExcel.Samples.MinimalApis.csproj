@@ -4,27 +4,28 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-		<RootNamespace>MiniExcelLib.Samples.MinimalApis</RootNamespace>
+		<RootNamespace>Apache.Luovell.Samples.MinimalApis</RootNamespace>
 	</PropertyGroup>
 
     <ItemGroup>
-        <None Update="TestTemplateComplex.xlsx">
+        <None Include="..\..\tests\data\xlsx\TestTemplateComplex.xlsx"
+              Link="TestTemplateComplex.xlsx">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
 
 	<ItemGroup>
 		<Reference Include="MiniExcel">
-			<HintPath>..\..\src\MiniExcel\bin\Release\net10.0\MiniExcel.dll</HintPath>
+			<HintPath>..\..\src\Excel\MiniExcel\bin\Release\net10.0\MiniExcel.dll</HintPath>
 		</Reference>
 		<Reference Include="MiniExcel.Core">
-			<HintPath>..\..\src\MiniExcel\bin\Release\net10.0\MiniExcel.Core.dll</HintPath>
+			<HintPath>..\..\src\Excel\MiniExcel\bin\Release\net10.0\MiniExcel.Core.dll</HintPath>
 		</Reference>
 		<Reference Include="MiniExcel.OpenXml">
-			<HintPath>..\..\src\MiniExcel\bin\Release\net10.0\MiniExcel.OpenXml.dll</HintPath>
+			<HintPath>..\..\src\Excel\MiniExcel\bin\Release\net10.0\MiniExcel.OpenXml.dll</HintPath>
 		</Reference>
 		<Reference Include="MiniExcel.Csv">
-			<HintPath>..\..\src\MiniExcel\bin\Release\net10.0\MiniExcel.Csv.dll</HintPath>
+			<HintPath>..\..\src\Excel\MiniExcel\bin\Release\net10.0\MiniExcel.Csv.dll</HintPath>
 		</Reference>
 	</ItemGroup>
 

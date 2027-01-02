@@ -10,11 +10,13 @@
         <IsTestProject>true</IsTestProject>
         <SignAssembly>true</SignAssembly>
         <AssemblyOriginatorKeyFile>..\..\src\miniexcel.snk</AssemblyOriginatorKeyFile>
-        <RootNamespace>MiniExcelLib.Csv.Tests</RootNamespace>
+        <RootNamespace>Apache.Luovell.Csv.Tests</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="CsvHelper" Version="33.1.0" />
+        <PackageReference Include="ClosedXML" Version="0.105.1" />
+        <PackageReference Include="DocumentFormat.OpenXml" Version="[3.1.1,4.0.0)" />
         <PackageReference Include="System.Linq.AsyncEnumerable" Version="11.0.0" Condition="'$(TargetFramework)' == 'net8.0' OR '$(TargetFramework)' == 'net9.0'" />
         
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
@@ -26,7 +28,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\src\MiniExcel\MiniExcel.csproj"/>
+        <ProjectReference Include="..\..\src\Excel\MiniExcel\MiniExcel.csproj"/>
+        <ProjectReference Include="..\..\src\Excel\MiniExcel.OpenXml.FluentMapping\MiniExcel.OpenXml.FluentMapping.csproj"/>
+        <ProjectReference Include="..\..\src\Pdf\MiniPdf\MiniPdf.csproj"/>
+        <ProjectReference Include="..\..\src\Luovell\Luovell.csproj"/>
         <ProjectReference Include="..\MiniExcel.Tests.Common\MiniExcel.Tests.Common.csproj"/>
     </ItemGroup>
 
@@ -38,12 +43,12 @@
         <Using Include="Dapper"/>
         <Using Include="CsvHelper"/>
         <Using Include="Xunit"/>
-        <Using Include="MiniExcelLib.Tests.Common.Utils"/>
-        <Using Include="MiniExcelLib.Core"/>
-        <Using Include="MiniExcelLib.Core.Attributes"/>
-        <Using Include="MiniExcelLib.Core.Exceptions"/>
-        <Using Include="MiniExcelLib.OpenXml"/>
-        <Using Include="MiniExcelLib.Csv"/>
+        <Using Include="Apache.Luovell.Tests.Common.Utils"/>
+        <Using Include="Apache.Luovell.Core"/>
+        <Using Include="Apache.Luovell.Core.Attributes"/>
+        <Using Include="Apache.Luovell.Core.Exceptions"/>
+        <Using Include="Apache.Luovell.OpenXml"/>
+        <Using Include="Apache.Luovell.Csv"/>
     </ItemGroup>
 
 </Project>

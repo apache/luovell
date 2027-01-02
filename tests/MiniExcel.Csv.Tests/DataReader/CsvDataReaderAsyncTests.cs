@@ -1,4 +1,21 @@
-namespace MiniExcelLib.Csv.Tests.DataReader;
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+namespace Apache.Luovell.Csv.Tests.DataReader;
 
 public class CsvDataReaderAsyncTests
 {
@@ -19,6 +36,35 @@ public class CsvDataReaderAsyncTests
         Assert.True(await reader.ReadAsync());
         Assert.Equal("Jane", reader.GetString(0));
         Assert.Equal(25, reader.GetInt32(1));
+        Assert.False(await reader.ReadAsync());
+    }
+
+    [Fact]
+    public async Task GetDataReader_WithOnlyHeaderRowOnNonSeekableStream_ReturnsSchemaWithoutRows()
+    {
+        await using var stream = new NonSeekableStream(Encoding.UTF8.GetBytes("Id,Name"));
+        await using var reader = await _csvImporter.GetAsyncDataReader(stream, hasHeaderRow: true);
+
+        Assert.Equal(2, reader.FieldCount);
+        Assert.Equal("Id", reader.GetName(0));
+        Assert.Equal("Name", reader.GetName(1));
+        Assert.Equal(1, reader.GetOrdinal("Name"));
+        using var schema = reader.GetSchemaTable();
+        Assert.Equal(2, schema.Rows.Count);
+        Assert.Equal("Id", schema.Rows[0]["ColumnName"]);
+        Assert.Equal("Name", schema.Rows[1]["ColumnName"]);
+        Assert.False(await reader.ReadAsync());
+    }
+
+    [Fact]
+    public async Task GetDataReader_WithEmptyStream_ReturnsNoColumnsOrRows()
+    {
+        await using var stream = new MemoryStream();
+        await using var reader = await _csvImporter.GetAsyncDataReader(stream, hasHeaderRow: true);
+
+        Assert.Equal(0, reader.FieldCount);
+        using var schema = reader.GetSchemaTable();
+        Assert.Empty(schema.Rows);
         Assert.False(await reader.ReadAsync());
     }
 
@@ -118,5 +164,17 @@ public class CsvDataReaderAsyncTests
         await using var reader = await _csvImporter.GetAsyncDataReader(path, hasHeaderRow: true);
         
         await Assert.ThrowsAsync<NotSupportedException>(async () => await reader.NextResultAsync());
+    }
+
+    private sealed class NonSeekableStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
     }
 }

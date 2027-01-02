@@ -1,10 +1,27 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using ClosedXML.Excel;
-using MiniExcelLib.OpenXml.Tests.Utils;
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.OpenXml.Tests.Utils;
+using Apache.Luovell.Tests.Common.Utils;
 
-namespace MiniExcelLib.OpenXml.Tests.Templates;
+namespace Apache.Luovell.OpenXml.Tests.Templates;
 
 /// <summary>
 /// The template engine renders the rows of a sheet as text that is written into a worksheet whose root declares the
@@ -847,6 +864,31 @@ public class TemplateMarkupTests
         Assert.Equal("x", cells["A1"]);
         Assert.Equal("y", cells["A2"]);
         Assert.DoesNotContain("A3", cells.Keys);
+    }
+
+    [Fact]
+    public void CountIfSkipsDatabaseNullInWholeCellCDataPlaceholder()
+    {
+        using var template = NewTemplateWithCellMarkup(ws =>
+        {
+            ws.Cell("A1").FormulaA1 = "COUNTIF(B:B,\"<>\")";
+            ws.Cell("B1").Value = "placeholder";
+        }, "B1", """
+            <x:c r="B1" t="inlineStr"><x:is><x:t><![CDATA[{{items.dept>name}}]]></x:t></x:is></x:c>
+            """);
+
+        var items = new[]
+        {
+            new Dictionary<string, object?> { ["dept>name"] = DBNull.Value },
+            new Dictionary<string, object?> { ["dept>name"] = "IT" }
+        };
+        using var source = File.OpenRead(template.FilePath);
+        using var filled = Fill(source, new { items });
+        using var workbook = Open(filled);
+        var sheet = workbook.Worksheet(1);
+        Assert.Equal("IT", sheet.Cell("B2").GetText());
+        Assert.Equal(1, sheet.Cell("A1").GetDouble());
+        Assert.Equal(XLDataType.Blank, sheet.Cell("B1").DataType);
     }
 
     [Fact]

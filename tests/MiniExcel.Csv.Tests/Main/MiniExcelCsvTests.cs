@@ -1,4 +1,21 @@
-﻿namespace MiniExcelLib.Csv.Tests.Main;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+namespace Apache.Luovell.Csv.Tests.Main;
 
 public class MiniExcelCsvTests
 {
@@ -21,7 +38,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void TabInsideValueIsNotASeparatorTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
         File.WriteAllText(path, "Name,Note,Qty\nA,hello,1\nB,col1\tcol2,2\n");
 
@@ -34,7 +51,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void RegexSpecialSeperatorTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
         File.WriteAllText(path, "Name|Note|Qty\nA|b|1\n");
 
@@ -49,7 +66,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void SeperatorTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         List<Dictionary<string, object>> values =
@@ -86,7 +103,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void DontQuoteWhitespacesTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         List<Dictionary<string, object>> values =
@@ -123,7 +140,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void AlwaysQuoteTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         List<Dictionary<string, object>> values =
@@ -158,7 +175,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void QuoteSpecialCharacters()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         List<Dictionary<string, object>> values =
@@ -183,21 +200,21 @@ public class MiniExcelCsvTests
     public void SaveAsByDictionary()
     {
         {
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
             var table = new List<Dictionary<string, object>>();
             _csvExporter.Export(path.ToString(), table);
             Assert.Equal("\r\n", File.ReadAllText(path.ToString()));
         }
 
         {
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
 
             var table = new Dictionary<string, object>(); //TODO
             Assert.Throws<NotSupportedException>(() => _csvExporter.Export(path.ToString(), table));
         }
 
         {
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
             List<Dictionary<string, object>> values =
             [
                 new()
@@ -236,7 +253,7 @@ public class MiniExcelCsvTests
         }
 
         {
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
             List<Dictionary<int, object>> values =
             [
                 new()
@@ -280,7 +297,7 @@ public class MiniExcelCsvTests
     public void SaveAsByDataTableTest()
     {
         {
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
             
             var table = new DataTable();
             _csvExporter.Export(path.ToString(), table);
@@ -290,7 +307,7 @@ public class MiniExcelCsvTests
         }
 
         {
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
 
             var table = new DataTable();
             {
@@ -323,7 +340,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void WriteNullValueTest()
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         _csvExporter.Export(path.FilePath, null!);
         Assert.Equal("", File.ReadAllText(path.FilePath));
     }
@@ -331,7 +348,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void CsvExcelTypeTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
             
         var input = new[] { new { A = "Test1", B = "Test2" } };
@@ -357,7 +374,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void Create2x2_Test()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         _csvExporter.Export(path, new[] 
@@ -387,7 +404,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void CsvTypeMappingTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         _csvExporter.Export(path, new[] 
@@ -417,7 +434,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void CsvColumnNotFoundTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         File.WriteAllLines(path, ["c1,c2", "v1"]);
@@ -447,7 +464,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void CsvColumnNotFoundWithAliasTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         File.WriteAllLines(path, ["col1,col2", "v1"]);
@@ -486,10 +503,33 @@ public class MiniExcelCsvTests
         }
     }
 
+    [Theory]
+    [InlineData(true, "value", "value1")]
+    [InlineData(false, "id,value", "id1,value1")]
+    public void UseOnlyDynamicColumnsControlsWhichReaderColumnsAreExported(
+        bool useOnlyDynamicColumns, string expectedHeader, string expectedRow)
+    {
+        using var table = new DataTable();
+        table.Columns.Add("id");
+        table.Columns.Add("value");
+        table.Rows.Add("id1", "value1");
+        using var reader = table.CreateDataReader();
+        using var file = AutoDeletingPath.Create(FileType.Csv);
+        var config = new CsvConfiguration
+        {
+            UseOnlyDynamicColumns = useOnlyDynamicColumns,
+            DynamicColumns = [new DynamicExcelColumn("value")]
+        };
+
+        _csvExporter.Export(file.ToString(), reader, configuration: config);
+
+        Assert.Equal(new[] { expectedHeader, expectedRow }, File.ReadAllLines(file.ToString()));
+    }
+
     [Fact]
     public void ReadFieldsMadeOnlyOfQuotesTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         string[] values = ["\"", "\"\"", "\"a\"", "a\"", "\"a"];
@@ -501,7 +541,7 @@ public class MiniExcelCsvTests
 
     private static string Generate(string value)
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         using (var writer = new StreamWriter(path))
@@ -517,7 +557,7 @@ public class MiniExcelCsvTests
 
     private static string MiniExcelGenerateCsv(string value)
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         using (var stream = File.Create(path))
@@ -535,7 +575,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void AppendToCsvTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         {
@@ -595,7 +635,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void ExportAndQueryFieldsStrongMappingTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         var input = Enumerable.Range(1, 3)
@@ -613,7 +653,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void QueryFieldsAsDynamicTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         var input = new[] { new CsvFieldMappingTest { Test1 = "X1", Test2 = 5, Test = 2.3m } };
@@ -632,7 +672,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void ExportAndQueryMixedFieldAndPropertyTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         var input = new[] { new MixedFieldPropertyTest { Field1 = "F", Prop1 = "P" } };
@@ -650,7 +690,7 @@ public class MiniExcelCsvTests
     [Fact]
     public void ExportAndQueryFieldsWithoutAttributeTest()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         var input = new[] { new CsvFieldsWithoutAttributeDemo { NotMappedField = "NO", MappedField = "YES" } };
