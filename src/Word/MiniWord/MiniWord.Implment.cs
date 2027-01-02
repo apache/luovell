@@ -89,6 +89,14 @@ namespace Apache.Luovell
 
             ReplaceIfStatements(xmlElement, tags);
             ReplaceText(xmlElement, package, part, tags);
+
+            // The values can contain characters that XML does not allow, and the document could not be saved with them.
+            foreach (var text in xmlElement.DescendantNodes().OfType<XText>())
+            {
+                var validText = text.Value.RemoveInvalidXmlChars();
+                if (validText.Length != text.Value.Length)
+                    text.Value = validText;
+            }
         }
 
         private static void GenerateTable(
