@@ -49,6 +49,24 @@ public class MiniExcelCsvTests
     }
 
     [Fact]
+    public void TabSeparatedEmptyFieldsRoundTrip()
+    {
+        var config = new CsvConfiguration { Seperator = '\t' };
+        var values = new[] { new { Name = "", Note = "" }, new { Name = "A", Note = "B" } };
+        using var output = new MemoryStream();
+        _csvExporter.Export(output, values, configuration: config);
+
+        using var input = new MemoryStream(output.ToArray());
+        var rows = _csvImporter.Query(input, hasHeaderRow: true, configuration: config).ToList();
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal("", rows[0].Name);
+        Assert.Equal("", rows[0].Note);
+        Assert.Equal("A", rows[1].Name);
+        Assert.Equal("B", rows[1].Note);
+    }
+
+    [Fact]
     public void RegexSpecialSeperatorTest()
     {
         using var file = AutoDeletingPath.Create(FileType.Csv);
