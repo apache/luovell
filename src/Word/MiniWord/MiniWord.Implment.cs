@@ -23,6 +23,7 @@ namespace Apache.Luovell
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Text;
     using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
@@ -613,6 +614,13 @@ namespace Apache.Luovell
                 var texts = run.Elements(wordNamespace + "t").ToArray();
                 foreach (var text in texts)
                 {
+                    // The document pass revisits rows that have already rendered their nested lists.
+                    if (text.Annotation<LiteralForeachText>() != null)
+                    {
+                        AddLineBreaks(text);
+                        continue;
+                    }
+
                     foreach (var tag in tags)
                     {
                         var fullMatch = text.Value.Contains("{{" + tag.Key + "}}");
@@ -687,35 +695,8 @@ namespace Apache.Luovell
             }
             else if (value is List<MiniWordForeach> foreachValues)
             {
-                var generated = new XElement(part.WordNamespace + "t");
-                text.Value = text.Value
-                    .Replace("{{foreach", "")
-                    .Replace("endforeach}}", "");
-
-                var generatedItems = new List<Tuple<string, string>>();
-                foreach (var item in foreachValues)
-                {
-                    var itemText = text.Value;
-                    foreach (var entry in item.Value)
-                    {
-                        itemText = itemText.Replace(
-                            "{{" + key + "." + entry.Key + "}}",
-                            entry.Value?.ToString());
-                    }
-
-                    itemText = EvaluateIfStatement(itemText);
-                    if (!string.IsNullOrEmpty(itemText))
-                    {
-                        generatedItems.Add(Tuple.Create(itemText, item.Separator));
-                    }
-                }
-
-                generated.Value = string.Concat(generatedItems.Select((item, index) =>
-                    index == generatedItems.Count - 1
-                        ? item.Item1
-                        : item.Item1 + item.Item2));
-                text.AddBeforeSelf(generated);
-                text.Remove();
+                SplitRunAfter(run, text);
+                ReplaceForeachItems(package, part, run, text, key, foreachValues);
             }
             else if (IsHyperLink(value))
             {
@@ -752,6 +733,94 @@ namespace Apache.Luovell
                     ? ((DateTime)value).ToString("yyyy-MM-dd HH:mm:ss")
                     : value?.ToString();
                 text.Value = text.Value.Replace(placeholder, formatted ?? string.Empty);
+            }
+        }
+
+        private sealed class LiteralForeachText { }
+
+        private static void ReplaceForeachItems(
+            MiniWordPackage package,
+            MiniWordPart part,
+            XElement run,
+            XElement text,
+            string key,
+            IEnumerable<MiniWordForeach> items)
+        {
+            var template = text.Value.Replace("{{foreach", "").Replace("endforeach}}", "");
+            var placeholder = new Regex(@"\{\{" + Regex.Escape(key) + @"\.([^{}]+)\}\}");
+            var pendingText = new StringBuilder();
+            string separator = null;
+
+            foreach (var item in items)
+            {
+                object ResolveField(Match match) =>
+                    item.Value.TryGetValue(match.Groups[1].Value, out var value) ? value : match.Value;
+
+                // Resolve only the condition before matching fields, so data cannot introduce pictures.
+                var content = EvaluateIfStatement(template, expression =>
+                    placeholder.Replace(expression, match => ResolveField(match)?.ToString() ?? string.Empty));
+                var itemStart = pendingText.Length;
+                pendingText.Append(separator);
+                var textStart = pendingText.Length;
+                var emitted = false;
+                var offset = 0;
+                foreach (Match match in placeholder.Matches(content))
+                {
+                    pendingText.Append(content, offset, match.Index - offset);
+                    var field = ResolveField(match);
+                    if (field is MiniWordPicture picture)
+                    {
+                        FlushText();
+                        AddPicture(package, part, run, picture);
+                        emitted = true;
+                    }
+                    else if (field is string literal && literal.Contains("{{"))
+                    {
+                        FlushText();
+                        pendingText.Append(literal);
+                        FlushText(isLiteral: true);
+                        emitted = true;
+                    }
+                    else
+                    {
+                        pendingText.Append(field);
+                    }
+
+                    offset = match.Index + match.Length;
+                }
+
+                pendingText.Append(content, offset, content.Length - offset);
+                if (emitted || pendingText.Length > textStart)
+                {
+                    separator = item.Separator;
+                }
+                else
+                {
+                    pendingText.Length = itemStart;
+                }
+            }
+
+            FlushText();
+            text.Remove();
+
+            void FlushText(bool isLiteral = false)
+            {
+                if (pendingText.Length == 0)
+                {
+                    return;
+                }
+
+                var rendered = new XElement(
+                    part.WordNamespace + "t",
+                    new XAttribute(XNamespace.Xml + "space", "preserve"),
+                    pendingText.ToString());
+                if (isLiteral)
+                {
+                    rendered.AddAnnotation(new LiteralForeachText());
+                }
+
+                run.Add(rendered);
+                pendingText.Clear();
             }
         }
 
@@ -936,7 +1005,7 @@ namespace Apache.Luovell
             ReplaceIfStatements(xmlElement, xmlElement.Descendants().ToList(), tags);
         }
 
-        private static string EvaluateIfStatement(string text)
+        private static string EvaluateIfStatement(string text, Func<string, string> resolveOperand = null)
         {
             const string start = "{{if(";
             const string end = ")if";
@@ -950,7 +1019,10 @@ namespace Apache.Luovell
                         startIndex + start.Length,
                         expressionEnd - startIndex - start.Length)
                     .Split(',');
-                var result = EvaluateStatement(statement[0], statement[1], statement[2]);
+                var result = EvaluateStatement(
+                    resolveOperand?.Invoke(statement[0]) ?? statement[0],
+                    statement[1],
+                    resolveOperand?.Invoke(statement[2]) ?? statement[2]);
 
                 if (result)
                 {
