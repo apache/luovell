@@ -260,12 +260,12 @@ internal partial class OpenXmlTemplate
     }
 
     /// <summary>
-    /// Resolves, for every non-parametrized template worksheet that already contains a drawing, the
-    /// drawing and drawing-relationships paths so they can be merged with the generated images.
+    /// Resolve drawings and tables through the relationships of their source worksheet.
+    /// Both need to be deferred until after the template rows have been written.
     /// </summary>
     [CreateSyncVersion]
-    private static async Task<Dictionary<string, (string DrawingPath, string DrawingRelsPath)>> GetTemplateDrawingPathsAsync(
-        ZipArchive templateArchive, IDictionary<string, string> sheetNamesMap, CancellationToken cancellationToken)
+    private static async Task<Dictionary<string, (string DrawingPath, string DrawingRelsPath)>> GetTemplatePartPathsAsync(
+        ZipArchive templateArchive, IDictionary<string, string> sheetNamesMap, Dictionary<string, string> tableSheets, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
         var packageRelNs = (XNamespace)Schemas.OpenXmlPackageRelationships;
@@ -282,7 +282,8 @@ internal partial class OpenXmlTemplate
 
             var sheetDoc = await LoadXmlAsync(templateArchive, sheetPath, cancellationToken).ConfigureAwait(false);
             var rId = sheetDoc.Descendants(sheetNs + "drawing").FirstOrDefault()?.Attribute(relNs + "id")?.Value;
-            if (string.IsNullOrEmpty(rId))
+            var tableParts = sheetDoc.Root?.Element(sheetNs + "tableParts");
+            if (string.IsNullOrEmpty(rId) && tableParts is null)
                 continue;
 
             var relsPath = $"xl/worksheets/_rels/{Path.GetFileName(sheetPath)}.rels";
@@ -290,6 +291,18 @@ internal partial class OpenXmlTemplate
                 continue;
 
             var relsDoc = await LoadXmlAsync(templateArchive, relsPath, cancellationToken).ConfigureAwait(false);
+            if (tableParts is not null)
+            {
+                foreach (var path in GetTablePaths(tableParts, relsDoc, sheetPath))
+                {
+                    if (templateArchive.GetEntry(path) is not null)
+                        tableSheets[path] = sheetPath;
+                }
+            }
+
+            if (string.IsNullOrEmpty(rId))
+                continue;
+
             var target = relsDoc.Descendants(packageRelNs + "Relationship")
                 .FirstOrDefault(rel => rel.Attribute("Id")?.Value == rId)
                 ?.Attribute("Target")?.Value;
