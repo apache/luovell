@@ -219,7 +219,7 @@ namespace Apache.Luovell
 
             using (var stream = new MemoryStream(data))
             {
-                return new MiniWordPart(path, XDocument.Load(stream));
+                return new MiniWordPart(path, XDocument.Load(stream, LoadOptions.PreserveWhitespace));
             }
         }
 

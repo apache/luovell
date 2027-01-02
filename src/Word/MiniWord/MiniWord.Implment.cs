@@ -238,12 +238,21 @@ namespace Apache.Luovell
                 : GetObjVal(propertyValue, remaining);
         }
 
+        private static IEnumerable<XElement> GetParagraphTexts(XElement paragraph)
+        {
+            // A text box can contain its own paragraphs inside this one.
+            var wordNamespace = paragraph.Name.Namespace;
+            return paragraph.Descendants(wordNamespace + "t")
+                .Where(text => text.Parent.Name == wordNamespace + "r" &&
+                               text.Ancestors(paragraph.Name).First() == paragraph);
+        }
+
         private static void AvoidSplitTagText(XElement xmlElement)
         {
             var wordNamespace = xmlElement.Name.Namespace;
             foreach (var paragraph in xmlElement.Descendants(wordNamespace + "p"))
             {
-                var texts = paragraph.Descendants(wordNamespace + "t").ToList();
+                var texts = GetParagraphTexts(paragraph).ToList();
                 if (texts.Count < 2)
                 {
                     continue;
@@ -425,29 +434,29 @@ namespace Apache.Luovell
             Dictionary<string, object> tags)
         {
             foreach (var paragraph in xmlElement
-                         .Descendants(part.WordNamespace + "p")
+                         .DescendantsAndSelf(part.WordNamespace + "p")
                          .ToArray())
             {
                 ReplaceTextParagraph(paragraph, package, part, tags);
             }
         }
 
-        private static void ReplaceFormattedForeach(
-            XElement paragraph,
+        private static bool ReplaceFormattedForeach(
+            XElement[] texts,
             MiniWordPackage package,
             MiniWordPart part,
             Dictionary<string, object> tags)
         {
             var word = part.WordNamespace;
-            var texts = paragraph.Descendants(word + "t").ToArray();
             var source = string.Concat(texts.Select(text => text.Value));
             if (texts.Length < 2 || !source.Contains("{{foreach"))
             {
-                return;
+                return false;
             }
 
             // Match across run boundaries, then work backwards to preserve earlier offsets.
             var textAt = texts.SelectMany(text => Enumerable.Repeat(text, text.Value.Length)).ToArray();
+            var replaced = false;
             var loops = Regex.Matches(source, @"{{foreach(.*?)endforeach}}", RegexOptions.Singleline);
             foreach (var loop in loops.Cast<Match>().Reverse())
             {
@@ -467,7 +476,7 @@ namespace Apache.Luovell
                 }
 
                 var tokens = Regex.Matches(body.Value, @"{{if\((.*?)\)if|endif}}|{{([^{}]+)}}");
-                var rendered = new XElement(paragraph.Name);
+                var rendered = new XElement(word + "p");
                 string separator = null;
                 foreach (var item in items)
                 {
@@ -508,6 +517,8 @@ namespace Apache.Luovell
                     last.Parent.AddBeforeSelf(rendered.Elements());
                 }
 
+                replaced = true;
+
                 // Only remove the matched text. The prefix and suffix keep their original runs.
                 var offset = loop.Index;
                 var start = offset - Array.IndexOf(textAt, first);
@@ -533,6 +544,8 @@ namespace Apache.Luovell
                     start = 0;
                 }
             }
+
+            return replaced;
         }
 
         private static XElement RenderForeachItem(
@@ -595,62 +608,85 @@ namespace Apache.Luovell
                 new XElement(word + "t", new XAttribute(XNamespace.Xml + "space", "preserve"), text));
         }
 
+        private static IEnumerable<string> GetMatchingKeys(string text, KeyValuePair<string, object> tag)
+        {
+            var prefix = "{{" + tag.Key;
+            if (!text.Contains(prefix))
+            {
+                return Enumerable.Empty<string>();
+            }
+
+            // ReplaceValue renders all fields of a foreach block together.
+            if (tag.Value is List<MiniWordForeach> rows &&
+                (text.Contains(prefix + "}}") ||
+                 rows.Any(row => row.Value.Keys.Any(key => text.Contains(prefix + "." + key + "}}")))))
+            {
+                return new[] { tag.Key };
+            }
+
+            // A repaired text node can contain multiple paths under the same root.
+            var pattern = @"{{(" + Regex.Escape(tag.Key) + @"(?:\.\w+)*)}}";
+            return Regex.Matches(text, pattern).Cast<Match>()
+                .Select(match => match.Groups[1].Value)
+                .Distinct();
+        }
+
         private static void ReplaceTextParagraph(
             XElement paragraph,
             MiniWordPackage package,
             MiniWordPart part,
             Dictionary<string, object> tags)
         {
-            var wordNamespace = part.WordNamespace;
-            var runs = paragraph.Descendants(wordNamespace + "r").ToArray();
-            if (tags.Values.Any(value => value is List<MiniWordForeach>))
-            {
-                ReplaceFormattedForeach(paragraph, package, part, tags);
-            }
+            // Formatted loops render their own runs. Only process the original text nodes here.
+            var texts = GetParagraphTexts(paragraph).ToArray();
+            var replaced = tags.Values.Any(value => value is List<MiniWordForeach>) &&
+                           ReplaceFormattedForeach(texts, package, part, tags);
 
-            foreach (var run in runs)
+            foreach (var text in texts)
             {
-                var texts = run.Elements(wordNamespace + "t").ToArray();
-                foreach (var text in texts)
+                if (text.Parent == null)
                 {
-                    foreach (var tag in tags)
+                    continue;
+                }
+
+                foreach (var tag in tags)
+                {
+                    foreach (var key in GetMatchingKeys(text.Value, tag))
                     {
-                        var fullMatch = text.Value.Contains("{{" + tag.Key + "}}");
-                        var partialMatch = new Regex(
-                            ".*{{(" + Regex.Escape(tag.Key) + "(\\.\\w+)+)}}.*")
-                            .Match(text.Value);
-
-                        if (!fullMatch &&
-                            tag.Value is List<MiniWordForeach> foreachTags &&
-                            foreachTags.Any(x => x.Value.Keys.Any(key =>
-                                text.Value.Contains("{{" + tag.Key + "." + key + "}}"))))
-                        {
-                            fullMatch = true;
-                        }
-
-                        if (!fullMatch && !partialMatch.Success)
-                        {
-                            continue;
-                        }
-
-                        ReplaceValue(
-                            text.Parent,
-                            text,
-                            fullMatch ? tag.Key : partialMatch.Groups[1].Value,
-                            fullMatch ? tag.Value : GetObjVal(tags, partialMatch.Groups[1].Value),
-                            package,
-                            part);
+                        replaced = true;
+                        var value = key == tag.Key ? tag.Value : GetObjVal(tags, key);
+                        ReplaceValue(text.Parent, text, key, value, package, part);
                         if (text.Parent == null)
                         {
                             break;
                         }
                     }
 
-                    if (text.Parent != null)
+                    if (text.Parent == null)
                     {
-                        text.Value = EvaluateIfStatement(text.Value);
-                        AddLineBreaks(text);
+                        break;
                     }
+                }
+
+                if (text.Parent != null)
+                {
+                    text.Value = EvaluateIfStatement(text.Value);
+                    AddLineBreaks(text);
+                }
+            }
+
+            if (!replaced)
+            {
+                return;
+            }
+
+            // Word can put spaces around a placeholder in separate runs.
+            foreach (var text in GetParagraphTexts(paragraph))
+            {
+                var value = text.Value;
+                if (value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[value.Length - 1])))
+                {
+                    text.SetAttributeValue(XNamespace.Xml + "space", "preserve");
                 }
             }
         }
@@ -823,7 +859,7 @@ namespace Apache.Luovell
                             }
                             else if (element.Name == part.WordNamespace + "p")
                             {
-                                ReplaceTextParagraph(element, package, part, values);
+                                ReplaceText(element, package, part, values);
                             }
                         }
 
