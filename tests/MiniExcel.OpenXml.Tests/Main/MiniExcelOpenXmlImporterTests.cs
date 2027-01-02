@@ -237,12 +237,12 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
             var rows = _excelImporter.Query<UserAccount>(stream).ToList();
             Assert.Equal(100, rows.Count);
 
-            Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), rows[0].ID);
-            Assert.Equal("Wade", rows[0].Name);
-            Assert.Equal(DateTime.ParseExact("27/09/2020", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows[0].BoD);
-            Assert.Equal(36, rows[0].Age);
+            Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000001"), rows[0].ID);
+            Assert.Equal("Account-001", rows[0].Name);
+            Assert.Equal(DateTime.ParseExact("01/01/2000", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows[0].BoD);
+            Assert.Equal(20, rows[0].Age);
             Assert.False(rows[0].VIP);
-            Assert.Equal(5019.12m, rows[0].Points);
+            Assert.Equal(1000.25m, rows[0].Points);
             Assert.Equal(1, rows[0].IgnoredProperty);
         }
 
@@ -250,12 +250,12 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
             var rows = _excelImporter.Query<UserAccount>(path).ToList();
             Assert.Equal(100, rows.Count);
 
-            Assert.Equal(Guid.Parse("78DE23D2-DCB6-BD3D-EC67-C112BBC322A2"), rows[0].ID);
-            Assert.Equal("Wade", rows[0].Name);
-            Assert.Equal(DateTime.ParseExact("27/09/2020", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows[0].BoD);
-            Assert.Equal(36, rows[0].Age);
+            Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000001"), rows[0].ID);
+            Assert.Equal("Account-001", rows[0].Name);
+            Assert.Equal(DateTime.ParseExact("01/01/2000", "dd/MM/yyyy", CultureInfo.InvariantCulture), rows[0].BoD);
+            Assert.Equal(20, rows[0].Age);
             Assert.False(rows[0].VIP);
-            Assert.Equal(5019.12m, rows[0].Points);
+            Assert.Equal(1000.25m, rows[0].Points);
             Assert.Equal(1, rows[0].IgnoredProperty);
         }
     }
@@ -273,15 +273,15 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         Assert.Equal(4, rows.Count);
         Assert.Equal(3, rows[0].Count);
 
-        Assert.Equal("Raymond", rows[0]["B"]);
-        Assert.Equal(new DateTime(2021, 12, 7), rows[0]["C"]);
-        Assert.Equal(18d, rows[0]["D"]);
-        Assert.Equal("Clarke", rows[1]["B"]);
-        Assert.Equal(new DateTime(2021, 10, 16), rows[1]["C"]);
-        Assert.Equal(60d, rows[1]["D"]);
-        Assert.Equal("Eric", rows[2]["B"]);
-        Assert.Equal(new DateTime(2020, 6, 24), rows[2]["C"]);
-        Assert.Equal(30d, rows[2]["D"]);
+        Assert.Equal("Account-005", rows[0]["B"]);
+        Assert.Equal(new DateTime(2000, 5, 5), rows[0]["C"]);
+        Assert.Equal(24d, rows[0]["D"]);
+        Assert.Equal("Account-006", rows[1]["B"]);
+        Assert.Equal(new DateTime(2000, 6, 6), rows[1]["C"]);
+        Assert.Equal(25d, rows[1]["D"]);
+        Assert.Equal("Account-007", rows[2]["B"]);
+        Assert.Equal(new DateTime(2000, 7, 7), rows[2]["C"]);
+        Assert.Equal(26d, rows[2]["D"]);
     }
 
     [Fact]
@@ -297,15 +297,15 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         Assert.Equal(4, rows.Count);
         Assert.Equal(3, rows[0].Count);
 
-        Assert.Equal("Raymond", rows[0]["B"]);
-        Assert.Equal(new DateTime(2021, 12, 7), rows[0]["C"]);
-        Assert.Equal(18d, rows[0]["D"]);
-        Assert.Equal("Clarke", rows[1]["B"]);
-        Assert.Equal(new DateTime(2021, 10, 16), rows[1]["C"]);
-        Assert.Equal(60d, rows[1]["D"]);
-        Assert.Equal("Eric", rows[2]["B"]);
-        Assert.Equal(new DateTime(2020, 6, 24), rows[2]["C"]);
-        Assert.Equal(30d, rows[2]["D"]);
+        Assert.Equal("Account-005", rows[0]["B"]);
+        Assert.Equal(new DateTime(2000, 5, 5), rows[0]["C"]);
+        Assert.Equal(24d, rows[0]["D"]);
+        Assert.Equal("Account-006", rows[1]["B"]);
+        Assert.Equal(new DateTime(2000, 6, 6), rows[1]["C"]);
+        Assert.Equal(25d, rows[1]["D"]);
+        Assert.Equal("Account-007", rows[2]["B"]);
+        Assert.Equal(new DateTime(2000, 7, 7), rows[2]["C"]);
+        Assert.Equal(26d, rows[2]["D"]);
     }
 
     [Fact]
@@ -319,15 +319,15 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         Assert.Equal(3, rows.Count);
         Assert.Equal(3, rows[0].Count);
 
-        Assert.Equal("Wade", rows[0]["Name"]);
-        Assert.Equal(new DateTime(2020, 9, 27), rows[0]["BoD"]);
-        Assert.Equal(36d, rows[0]["Age"]);
-        Assert.Equal("Felix", rows[1]["Name"]);
-        Assert.Equal(new DateTime(2020, 10, 25), rows[1]["BoD"]);
-        Assert.Equal(44d, rows[1]["Age"]);
-        Assert.Equal("Phelan", rows[2]["Name"]);
-        Assert.Equal(new DateTime(2021, 4, 10), rows[2]["BoD"]);
-        Assert.Equal(33d, rows[2]["Age"]);
+        Assert.Equal("Account-001", rows[0]["Name"]);
+        Assert.Equal(new DateTime(2000, 1, 1), rows[0]["BoD"]);
+        Assert.Equal(20d, rows[0]["Age"]);
+        Assert.Equal("Account-002", rows[1]["Name"]);
+        Assert.Equal(new DateTime(2000, 2, 2), rows[1]["BoD"]);
+        Assert.Equal(21d, rows[1]["Age"]);
+        Assert.Equal("Account-003", rows[2]["Name"]);
+        Assert.Equal(new DateTime(2000, 3, 3), rows[2]["BoD"]);
+        Assert.Equal(22d, rows[2]["Age"]);
     }
 
     [Fact]
@@ -341,15 +341,15 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         Assert.Equal(3, rows.Count);
         Assert.Equal(3, rows[0].Count);
 
-        Assert.Equal("Wade", rows[0]["Name"]);
-        Assert.Equal(new DateTime(2020, 9, 27), rows[0]["BoD"]);
-        Assert.Equal(36d, rows[0]["Age"]);
-        Assert.Equal("Felix", rows[1]["Name"]);
-        Assert.Equal(new DateTime(2020, 10, 25), rows[1]["BoD"]);
-        Assert.Equal(44d, rows[1]["Age"]);
-        Assert.Equal("Phelan", rows[2]["Name"]);
-        Assert.Equal(new DateTime(2021, 4, 10), rows[2]["BoD"]);
-        Assert.Equal(33d, rows[2]["Age"]);
+        Assert.Equal("Account-001", rows[0]["Name"]);
+        Assert.Equal(new DateTime(2000, 1, 1), rows[0]["BoD"]);
+        Assert.Equal(20d, rows[0]["Age"]);
+        Assert.Equal("Account-002", rows[1]["Name"]);
+        Assert.Equal(new DateTime(2000, 2, 2), rows[1]["BoD"]);
+        Assert.Equal(21d, rows[1]["Age"]);
+        Assert.Equal("Account-003", rows[2]["Name"]);
+        Assert.Equal(new DateTime(2000, 3, 3), rows[2]["BoD"]);
+        Assert.Equal(22d, rows[2]["Age"]);
     }
 
     [Fact]
@@ -367,9 +367,10 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         using var stream = File.OpenRead(path);
         var rows = _excelImporter.Query<ExcelUriDemo>(stream).ToList();
 
-        Assert.Equal("Felix", rows[1].Name);
-        Assert.Equal(44, rows[1].Age);
-        Assert.Equal(new Uri("https://friendly-utilization.net"), rows[1].Url);
+        Assert.Equal("A1:C101", SheetHelper.GetFirstSheetDimensionRefValue(path));
+        Assert.Equal("Account-002", rows[1].Name);
+        Assert.Equal(21, rows[1].Age);
+        Assert.Equal(new Uri("https://example.test/account-002"), rows[1].Url);
     }
 
     [Fact]
@@ -378,10 +379,10 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         var path = PathHelper.GetFile("xlsx/TestTrimColumnNames.xlsx");
         var rows = _excelImporter.Query<SimpleAccount>(path).ToList();
 
-        Assert.Equal("Raymond", rows[4].Name);
-        Assert.Equal(18, rows[4].Age);
-        Assert.Equal("sagittis.lobortis@leoMorbi.com", rows[4].Mail);
-        Assert.Equal(8209.76m, rows[4].Points);
+        Assert.Equal("Account-005", rows[4].Name);
+        Assert.Equal(24, rows[4].Age);
+        Assert.Equal("account-005@example.test", rows[4].Mail);
+        Assert.Equal(1007.25m, rows[4].Points);
     }
 
     private sealed class RowWithDuplicateNames
@@ -507,10 +508,11 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData("../../../../data/xlsx/ExcelDataReaderCollections/TestChess.xlsx")]
-    [InlineData("../../../../data/xlsx/TestCenterEmptyRow/TestCenterEmptyRow.xlsx")]
-    public void QueryDataReaderCheckTest(string path)
+    [InlineData("xlsx/ExcelDataReaderCollections/TestChess.xlsx")]
+    [InlineData("xlsx/TestCenterEmptyRow/TestCenterEmptyRow.xlsx")]
+    public void QueryDataReaderCheckTest(string fixture)
     {
+        var path = PathHelper.GetFile(fixture);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
         using var fs = File.OpenRead(path);

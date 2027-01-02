@@ -24,18 +24,9 @@
 		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
 		<PackageProjectUrl>https://github.com/apache/luovell</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/apache/luovell</RepositoryUrl>
-		<PackageIcon>icon.png</PackageIcon>
 		<PackageReleaseNotes>https://github.com/apache/luovell/releases</PackageReleaseNotes>
 		<RepositoryType>git</RepositoryType>
 	</PropertyGroup>
-	<ItemGroup>
-		<None Update="icon.png">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
-	<ItemGroup>
-		<None Include="icon.png" Pack="true" PackagePath="\" />
-	</ItemGroup>
 	<ItemGroup Condition="'$(TargetFramework)' == 'net45'">
 		<Reference Include="System.IO.Compression" />
 	</ItemGroup>

@@ -21,13 +21,8 @@ public static class PathHelper
 {
     public static string GetFile(string fileName)
     {
-        if (fileName.EndsWith("TestTemplateBasicIEmumerableFill.xlsx", StringComparison.Ordinal) ||
-            fileName.EndsWith("TestTemplateBasicIEnumerableFillWithFormulas.xlsx", StringComparison.Ordinal) ||
-            fileName.EndsWith("TestIssue207_Template_Merge_row_list_rendering_without_merge/template.xlsx", StringComparison.Ordinal) ||
-            fileName.EndsWith("TestIssue1077.xlsx", StringComparison.Ordinal))
-        {
-            return TemplateFixture.Get(fileName);
-        }
+        if (fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            return WorkbookFixture.Get(fileName);
 
         return $"../../../../data/{fileName}";
     }

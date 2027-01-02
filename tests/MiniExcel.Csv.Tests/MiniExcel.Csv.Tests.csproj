@@ -9,7 +9,7 @@
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
         <SignAssembly>true</SignAssembly>
-        <AssemblyOriginatorKeyFile>..\..\src\miniexcel.snk</AssemblyOriginatorKeyFile>
+        <AssemblyOriginatorKeyFile>..\..\src\luovell.snk</AssemblyOriginatorKeyFile>
         <RootNamespace>Apache.Luovell.Csv.Tests</RootNamespace>
     </PropertyGroup>
 

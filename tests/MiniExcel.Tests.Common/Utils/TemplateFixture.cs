@@ -17,8 +17,6 @@
 
 using ClosedXML.Excel;
 using System.IO.Compression;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -26,11 +24,19 @@ namespace Apache.Luovell.Tests.Common.Utils;
 
 public static class TemplateFixture
 {
+    public static bool Supports(string name) =>
+        name.EndsWith("TestIssue1077.xlsx", StringComparison.Ordinal) ||
+        name.EndsWith("TestTemplateBasicIEmumerableFill.xlsx", StringComparison.Ordinal) ||
+        name.EndsWith("TestTemplateBasicIEnumerableFillWithFormulas.xlsx", StringComparison.Ordinal) ||
+        name.EndsWith("TestIssue207_Template_Merge_row_list_rendering_without_merge/template.xlsx", StringComparison.Ordinal);
+
     public static string Get(string name)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name))).ToLowerInvariant();
-        var fileName = $"luovell-{hash}-{Guid.NewGuid():N}.xlsx";
-        var path = Path.Combine(Path.GetTempPath(), fileName);
+        return GeneratedFixturePath.GetOrCreate(name, path => Create(name, path));
+    }
+
+    private static void Create(string name, string path)
+    {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("Sheet1");
 
@@ -47,7 +53,6 @@ public static class TemplateFixture
 
         workbook.SaveAs(path);
         AddX14AcAttributes(path, name);
-        return path;
     }
 
     private static void FillSchemaOrderTemplate(IXLWorksheet sheet)

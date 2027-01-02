@@ -763,6 +763,7 @@ public class MiniExcelTemplateTests
     public void TemplateCenterEmptyTest()
     {
         var templatePath = PathHelper.GetFile("xlsx/TestTemplateCenterEmpty.xlsx");
+        Assert.Equal("A1:C20", SheetHelper.GetFirstSheetDimensionRefValue(templatePath));
         using var path = AutoDeletingPath.Create();
         var value = new
         {

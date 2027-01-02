@@ -20,7 +20,7 @@ $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
 $binaryExtensions = @(
     ".bmp", ".doc", ".docm", ".docx", ".eot", ".gif", ".ico", ".jpeg", ".jpg",
-    ".otf", ".pdf", ".png", ".ppt", ".pptx", ".ttf", ".webp", ".woff", ".woff2",
+    ".otf", ".pdf", ".png", ".ppt", ".pptx", ".snk", ".ttf", ".webp", ".woff", ".woff2",
     ".xls", ".xlsm", ".xlsx"
 )
 $officeExtensions = @(
@@ -28,9 +28,8 @@ $officeExtensions = @(
 )
 $manifestPath = Join-Path $repositoryRoot "docs/legal/test-fixture-provenance.json"
 $requiredFiles = @(
-    "src/icon.png",
     "src/logo_asf.png",
-    "src/Word/MiniWord/icon.png"
+    "src/luovell.snk"
 )
 
 Push-Location $repositoryRoot
@@ -161,12 +160,8 @@ try {
         if ($entry.sha256 -ne $sha256) {
             throw "Manifest SHA-256 mismatch for $file"
         }
-        if ($entry.rightsStatus -notin @("project-generated", "resaved-existing-fixture")) {
+        if ($entry.rightsStatus -ne "project-generated") {
             throw "Invalid rights status for $file"
-        }
-        if ($entry.rightsStatus -eq "resaved-existing-fixture" -and
-            ($entry.originCommit -ne $origin -or [string]::IsNullOrWhiteSpace($entry.originCommit))) {
-            throw "Manifest origin commit mismatch for $file"
         }
         if ($entry.rightsStatus -eq "project-generated" -and
             $entry.originCommit -ne $null -and
