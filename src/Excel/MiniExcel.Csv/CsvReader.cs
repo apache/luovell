@@ -56,6 +56,7 @@ internal sealed partial class CsvReader : IMiniExcelReader
         using var reader = _config.StreamReaderFunc(_stream);
         var firstRow = true;
         var headRows = new Dictionary<int, string>();
+        var headerFieldCount = 0;
 
         var rowIndex = 0;
         while (await reader.ReadLineAsync(
@@ -89,15 +90,18 @@ internal sealed partial class CsvReader : IMiniExcelReader
             var read = Split(finalRow);
 
             // invalid row check
-            if (read.Length < headRows.Count && !_config.FillMissingColumns)
+            if (read.Length < headerFieldCount && !_config.FillMissingColumns)
             {
-                var colIndex = read.Length;
+                // the first named column the row is too short to reach
+                var colIndex = headRows.Keys.Where(i => i >= read.Length).DefaultIfEmpty(read.Length).Min();
                 var headers = headRows.ToDictionary(x => x.Value, x => x.Key);
                 var rowValues = read
-                    .Select((x, i) => new KeyValuePair<string, object>(headRows[i], x))
+                    .Select((x, i) => (x, i))
+                    .Where(t => headRows.ContainsKey(t.i))
+                    .Select(t => new KeyValuePair<string, object>(headRows[t.i], t.x))
                     .ToDictionary(x => x.Key, x => x.Value);
 
-                throw new ColumnNotFoundException(columnIndex: null, headRows[colIndex], [], rowIndex, headers, rowValues, $"Csv read error: Column {colIndex} not found in Row {rowIndex}");
+                throw new ColumnNotFoundException(columnIndex: null, headRows.TryGetValue(colIndex, out var columnName) ? columnName : null, [], rowIndex, headers, rowValues, $"Csv read error: Column {colIndex} not found in Row {rowIndex}");
             }
 
             //header
@@ -115,23 +119,24 @@ internal sealed partial class CsvReader : IMiniExcelReader
                     }
 
                     firstRow = false;
+                    headerFieldCount = read.Length;
                     for (int i = 0; i <= read.Length - 1; i++)
-                        headRows.Add(i, read[i]);
+                    {
+                        // columns with a blank header are not read (#1254)
+                        if (!string.IsNullOrWhiteSpace(read[i]))
+                            headRows.Add(i, read[i]);
+                    }
                     continue;
                 }
 
-                // fields past the last header have no column name, so they are left out
+                // fields past the last header have no column name, so they are left out;
+                // fields under a blank header are left out as well (#1254)
                 var headCell = ExpandoHelper.CreateEmptyByHeaders(headRows);
-                var fieldCount = Math.Min(read.Length, headRows.Count);
-                if (_config.ReadEmptyFieldsAsDefault)
+                foreach (var (i, header) in headRows)
                 {
-                    for (int i = 0; i < fieldCount; i++)
-                        headCell[headRows[i]] = read[i] is var value and not "" ? value : null;
-                }
-                else
-                {
-                    for (int i = 0; i < fieldCount; i++)
-                        headCell[headRows[i]] = read[i];
+                    if (i >= read.Length)
+                        break;
+                    headCell[header] = _config.ReadEmptyFieldsAsDefault && read[i] is "" ? null : read[i];
                 }
 
                 yield return headCell;
@@ -142,6 +147,7 @@ internal sealed partial class CsvReader : IMiniExcelReader
             if (firstRow) // record first row as reference
             {
                 firstRow = false;
+                headerFieldCount = read.Length;
                 for (int i = 0; i <= read.Length - 1; i++)
                     headRows.Add(i, $"c{i + 1}");
             }
