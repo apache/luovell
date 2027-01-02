@@ -514,6 +514,10 @@ namespace Apache.Luovell
             IsStrict
                 ? "http://purl.oclc.org/ooxml/officeDocument/relationships"
                 : "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        internal XNamespace MathNamespace =>
+            IsStrict
+                ? "http://purl.oclc.org/ooxml/officeDocument/math"
+                : "http://schemas.openxmlformats.org/officeDocument/2006/math";
         internal XNamespace DrawingNamespace =>
             IsStrict
                 ? "http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing"

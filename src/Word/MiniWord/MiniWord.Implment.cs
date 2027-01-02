@@ -23,6 +23,7 @@ namespace Apache.Luovell
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Text;
     using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
@@ -79,7 +80,7 @@ namespace Apache.Luovell
             ReplaceForeachStatements(xmlElement, package, part, tags);
 
             var tables = xmlElement.Descendants(part.WordNamespace + "tbl")
-                .Where(x => GetInnerText(x).Contains("{{"))
+                .Where(x => GetInnerText(x).Contains("{{") || x.Descendants(part.MathNamespace + "t").Any())
                 .ToArray();
 
             foreach (var table in tables)
@@ -101,7 +102,7 @@ namespace Apache.Luovell
 
             foreach (var row in rows)
             {
-                var innerText = GetInnerText(row)
+                var innerText = GetTableRowText(row, part.MathNamespace)
                     .Replace("{{foreach", "")
                     .Replace("endforeach}}", "")
                     .Replace("{{if(", "")
@@ -653,6 +654,99 @@ namespace Apache.Luovell
                     }
                 }
             }
+
+            foreach (var texts in GetEquationTextGroups(paragraph, part.MathNamespace))
+            {
+                ReplaceMathPlaceholders(texts, tags);
+            }
+        }
+
+        private static string FormatTextValue(object value)
+        {
+            return value is DateTime date
+                ? date.ToString("yyyy-MM-dd HH:mm:ss")
+                : value?.ToString() ?? string.Empty;
+        }
+
+        private static string GetTableRowText(XElement row, XNamespace mathNamespace)
+        {
+            var content = new StringBuilder(GetInnerText(row));
+            foreach (var texts in GetEquationTextGroups(row, mathNamespace))
+            {
+                // A row placeholder cannot span separate equation parts.
+                content.Append('\n');
+                foreach (var text in texts)
+                {
+                    content.Append(text.Value);
+                }
+            }
+
+            return content.ToString();
+        }
+
+        private static IEnumerable<List<XElement>> GetEquationTextGroups(XElement element, XNamespace mathNamespace)
+        {
+            var runName = mathNamespace + "r";
+            var texts = new List<XElement>();
+            foreach (var run in element.Descendants(runName))
+            {
+                texts.AddRange(run.Elements(mathNamespace + "t"));
+
+                // Only join adjacent runs within one equation part, e.g. the numerator.
+                if (run.ElementsAfterSelf().FirstOrDefault()?.Name == runName)
+                {
+                    continue;
+                }
+
+                yield return texts;
+                texts = new List<XElement>();
+            }
+        }
+
+        private static void ReplaceMathPlaceholders(List<XElement> texts, Dictionary<string, object> tags)
+        {
+            var content = string.Concat(texts.Select(t => t.Value));
+            if (!content.Contains("{{"))
+            {
+                return;
+            }
+
+            // Work backwards so earlier matches keep their original offsets.
+            var index = texts.Count - 1;
+            var start = content.Length - texts[index].Value.Length;
+            foreach (Match match in Regex.Matches(content, @"\{\{([^{}]+)\}\}", RegexOptions.RightToLeft))
+            {
+                var key = match.Groups[1].Value;
+                if (!tags.TryGetValue(key, out var value))
+                {
+                    var dot = key.IndexOf('.');
+                    if (dot < 0 || !tags.ContainsKey(key.Substring(0, dot)))
+                    {
+                        continue;
+                    }
+
+                    value = GetObjVal(tags, key);
+                }
+
+                // Keep the replacement in the opening run and any suffix in its original run.
+                var end = match.Index + match.Length;
+                while (start > match.Index)
+                {
+                    if (start < end)
+                    {
+                        texts[index].Value = texts[index].Value.Substring(end - start);
+                        end = start;
+                    }
+
+                    index--;
+                    start -= texts[index].Value.Length;
+                }
+
+                var text = texts[index];
+                text.Value = text.Value.Substring(0, match.Index - start)
+                    + FormatTextValue(value)
+                    + text.Value.Substring(end - start);
+            }
         }
 
         private static void ReplaceValue(
@@ -748,10 +842,7 @@ namespace Apache.Luovell
             }
             else
             {
-                var formatted = value is DateTime
-                    ? ((DateTime)value).ToString("yyyy-MM-dd HH:mm:ss")
-                    : value?.ToString();
-                text.Value = text.Value.Replace(placeholder, formatted ?? string.Empty);
+                text.Value = text.Value.Replace(placeholder, FormatTextValue(value));
             }
         }
 
