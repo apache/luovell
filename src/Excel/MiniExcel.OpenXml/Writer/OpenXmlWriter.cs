@@ -70,6 +70,8 @@ internal sealed partial class OpenXmlWriter : IMiniExcelWriter
         if (conf is { EnableAutoWidth: true, FastMode: false })
             throw new InvalidOperationException("Auto width requires fast mode to be enabled");
 
+        StreamHelper.TruncateToCurrentPosition(stream);
+
         // A. Why ZipArchiveMode.Update and not ZipArchiveMode.Create?
         // R. ZipArchiveEntry does not support seeking when Mode is Create.
         var archiveMode = conf.FastMode ? ZipArchiveMode.Update : ZipArchiveMode.Create;

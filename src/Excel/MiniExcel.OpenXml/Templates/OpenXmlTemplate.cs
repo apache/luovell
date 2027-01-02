@@ -72,6 +72,7 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
         var templateReader = await OpenXmlReader.CreateAsync(templateStream, null, cancellationToken: cancellationToken).ConfigureAwait(false);
         await using var disposableTemplateReader = templateReader.ConfigureAwait(false);
 
+        StreamHelper.TruncateToCurrentPosition(_outputFileStream);
         var outputFileArchive = await OpenXmlZip.CreateAsync(_outputFileStream, mode: ZipArchiveMode.Create, true, Encoding.UTF8, isUpdateMode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
         await using var disposableOutputFileArchive = outputFileArchive.ConfigureAwait(false);
 

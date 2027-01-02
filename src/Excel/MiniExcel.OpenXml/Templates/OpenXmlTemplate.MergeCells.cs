@@ -47,6 +47,7 @@ internal partial class OpenXmlTemplate
             , cancellationToken
 #endif
         ).ConfigureAwait(false);
+        StreamHelper.TruncateToCurrentPosition(_outputFileStream);
 
         using var reader = await OpenXmlReader.CreateAsync(_outputFileStream, null, cancellationToken: cancellationToken).ConfigureAwait(false);
         var archive = await OpenXmlZip.CreateAsync(_outputFileStream, mode: ZipArchiveMode.Update, true, Encoding.UTF8, true, cancellationToken).ConfigureAwait(false);
