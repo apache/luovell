@@ -1,6 +1,23 @@
-using MiniExcelLib.Tests.Common.Utils;
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.DataReader;
+using Apache.Luovell.Tests.Common.Utils;
+
+namespace Apache.Luovell.OpenXml.Tests.DataReader;
 
 public class OpenXmlDataReaderAsyncTests
 {
@@ -38,8 +55,9 @@ public class OpenXmlDataReaderAsyncTests
     [Fact]
     public async Task GetDataReader_WithoutHeaderRow_ReturnsDataWithoutHeaders()
     {
-        var path = PathHelper.GetFile("xlsx/TestStrictOpenXml.xlsx");
-        await using var stream = File.OpenRead(path);
+        using var path = AutoDeletingPath.Create();
+        WorkbookFixture.CreateStrict(path.FilePath);
+        await using var stream = File.OpenRead(path.FilePath);
         await using var reader = await _excelImporter.GetAsyncDataReader(stream, hasHeaderRow: false);
         
         // First row should be headers when hasHeaderRow is false
@@ -151,6 +169,31 @@ public class OpenXmlDataReaderAsyncTests
         Assert.True(await reader.ReadAsync());
         Assert.Equal(3d, reader.GetValue(0));
         Assert.False(await reader.NextResultAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NextResultAsync_PreservesFirstRowAndClearsColumnsOnEmptyResult(bool useAsyncReader)
+    {
+        var path = PathHelper.GetFile("xlsx/TestMultiSheet.xlsx");
+        // Only the first two sheets reach row 12.
+        await using var reader = useAsyncReader
+            ? await _excelImporter.GetAsyncDataReader(path, startCell: "A12")
+            : _excelImporter.GetDataReader(path, startCell: "A12");
+
+        Assert.True(await reader.ReadAsync());
+        Assert.False(await reader.ReadAsync());
+
+        Assert.True(await reader.NextResultAsync());
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(1d, reader.GetValue(0));
+        Assert.False(await reader.ReadAsync());
+
+        Assert.True(await reader.NextResultAsync());
+        Assert.Equal(0, reader.FieldCount);
+        Assert.Empty(reader.GetSchemaTable().Rows);
+        Assert.False(await reader.ReadAsync());
     }
 
     [Fact]

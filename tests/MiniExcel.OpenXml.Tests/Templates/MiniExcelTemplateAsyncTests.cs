@@ -1,8 +1,26 @@
-﻿using MiniExcelLib.OpenXml.Picture;
-using MiniExcelLib.OpenXml.Tests.Utils;
-using MiniExcelLib.Tests.Common.Utils;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.Templates;
+using ClosedXML.Excel;
+using Apache.Luovell.OpenXml.Picture;
+using Apache.Luovell.OpenXml.Tests.Utils;
+using Apache.Luovell.Tests.Common.Utils;
+
+namespace Apache.Luovell.OpenXml.Tests.Templates;
 
 public class MiniExcelTemplateAsyncTests
 {
@@ -952,15 +970,56 @@ public class MiniExcelTemplateAsyncTests
     {
         MiniExcelPicture[] pictures = 
         [
-            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/github_logo.png")), CellAddress = "B2", HeightPx = 40, WidthPx = 40 },
-            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/google_logo.png")), CellAddress = "C3", HeightPx = 45, WidthPx = 45 },
-            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/microsoft_logo.png")), CellAddress = "D4", HeightPx = 50, WidthPx = 50 },
-            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/reddit_logo.png")), CellAddress = "E5", HeightPx = 55, WidthPx = 55 },
+            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/test-image-red.png")), CellAddress = "B2", HeightPx = 40, WidthPx = 40 },
+            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/test-image-blue.png")), CellAddress = "C3", HeightPx = 45, WidthPx = 45 },
+            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/test-image-green.png")), CellAddress = "D4", HeightPx = 50, WidthPx = 50 },
+            new() { ImageBytes = await File.ReadAllBytesAsync(PathHelper.GetFile("images/test-image-gold.png")), CellAddress = "E5", HeightPx = 55, WidthPx = 55 },
         ];
 
         using var path = AutoDeletingPath.Create();
         await MiniExcelV2.Exporters.GetOpenXmlExporter().ExportAsync(path.ToString(), Array.Empty<Dictionary<string, object>>());
 
         await _excelTemplater.AddPictureAsync(path.ToString(), images: pictures);
+    }
+
+    // https://github.com/apache/luovell/issues/1125
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DictionariesWithDifferentKeysTest(bool firstItemHasAllKeys)
+    {
+        using var template = new MemoryStream();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.AddWorksheet("Sheet1");
+            sheet.Cell("A1").Value = "{{items.Name}}";
+            sheet.Cell("B1").Value = "{{items.Age}}";
+            sheet.Cell("C1").Value = "{{items.City}}";
+            workbook.SaveAs(template);
+        }
+
+        List<Dictionary<string, object?>> items =
+        [
+            new() { ["Name"] = "Jack" },
+            new() { ["Name"] = "Lisa", ["Age"] = 18 },
+            new() { ["Name"] = "Henry", ["Age"] = 20, ["City"] = "Taipei" }
+        ];
+        if (firstItemHasAllKeys)
+            items.Reverse();
+
+        using var filled = new MemoryStream();
+        var value = new Dictionary<string, object?> { ["items"] = items };
+        await _excelTemplater.FillTemplateAsync(filled, template, value);
+
+        filled.Seek(0, SeekOrigin.Begin);
+        using var output = new XLWorkbook(filled);
+        var rows = output.Worksheet(1).Rows(1, 3).ToDictionary(row => row.Cell(1).GetString());
+
+        Assert.Equal("", rows["Jack"].Cell(2).GetString());
+        Assert.Equal("", rows["Jack"].Cell(3).GetString());
+        Assert.Equal(18, rows["Lisa"].Cell(2).GetDouble());
+        Assert.Equal("", rows["Lisa"].Cell(3).GetString());
+        Assert.Equal(20, rows["Henry"].Cell(2).GetDouble());
+        Assert.Equal("Taipei", rows["Henry"].Cell(3).GetString());
     }
 }

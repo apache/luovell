@@ -1,9 +1,26 @@
-﻿using ClosedXML.Excel;
-using MiniExcelLib.OpenXml.Tests.Utils;
-using MiniExcelLib.Tests.Common;
-using MiniExcelLib.Tests.Common.Utils;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.Main;
+using ClosedXML.Excel;
+using Apache.Luovell.OpenXml.Tests.Utils;
+using Apache.Luovell.Tests.Common;
+using Apache.Luovell.Tests.Common.Utils;
+
+namespace Apache.Luovell.OpenXml.Tests.Main;
 
 public class MiniExcelOpenXmlExporterAsyncTests
 {
@@ -570,14 +587,14 @@ public class MiniExcelOpenXmlExporterAsyncTests
         // Async Task SQL Insert Large Size Xlsx OOM
         var path = PathHelper.GetFile("xlsx/Test5x2.xlsx");
         using var tempSqlitePath = AutoDeletingPath.Create(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var connectionString = $"Data Source={tempSqlitePath};Version=3;";
+        var connectionString = $"Data Source={tempSqlitePath};Pooling=False";
 
-        await using (var connection = new SQLiteConnection(connectionString))
+        await using (var connection = new SqliteConnection(connectionString))
         {
             await connection.ExecuteAsync("create table T (A varchar(20),B varchar(20));");
         }
 
-        await using (var connection = new SQLiteConnection(connectionString))
+        await using (var connection = new SqliteConnection(connectionString))
         {
             await connection.OpenAsync();
             await using (var transaction = connection.BeginTransaction())
@@ -595,7 +612,7 @@ public class MiniExcelOpenXmlExporterAsyncTests
             }
         }
 
-        await using (var connection = new SQLiteConnection(connectionString))
+        await using (var connection = new SqliteConnection(connectionString))
         {
             var result = await connection.QueryAsync("select * from T");
             Assert.Equal(5, result.Count());

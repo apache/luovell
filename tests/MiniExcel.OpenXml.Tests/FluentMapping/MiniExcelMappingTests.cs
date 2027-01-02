@@ -1,7 +1,24 @@
-using System.Reflection;
-using MiniExcelLib.OpenXml.FluentMapping;
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.FluentMapping
+using System.Reflection;
+using Apache.Luovell.OpenXml.FluentMapping;
+
+namespace Apache.Luovell.OpenXml.Tests.FluentMapping
 {
     public class MiniExcelMappingTests
     {
@@ -455,7 +472,7 @@ namespace MiniExcelLib.OpenXml.Tests.FluentMapping
             var gridProp = departmentMapping.GetType().GetProperty("OptimizedCellGrid", BindingFlags.Instance | BindingFlags.Public);
             var grid = gridProp?.GetValue(departmentMapping) as Array;
             Assert.NotNull(grid);
-            var handlerType = typeof(MappingRegistry).Assembly.GetType("MiniExcelLib.OpenXml.FluentMapping.OptimizedCellHandler");
+            var handlerType = typeof(MappingRegistry).Assembly.GetType("Apache.Luovell.OpenXml.FluentMapping.OptimizedCellHandler");
             Assert.NotNull(handlerType);
             var valueSetterProperty = handlerType!.GetProperty("ValueSetter", BindingFlags.Instance | BindingFlags.Public);
             var propertyNameProperty = handlerType.GetProperty("PropertyName", BindingFlags.Instance | BindingFlags.Public);

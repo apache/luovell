@@ -1,13 +1,30 @@
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
 using System.Reflection;
 using System.Xml.Linq;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using SpreadsheetPicture = DocumentFormat.OpenXml.Drawing.Spreadsheet.Picture;
-using MiniExcelLib.OpenXml.Templates;
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.OpenXml.Templates;
+using Apache.Luovell.Tests.Common.Utils;
 
-namespace MiniExcelLib.OpenXml.Tests.Templates;
+namespace Apache.Luovell.OpenXml.Tests.Templates;
 
 /// <summary>
 /// Template image support: a byte[] property resolved from a template placeholder must be rendered
@@ -104,7 +121,7 @@ public class TemplateImageTests(ITestOutputHelper output)
         return ((long)ext.Attribute("cx")!, (long)ext.Attribute("cy")!);
     }
 
-    private static byte[] OtherPng() => File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png"));
+    private static byte[] OtherPng() => File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png"));
 
     /// <summary>
     /// Builds a large, unique image payload whose magic bytes classify it as a PNG. The size makes a

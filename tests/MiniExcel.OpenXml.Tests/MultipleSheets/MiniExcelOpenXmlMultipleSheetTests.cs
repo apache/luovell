@@ -1,7 +1,26 @@
-﻿using MiniExcelLib.OpenXml.Models;
-using MiniExcelLib.Tests.Common.Utils;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.MultipleSheets;
+using Apache.Luovell.OpenXml.Models;
+using Apache.Luovell.Tests.Common.Utils;
+using ClosedXML.Excel;
+using System.Xml.Linq;
+
+namespace Apache.Luovell.OpenXml.Tests.MultipleSheets;
 
 public class MiniExcelOpenXmlMultipleSheetTests
 {
@@ -163,7 +182,37 @@ public class MiniExcelOpenXmlMultipleSheetTests
     [Fact]
     public void ReadSheetVisibilityStateTest()
     {
-        var path = PathHelper.GetFile("xlsx/TestMultiSheetWithHiddenSheet.xlsx");
+        using var file = AutoDeletingPath.Create();
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("Sheet2");
+            workbook.AddWorksheet("Sheet1");
+            workbook.AddWorksheet("Sheet3");
+            workbook.AddWorksheet("HiddenSheet4").Hide();
+            workbook.SaveAs(file.ToString());
+        }
+        using (var archive = ZipFile.Open(file.ToString(), ZipArchiveMode.Update))
+        {
+            var entry = archive.GetEntry("xl/workbook.xml")!;
+            using var reader = new StreamReader(entry.Open());
+            var xml = reader.ReadToEnd();
+            reader.Dispose();
+            entry.Delete();
+            var workbookXml = XDocument.Parse(xml);
+            var sheets = workbookXml
+                .Descendants()
+                .Where(element => element.Name.LocalName == "sheet")
+                .ToDictionary(
+                    element => element.Attribute("name")!.Value,
+                    element => element);
+            sheets["Sheet2"].SetAttributeValue("sheetId", 2);
+            sheets["Sheet1"].SetAttributeValue("sheetId", 1);
+            sheets["Sheet3"].SetAttributeValue("sheetId", 3);
+            sheets["HiddenSheet4"].SetAttributeValue("sheetId", 5);
+            using var writer = new StreamWriter(archive.CreateEntry(entry.FullName).Open());
+            workbookXml.Save(writer, System.Xml.Linq.SaveOptions.DisableFormatting);
+        }
+        var path = file.ToString();
         var sheetInfos =  _excelImporter.GetSheetInformations(path).ToList();
         Assert.Collection(sheetInfos,
             i =>

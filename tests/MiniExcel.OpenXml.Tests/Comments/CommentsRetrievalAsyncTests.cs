@@ -1,6 +1,23 @@
-using MiniExcelLib.Tests.Common.Utils;
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.Comments;
+using Apache.Luovell.Tests.Common.Utils;
+
+namespace Apache.Luovell.OpenXml.Tests.Comments;
 
 public class CommentsRetrievalAsyncTests
 {
@@ -9,7 +26,9 @@ public class CommentsRetrievalAsyncTests
     [Fact]
     public async Task SheetWithCommentsAndNotesTestAsync()
     {
-        var commentSet = await _excelImporter.RetrieveCommentsAsync(PathHelper.GetFile("xlsx/TestCommentsAndNotes.xlsx"));
+        var path = CommentsFixture.Create();
+        using var cleanup = new FilePathCleanup(path);
+        var commentSet = await _excelImporter.RetrieveCommentsAsync(path);
         var (firstComment, secondComment) = (commentSet.Comments[0], commentSet.Comments[1]);
         
         Assert.Equal("sheet1", commentSet.SheetName, ignoreCase: true);
@@ -64,7 +83,9 @@ public class CommentsRetrievalAsyncTests
     [Fact]
     public async Task SheetWithNotesAndCommentsWithoutRepliesTestAsync()
     {
-        var commentSet = await _excelImporter.RetrieveCommentsAsync(PathHelper.GetFile("xlsx/TestCommentsAndNotes.xlsx"), "sheet2");
+        var path = CommentsFixture.Create();
+        using var cleanup = new FilePathCleanup(path);
+        var commentSet = await _excelImporter.RetrieveCommentsAsync(path, "sheet2");
         var comment = commentSet.Comments[0];
 
         Assert.Equal("sheet2", commentSet.SheetName, ignoreCase: true);
@@ -91,7 +112,9 @@ public class CommentsRetrievalAsyncTests
     [Fact]
     public async Task SheetWithoutNotesNorCommentsTestAsync()
     {
-        var commentSet = await _excelImporter.RetrieveCommentsAsync(PathHelper.GetFile("xlsx/TestCommentsAndNotes.xlsx"), "sheet3");
+        var path = CommentsFixture.Create();
+        using var cleanup = new FilePathCleanup(path);
+        var commentSet = await _excelImporter.RetrieveCommentsAsync(path, "sheet3");
         Assert.Equal("sheet3", commentSet.SheetName, ignoreCase: true);
         Assert.Empty(commentSet.Comments);
         Assert.Empty(commentSet.Notes);
@@ -100,7 +123,9 @@ public class CommentsRetrievalAsyncTests
     [Fact]
     public async Task SheetWithResolvedThreadedCommentsTestAsync()
     {
-        var commentSet = await _excelImporter.RetrieveCommentsAsync(PathHelper.GetFile("xlsx/TestCommentsAndNotes.xlsx"), "sheet4");
+        var path = CommentsFixture.Create();
+        using var cleanup = new FilePathCleanup(path);
+        var commentSet = await _excelImporter.RetrieveCommentsAsync(path, "sheet4");
         var comment = commentSet.Comments[0];
 
         Assert.Single(commentSet.Comments);

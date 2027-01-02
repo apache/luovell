@@ -1,0 +1,85 @@
+# Apache Luovell full documentation
+
+> Apache Luovell is a .NET document toolkit for reading and writing spreadsheets, filling Word templates, and generating or converting PDF documents.
+
+Apache Luovell is undergoing incubation at the Apache Software Foundation.
+Incubation status indicates that the project is still establishing ASF
+governance, infrastructure, communications, and release practices. It is not a
+statement about the functionality or maturity of the code.
+
+## Modules
+
+### Excel
+
+The Excel module streams XLSX and CSV rows, maps data to .NET objects, exports
+data, fills templates, and supports document editing and fluent cell mapping.
+
+### Word
+
+The Word module fills DOCX templates with application data. It supports file and
+stream inputs and outputs, repeated data, images, and hyperlinks.
+
+### PDF
+
+The PDF module generates PDF documents and converts supported spreadsheet,
+document, and presentation formats in-process.
+
+## Installation
+
+The unified package is available from NuGet:
+
+```sh
+dotnet add package Apache.Luovell
+```
+
+Module-specific package references remain available for compatibility and
+specialized use cases. Check the project README for the current package matrix
+and examples.
+
+## Quick start
+
+See the [project README](https://github.com/apache/luovell/blob/master/README.md)
+for current Excel, Word, and PDF examples.
+
+Use the current package release metadata and README from the same version of the
+repository when choosing APIs. Historical tags can be used to inspect older
+examples and release notes.
+
+## Development
+
+Clone the repository, restore the solution, and run the relevant tests:
+
+```sh
+dotnet restore Luovell.slnx
+dotnet test Luovell.slnx --no-restore
+```
+
+The test projects target the frameworks configured by the repository. A change
+should be verified across all configured targets.
+
+The generated synchronous methods must not be edited directly. Update their
+asynchronous source methods marked for synchronization and let the build
+generator recreate the synchronous variants.
+
+## Contribution policy
+
+- Search existing issues before opening a new report.
+- Reference an issue in pull requests unless the change is purely editorial.
+- Keep changes focused and avoid unrelated edits.
+- Add or update tests for behavior changes.
+- Update user-facing documentation for public API or workflow changes.
+- Run relevant build and test commands before submitting.
+- Review AI-assisted contributions as carefully as manually written code.
+
+See [CONTRIBUTING.md](https://github.com/apache/luovell/blob/master/CONTRIBUTING.md)
+for the complete workflow.
+
+## Links
+
+- [Source](https://github.com/apache/luovell/tree/master/src)
+- [Tests](https://github.com/apache/luovell/tree/master/tests)
+- [Samples](https://github.com/apache/luovell/tree/master/samples)
+- [Releases](https://github.com/apache/luovell/releases)
+- [Issues](https://github.com/apache/luovell/issues)
+- [Discussions](https://github.com/apache/luovell/discussions)
+- [Apache Incubator](https://incubator.apache.org/)

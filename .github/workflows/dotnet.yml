@@ -1,3 +1,20 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
 name: .NET
 
 on:
@@ -11,9 +28,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: | 
           8.0.x
@@ -32,3 +51,11 @@ jobs:
       run: dotnet test --no-build --verbosity normal
       env:
           VSTEST_CONNECTION_TIMEOUT: 9000
+    - name: Self-test the package check
+      run: pwsh -File eng/verify-packages.ps1 -SelfTest
+    - name: Verify binary and fixture provenance
+      run: pwsh -File eng/verify-binary-provenance.ps1
+    - name: Verify production dependency licenses
+      run: pwsh -File eng/verify-dependency-licenses.ps1
+    - name: Verify package contents
+      run: pwsh -File eng/verify-packages.ps1

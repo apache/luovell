@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Apache.Luovell.Csv</RootNamespace>
+    </PropertyGroup>
+    
+    <PropertyGroup>
+        <Title>MiniExcel.Csv</Title>
+        <PackageId>MiniExcel.Csv</PackageId>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    
+    <ItemGroup>
+      <ProjectReference Include="..\MiniExcel.Core\MiniExcel.Core.csproj" />
+    </ItemGroup>
+
+</Project>

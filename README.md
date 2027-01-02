@@ -1,28 +1,130 @@
-<h1 align="center">MiniExcel</h1>
-<p align="center">
-    <a href="https://trendshift.io/repositories/3859?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-3859"><img src="https://trendshift.io/api/badge/repositories/3859" alt="Trendshift"></a>
-</p>
+﻿<!--
+  Licensed to the Apache Software Foundation (ASF) under one
+  or more contributor license agreements.  See the NOTICE file
+  distributed with this work for additional information
+  regarding copyright ownership.  The ASF licenses this file
+  to you under the Apache License, Version 2.0 (the
+  "License"); you may not use this file except in compliance
+  with the License.  You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+-->
+
+<h1 align="center">Luovell</h1>
+
+> [!IMPORTANT]
+> Apache Luovell is an effort undergoing incubation at The Apache Software Foundation (ASF), sponsored by the Apache Incubator. Incubation is required of all newly accepted projects until a further review indicates that the infrastructure, communications, and decision-making process have stabilized in a manner consistent with other successful ASF projects. While incubation status is not necessarily a reflection of the completeness or stability of the code, it does indicate that the project has yet to be fully endorsed by the ASF.
 
 <p align="center">
-    <a href="https://www.nuget.org/packages/MiniExcel"><img src="https://img.shields.io/nuget/v/MiniExcel.svg" alt="NuGet"></a>&nbsp;
-    <a href="https://www.nuget.org/packages/MiniExcel"><img src="https://img.shields.io/nuget/dt/MiniExcel.svg" alt="Downloads"></a>&nbsp;
-    <a href="https://www.nuget.org/packages/MiniExcel"><img src="https://img.shields.io/badge/.NET-%3E%3D%204.6.2-red.svg" alt=".NET Version"></a>&nbsp;
-    <a href="https://github.com/mini-software/MiniExcel"><img src="https://img.shields.io/github/stars/mini-software/MiniExcel?logo=github" alt="Github Stars"></a>&nbsp;
-    <a href="https://gitee.com/dotnetchina/MiniExcel"><img src="https://gitee.com/dotnetchina/MiniExcel/badge/star.svg" alt="Gitee Stars"></a>&nbsp;
-    <a href="https://deepwiki.com/mini-software/MiniExcel"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+    <a href="https://trendshift.io/repositories/3859?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-3859"><img src="https://trendshift.io/api/badge/repositories/3859" alt="Trendshift"></a>
 </p>
 
 ---
 
 <div align="center">
-    If MiniExcel was useful to you please consider <a href="https://miniexcel.github.io">donating</a>, or simply <a href="https://github.com/mini-software/MiniExcel">starring</a> the project. A small gesture can make a big difference in improving the library!
+    If Luovell was useful to you, please consider <a href="https://github.com/mini-software/luovell">starring</a> the project.
 </div>
 
 ---
 
-MiniExcel is a simple and efficient Excel processing tool for .NET, specifically designed to minimize memory usage.
+Luovell is a .NET library for reading and writing spreadsheets, filling Word templates, and generating PDFs or converting supported Office documents to PDF.
 
-At present, most popular frameworks need to load all the data from an Excel document into memory to facilitate operations, but this may cause memory consumption problems. MiniExcel's approach is different: the data is processed row by row in a streaming manner, reducing the original consumption from potentially hundreds of megabytes to just a few megabytes, effectively preventing out-of-memory(OOM) issues.
+## What you can do
+
+| Module | Capabilities | Get started |
+| --- | --- | --- |
+| **Excel** | Read and write XLSX and CSV files. Stream rows, map rows to .NET objects, and fill Excel templates. | [Guide and examples](#excel-module) |
+| **Word** | Fill DOCX templates with application data to generate Word documents. | [Quick start](#word-module) · [Full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) |
+| **PDF** | Generate PDFs or convert supported Excel, Word, and PowerPoint documents to PDF in your application process. | [Quick start](#pdf-module) · [Full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) |
+
+Install the single unified package for Excel, Word, and PDF:
+
+```shell
+dotnet add package Apache.Luovell
+```
+
+For existing applications only, the former `MiniExcel`, `MiniWord`, and `MiniPdf` package IDs remain as compatibility shells that depend on `Apache.Luovell`. They are not recommended for new projects and may be removed in a future release.
+
+## Word module
+
+Put placeholders such as `{{title}}` in a DOCX template, then pass values with matching keys. The template controls the formatting of the generated document.
+
+```shell
+dotnet add package Apache.Luovell
+```
+
+```csharp
+using System.Collections.Generic;
+using Apache.Luovell;
+
+var lv = new Luovell();
+var values = new Dictionary<string, object> { ["title"] = "Monthly report" };
+lv.SaveAsByTemplate("report.docx", "template.docx", values);
+```
+
+The [full Word module guide](https://github.com/mini-software/MiniWord/blob/main/README.md) covers template tags for images, hyperlinks, and repeating data, as well as file and stream inputs and outputs.
+
+### Size pictures in a Word template
+
+Put `{{logo}}`, `{{photo}}`, `{{signature}}`, and `{{badge}}` in the template. `MiniWordPicture` accepts a file path or an image byte array with its format.
+
+```csharp
+using System.Collections.Generic;
+using System.IO;
+using Apache.Luovell;
+using Apache.Luovell.Common.Enums;
+
+var photo = File.ReadAllBytes("photo.jpg");
+var values = new Dictionary<string, object>
+{
+    ["logo"] = new MiniWordPicture("logo.png"),
+    ["photo"] = new MiniWordPicture(photo, Extension.Jpeg, width: 240),
+    ["signature"] = new MiniWordPicture("signature.png", height: 48),
+    ["badge"] = new MiniWordPicture("badge.png", width: 80, height: 80)
+};
+var lv = new Luovell();
+lv.SaveAsByTemplate("report.docx", "template.docx", values);
+```
+
+MiniWord reads the pixel dimensions of PNG, JPEG, BMP, GIF, and TIFF images and ignores DPI. Omit a dimension or set it to `0` for automatic sizing. When both dimensions are automatic, MiniWord keeps the original size up to a width of 400 pixels and scales wider images proportionally. For example, a 4000 × 3000 photo becomes 400 × 300.
+
+Set one dimension to scale proportionally without the width limit, or set both to use an exact size in pixels.
+
+SVG, EMF, WMF, ICO, PCX, and images with unreadable dimensions default to 400 × 400 pixels. If you specify one dimension, the other defaults to 400 pixels.
+
+Recompile callers that used the previous optional arguments to enable automatic sizing. Previously compiled C# calls pass `400` for each omitted argument.
+
+## PDF module
+
+Convert XLSX, DOCX, and PPTX files to PDF directly from .NET without installing Microsoft Office.
+
+```shell
+dotnet add package Apache.Luovell
+```
+
+```csharp
+using Apache.Luovell;
+
+var lv = new Luovell();
+lv.ConvertToPdf("workbook.xlsx", "workbook.pdf");
+lv.ConvertToPdf("report.docx", "report.pdf");
+lv.ConvertToPdf("slides.pptx", "slides.pdf");
+```
+
+See the [PDF module .NET guide](https://github.com/mini-software/MiniPdf/blob/main/documents/README.nuget.md) for stream conversion, worksheet selection, and page layout options. The [full PDF module guide](https://github.com/mini-software/MiniPdf/blob/main/README.md) also covers the command-line tool.
+
+## Excel module
+
+The Excel module is a simple and efficient Excel processing tool for .NET, specifically designed to minimize memory usage.
+
+At present, most popular frameworks need to load all the data from an Excel document into memory to facilitate operations, but this may cause memory consumption problems. The Excel module processes data row by row, reducing memory use from potentially hundreds of megabytes to just a few megabytes and lowering the risk of out-of-memory (OOM) errors.
 
 ```mermaid
 flowchart LR
@@ -30,7 +132,7 @@ flowchart LR
 
     B1(["Other Excel<br>Frameworks"]) --> B2{{"Memory"}} --> B3{{"Memory"}} --> B4{{"Workbooks &<br>Worksheets"}} --> B5(["All rows at<br>the same time"])
 
-    C1(["MiniExcel"]) --> C2{{"Stream"}} --> C3{{"Stream"}} --> C4{{"POCO or dynamic"}} --> C5(["Deferred execution<br>row by row"])
+    C1(["Excel module"]) --> C2{{"Stream"}} --> C3{{"Stream"}} --> C4{{"POCO or dynamic"}} --> C5(["Deferred execution<br>row by row"])
 
     classDef analysis fill:#D0E8FF,stroke:#1E88E5,color:#0D47A1,font-weight:bold;
     classDef others fill:#FCE4EC,stroke:#EC407A,color:#880E4F,font-weight:bold;
@@ -50,47 +152,55 @@ flowchart LR
 - Simple and intuitive API to read, write, and fill Excel documents
 
 
+## Documentation for AI agents
+
+- [llms.txt](./llms.txt) provides a short index of documentation and source code.
+- [llms-full.txt](./llms-full.txt) bundles the complete usage guide in one file.
+
 ## Usage
 ### Installation
 
-You can download the full package from [NuGet](https://www.nuget.org/packages/MiniExcel):
+Install the unified package from [NuGet](https://www.nuget.org/packages/Apache.Luovell):
 
 ```bash
-dotnet add package MiniExcel
+dotnet add package Apache.Luovell
 ```
 
-This package will contain the assemblies with both Excel and Csv functionalities,
-along with the `MiniExcelConverter` utility class and the original `v1.x` methods' signatures.
-If you don't care for those you can also install the OpenXml and Csv packages separately:
+All Excel, CSV, OpenXml, and fluent-mapping assemblies are provided by `Apache.Luovell`. The former `MiniExcel`, `MiniWord`, and `MiniPdf` package IDs are compatibility shells only and should not be used for new projects.
 
-```bash
-dotnet add package MiniExcel.OpenXml
+Add the namespaces required by the module you use:
+
+```csharp
+using Apache.Luovell;
+using Apache.Luovell.Csv;
+using Apache.Luovell.Core.Attributes;
+using Apache.Luovell.OpenXml;
+using Apache.Luovell.OpenXml.FluentMapping;
 ```
 
-```bash
-dotnet add package MiniExcel.Csv
+Only import the namespaces needed by your application. The `Luovell` instance entry point provides Excel, Word, and PDF operations from `Apache.Luovell`.
+
+Create one instance and reuse it for Excel, Word, and PDF operations:
+
+```csharp
+using Apache.Luovell;
+
+var lv = new Luovell();
 ```
 
 ### Quickstart
 
 #### Importing
 
-Firstly, you have to get an importer. The available ones are the `OpenXmlImporter` and the `CsvImporter`:
-```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-
-// or
-
-var importer = MiniExcelV2.Importers.GetCsvImporter();
-```
+Call the instance methods on `lv`. Luovell infers OpenXml or CSV input from the path:
 
 You can then use it to query Excel or csv documents as dynamic objects, or map them directly to a suitable strong type:
 ```csharp
-var query = importer.Query(excelPath);
+var query = lv.Query(excelPath);
 
 // or 
 
-var query = importer.Query<YourStrongType>(csvPath);
+var query = lv.Query<YourStrongType>(csvPath);
 ```
 
 Finally, you can materialize the results or enumerate them and perform some custom logic:
@@ -105,9 +215,9 @@ foreach (var row in query)
 }
 ```
 
-MiniExcel also fully supports `IAsyncEnumerable`, allowing you to perform all sorts of asynchronous operations:
+The Excel module also supports `IAsyncEnumerable` for asynchronous enumeration:
 ```csharp
-var query = importer.QueryAsync(inputPath);
+var query = lv.QueryAsync(inputPath);
 await foreach (var row in query)
 {
     // your asynchronous logic here 
@@ -116,23 +226,14 @@ await foreach (var row in query)
 
 #### Exporting
 
-Similarly to what was described before, the first thing you need to do is getting an exporter:
-```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-
-// or
-
-var exporter = MiniExcelV2.Exporters.GetCsvExporter();
-```
-
-You can then use it to create an Excel or csv document from a `IEnumerable` whose generic type can be some strong type, anonymous type or even a `IDictionary<string, object>`:
+Use `lv.SaveAs` to create an Excel or CSV document from an `IEnumerable` whose generic type can be a strong type, anonymous type, or `IDictionary<string, object>`:
 ```csharp
 var values = new[] // can also be a strong type 
 {
     new { Column1 = "MiniExcel", Column2 = 1 },
     new { Column1 = "Github", Column2 = 2 }
 };
-exporter.Export(outputPath, values);
+lv.SaveAs(outputPath, values);
 
 // or
 
@@ -141,21 +242,18 @@ List<Dictionary<string, object>> values =
     new() { { "Column1", "MiniExcel" }, { "Column2", 1 } },
     new() { { "Column1", "Github" }, { "Column2", 2 } }
 ];
-exporter.Export(outputPath, values);
+lv.SaveAs(outputPath, values);
 ```
 
-The exporters also fully support asynchronous operations: 
+The instance API also fully supports asynchronous operations:
 ```csharp
-await exporter.ExportAsync(outputPath, values);
+await lv.SaveAsAsync(outputPath, values);
 ```
 
 
 ### Release Notes
 
-If you're migrating from a `1.x` version, please check the [upgrade notes](V2-Upgrade-Notes.md).
-You can still consult the old readme for version `1.x` [here](README_V1.md).
-
-You can check the full release notes [here](docs).
+You can check the full release notes on the [GitHub releases page](https://github.com/apache/luovell/releases).
 
 ### TODO
 
@@ -172,7 +270,7 @@ To run all the benchmarks use:
 ```bash
 git clone --recurse-submodules https://github.com/mini-software/MiniExcel.Benchmarks.git
 cd MiniExcel.Benchmarks
-dotnet run --project .\benchmarks\MiniExcel.Benchmarks -c Release -f net10.0 -- --filter "*" --join
+dotnet run --project ./benchmarks/MiniExcel.Benchmarks -c Release -f net10.0 -- --filter "*" --join
 ```
 
 You can find recorded benchmark results [here](https://github.com/mini-software/MiniExcel.Benchmarks/tree/main/benchmarks/results).
@@ -208,16 +306,15 @@ public class UserAccount
     public decimal Points { get; set; }
 }
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.Query<UserAccount>(path);
+var rows = lv.Query<UserAccount>(path);
 
 // or 
 
 using var stream = File.OpenRead(path);
-var rows = importer.Query<UserAccount>(stream);
+var rows = lv.Query<UserAccount>(stream);
 ```
 
-Only public properties get mapped by default, but public fields can also be mapped if decorated with `MiniExcelColumnAttribute` or any of the other MiniExcel attributes:   
+Only public properties get mapped by default, but public fields can also be mapped if decorated with `MiniExcelColumnAttribute` or another attribute from the Excel module:
 ```csharp
 public class UserAccount
 {
@@ -237,8 +334,7 @@ public class UserAccount
     public decimal Points { get; set; }
 }
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.Query<UserAccount>(path);
+var rows = lv.Query<UserAccount>(path);
 ```
 
 #### 2. Execute a query and map it to a list of dynamic objects
@@ -250,8 +346,7 @@ By default no header will be used and the dynamic keys will be `.A`, `.B`, `.C`,
 | Github    | 2 |
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.Query(path).ToList();
+var rows = lv.Query(path).ToList();
 
 // rows[0].A = "MiniExcel"
 // rows[0].B = 1
@@ -268,8 +363,7 @@ You can also specify that a header must be used, in which case the dynamic keys 
 
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.Query(path, hasHeaderRow: true).ToList();
+var rows = lv.Query(path, hasHeaderRow: true).ToList();
 
 // rows[0].Name = "MiniExcel"
 // rows[0].Value = 1
@@ -282,34 +376,30 @@ var rows = importer.Query(path, hasHeaderRow: true).ToList();
 e.g: Query the tenth row by skipping the first 9 and taking the first
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var tenthRow = importer.Query(path).Skip(9).First();
+var tenthRow = lv.Query(path).Skip(9).First();
 ```
 
 #### 4. Specify the Excel sheet to query from
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
-excelImporter.Query(path, sheetName: "SheetName");
+lv.Query(path, sheetName: "SheetName");
 ```
 
 #### 5. Get the sheets' names from an Excel workbook
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
-var sheetNames = excelImporter.GetSheetNames(path);
+var sheetNames = lv.GetSheetNames(path);
 ```
 
 #### 6. Get the columns' names from an Excel worksheet
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
 
 // when the first row is treated as a header
-var headerColumnNames = excelImporter.GetColumnNames(path, hasHeaderRow: true); // result: [ColumnName1, ColumnName2, ...]
+var headerColumnNames = lv.GetColumns(path, hasHeaderRow: true); // result: [ColumnName1, ColumnName2, ...]
 
 // when the first row is not treated as a header
-var noHeaderColumnNames = excelImporter.GetColumnNames(path, hasHeaderRow: false); // result: ["A","B",...]
+var noHeaderColumnNames = lv.GetColumns(path, hasHeaderRow: false); // result: ["A","B",...]
 
 ```
 #### 7. Retrieve Comments from an Excel worksheet
@@ -317,8 +407,7 @@ var noHeaderColumnNames = excelImporter.GetColumnNames(path, hasHeaderRow: false
 You can extract threaded comments and their replies from a worksheet using the `RetrieveComments` method:
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter(); 
-var comments = excelImporter.RetrieveComments(path, sheetName: "Sheet1").Comments;
+var comments = lv.RetrieveComments(path, sheetName: "Sheet1").Comments;
 
 foreach (var comment in comments) 
 {
@@ -334,7 +423,7 @@ foreach (var comment in comments)
 
 You can similarly retrieve notes as well:
 ```csharp
-var notes = excelImporter.RetrieveComments(path, sheetName: "Sheet1").Notes;
+var notes = lv.RetrieveComments(path, sheetName: "Sheet1").Notes;
 foreach (var note in notes) 
 {
     Console.WriteLine($"Cell: {note.CellAddress}");
@@ -348,13 +437,12 @@ Under the hood the dynamic objects returned in a query are implemented using `Ex
 making it possible to cast them to `IDictionary<string,object>`:
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
 
-var rows = excelImporter.Query(path).Cast<IDictionary<string,object>>();
+var rows = lv.Query(path).Cast<IDictionary<string,object>>();
 
 // or
 
-foreach(IDictionary<string,object> row in excelImporter.Query(path))
+foreach(IDictionary<string,object> row in lv.Query(path))
 {
     // your logic here
 }
@@ -362,18 +450,16 @@ foreach(IDictionary<string,object> row in excelImporter.Query(path))
 
 #### 9. Query Excel worksheet as a DataTable
 
-This is not recommended, as `DataTable` will forcibly load all data into memory, effectively losing the advantages MiniExcel offers.
+This is not recommended for large datasets: `DataTable` loads all data into memory, negating the Excel module's streaming benefits.
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
-var table = excelImporter.QueryAsDataTable(path);
+var table = lv.QueryAsDataTable(path);
 ```
 
 #### 10. Specify what cell to start reading data from
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
-excelImporter.Query(path, startCell: "B3");
+lv.Query(path, startCell: "B3");
 ```
 ![image](https://user-images.githubusercontent.com/12729184/117260316-8593c400-ae81-11eb-9877-c087b7ac2b01.png)
 
@@ -387,8 +473,7 @@ var config = new OpenXmlConfiguration
     FillMergedCells = true
 };
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.Query(path, configuration: config);
+var rows = lv.Query(path, configuration: config);
 ```
 
 ![image](https://user-images.githubusercontent.com/12729184/117973630-3527d500-b35f-11eb-95c3-bde255f8114e.png)
@@ -402,7 +487,7 @@ Filling of cells with variable width and height is also supported
 
 #### 12. Big files and disk-based cache
 
-If the SharedStrings file size exceeds 5 MB, MiniExcel will default to use a local disk cache.
+If the SharedStrings file size exceeds 5 MB, the Excel module uses a local disk cache by default.
 E.g: on the file [10x100000.xlsx](https://github.com/MiniExcel/MiniExcel/files/8403819/NotDuplicateSharedStrings_10x100000.xlsx) (one million rows of data), when disabling the disk cache the maximum memory usage is 195 MB, but with disk cache enabled only 65 MB of memory are used. 
 > Note: this optimization is not without cost. In the above example it increased reading times from 7 seconds to 27 seconds roughly.
 
@@ -414,8 +499,7 @@ var config = new OpenXmlConfiguration
     EnableSharedStringCache = false
 };
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-importer.Query(path, configuration: config);
+lv.Query(path, configuration: config);
 ```
 
 You can use also change the disk caching triggering file size beyond the default 5 MB:
@@ -427,8 +511,7 @@ var config = new OpenXmlConfiguration
     SharedStringCacheSize = 10 * 1024 * 1024 
 };
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-importer.Query(path, configuration: config);
+lv.Query(path, configuration: config);
 ```
 
 #### 13. Read cell formulas, font colors and number formats
@@ -436,9 +519,8 @@ importer.Query(path, configuration: config);
 `Query` returns only the cached values. To find out which cells hold formulas, or how they are formatted, use `QueryCellsWithMetadata`, which yields every stored cell of a worksheet:
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
 
-foreach (var cell in importer.QueryCellsWithMetadata(path, sheetName: "Sheet1"))
+foreach (var cell in lv.QueryCellsWithMetadata(path, sheetName: "Sheet1"))
 {
     Console.WriteLine($"{cell.Reference}: {cell.Value}");
 
@@ -470,8 +552,7 @@ var config = new OpenXmlConfiguration
     MaxSynthesizedCells = 10_000_000 // or null to disable the limit
 };
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.QueryRange(path, startColumnIndex: 1, endColumnIndex: 1000, configuration: config);
+var rows = lv.QueryRange(path, startColumnIndex: 1, endColumnIndex: 1000, configuration: config);
 ```
 
 The limit does not apply when `IgnoreEmptyRows` is enabled, since empty rows are then skipped.
@@ -479,20 +560,19 @@ The limit does not apply when `IgnoreEmptyRows` is enabled, since empty rows are
 
 ### Create/Export Excel  <a name="docs-export" />
 
-There are various ways to export data to an Excel document using MiniExcel.
+The Excel module can export data to an Excel document in several ways.
 
 #### 1. From anonymous or strongly typed collections
 
 When using an anonymous type:
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 var values = new[] 
 {
     new { Column1 = "MiniExcel", Column2 = 1 },
     new { Column1 = "Github", Column2 = 2}
 };
-exporter.Export(path, values);
+lv.SaveAs(path, values);
 ```
 
 When using a strong type it must be non-abstract with a public parameterless constructor:
@@ -504,25 +584,23 @@ class ExportTest
     public int Column2 { get; set; }
 }
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 ExportTest[] values =
 [
     new() { Column1 = "MiniExcel", Column2 = 1 },
     new() { Column1 = "Github", Column2 = 2}
 ];
-exporter.Export(path, values);
+lv.SaveAs(path, values);
 ```
 
 #### 2. From a IEnumerable<IDictionary<string, object>>
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 List<Dictionary<string, object>> values =
 [
     new() { { "Column1", "MiniExcel" }, { "Column2", 1 } },
     new() { { "Column1", "Github" }, { "Column2", 2 } }
 ];
-exporter.Export(path, values);
+lv.SaveAs(path, values);
 ```
 
 Result:
@@ -534,7 +612,7 @@ Result:
 
 
 #### 3. IDataReader
-MiniExcel supports exporting data directly from a `IDataReader` without the need to load the data into memory first.
+The Excel module can export data directly from an `IDataReader` without loading it all into memory first.
 
 E.g. using the data reader returned by Dapper's `ExecuteReader` extension method:
 
@@ -543,9 +621,10 @@ using var connection = YourDbConnection();
 connection.Open();
 var reader = connection.ExecuteReader("SELECT 'MiniExcel' AS Column1, 1 as Column2 UNION ALL SELECT 'Github', 2");
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export("Demo.xlsx", reader);
+lv.SaveAs("Demo.xlsx", reader);
 ```
+
+By default, the export includes all reader columns. Set `UseOnlyDynamicColumns = true` to export only columns whose names match a key in `DynamicColumns`. Matching is case-insensitive.
 
 #### 4. Datatable
 
@@ -562,8 +641,7 @@ table.Columns.Add("Column2", typeof(decimal));
 table.Rows.Add("MiniExcel", 1);
 table.Rows.Add("Github", 2);
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export("test.xlsx", table);
+lv.SaveAs("test.xlsx", table);
 ```
 
 ####  5. Dapper Query
@@ -581,8 +659,7 @@ var cmd = new CommandDefinition(
 // Note: QueryAsync will throw a closed connection exception
 var rows = connection.Query(cmd);
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export("dapper_test.xlsx", rows);
+lv.SaveAs("dapper_test.xlsx", rows);
 ```
 > **WARNING**: If you simply use `var rows = connection.Query(sql)` all data will be loaded into memory instead!
 
@@ -611,8 +688,7 @@ var sheets = new Dictionary<string, object>
     ["department"] = department
 };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export(path, sheets);
+lv.SaveAs(path, sheets);
 ```
 
 ```csharp
@@ -621,22 +697,20 @@ var sheets = new DataSet();
 sheets.Tables.Add(UsersDataTable);
 sheets.Tables.Add(DepartmentDataTable);
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export(path, sheets);
+lv.SaveAs(path, sheets);
 ```
 
 ![image](https://user-images.githubusercontent.com/12729184/118130875-6e7c4580-b430-11eb-9b82-22f02716bd63.png)
 
 #### 7. Inserting sheets
 
-MiniExcel supports the functionality of inserting a new sheet into an existing Excel workbook:
+The Excel module can insert a new sheet into an existing workbook:
 
 ```csharp
 var config = new OpenXmlConfiguration { FastMode = true };    
 var value = new[] { new { ID = 3, Name = "Mike", InDate = new DateTime(2021, 04, 23) } };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.InsertSheet(path, value, sheetName: "Sheet2", configuration: config);
+lv.Insert(path, value, sheetName: "Sheet2", configuration: config);
 ```
 > **Note**: In order to insert worksheets FastMode must be enabled!
 
@@ -646,10 +720,9 @@ exporter.InsertSheet(path, value, sheetName: "Sheet2", configuration: config);
 You can export data directly to a `MemoryStream`, `FileStream`, and generally any stream that supports seeking:
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 
 using var stream = new MemoryStream();
-exporter.Export(stream, values);
+lv.SaveAs(stream, values);
 ```
 
 #### 9. TableStyles Options
@@ -661,14 +734,13 @@ Default style
 Without style configuration
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 
 var config = new OpenXmlConfiguration
 {
      TableStyles = TableStyles.None
 };
 
-exporter.Export(path, value, configuration: config);
+lv.SaveAs(path, value, configuration: config);
 ```
 
 ![image](https://user-images.githubusercontent.com/12729184/118784917-f3e57700-b8c2-11eb-8718-8d955b1bc197.png)
@@ -680,24 +752,22 @@ By default, autofilter is enabled on the headers of exported Excel documents.
 You can disable this by setting the `AutoFilter` property of the configuration to `false`:
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 var config = new OpenXmlConfiguration { AutoFilter = false };
-exporter.Export(path, value, configuration: config);
+lv.SaveAs(path, value, configuration: config);
 ```
 
 #### 11. Creating images
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 var value = new[] 
 {
-    new { Name = "github", Image = File.ReadAllBytes("images/github_logo.png") },
-    new { Name = "google", Image = File.ReadAllBytes("images/google_logo.png") },
-    new { Name = "microsoft", Image = File.ReadAllBytes("images/microsoft_logo.png") },
-    new { Name = "reddit", Image = File.ReadAllBytes("images/reddit_logo.png") },
+    new { Name = "github", Image = File.ReadAllBytes("images/test-image-red.png") },
+    new { Name = "google", Image = File.ReadAllBytes("images/test-image-blue.png") },
+    new { Name = "microsoft", Image = File.ReadAllBytes("images/test-image-green.png") },
+    new { Name = "reddit", Image = File.ReadAllBytes("images/test-image-gold.png") },
     new { Name = "statck_overflow", Image = File.ReadAllBytes("images/statck_overflow_logo.png") }
 };
-exporter.Export(path, value);
+lv.SaveAs(path, value);
 ```
 
 ![image](https://user-images.githubusercontent.com/12729184/150462383-ad9931b3-ed8d-4221-a1d6-66f799743433.png)
@@ -723,8 +793,7 @@ Dictionary<string, object?>[] value =
     }
 ];
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export("test.xlsx", value);
+lv.SaveAs("test.xlsx", value);
 ```
 
 ![image](https://user-images.githubusercontent.com/31481586/241419455-3c0aec8a-4e5f-4d83-b7ec-6572124c165d.png)
@@ -737,8 +806,7 @@ var config = new OpenXmlConfiguration
     EnableWriteNullValueCell = false // Default value is true
 };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export("test.xlsx", value, configuration: config);
+lv.SaveAs("test.xlsx", value, configuration: config);
 ```
 
 ![image](https://user-images.githubusercontent.com/31481586/241419441-c4f27e8f-3f87-46db-a10f-08665864c874.png)
@@ -751,29 +819,126 @@ var config = new OpenXmlConfiguration
     WriteEmptyStringAsNull = true // Default value is false
 };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export("test.xlsx", value, configuration: config);
+lv.SaveAs("test.xlsx", value, configuration: config);
 ```
 
 Both properties work with `null` and `DBNull` values.
 
 #### 13. Freeze Panes
 
-MiniExcel allows you to freeze both rows and columns in place:
+The Excel module can freeze both rows and columns in place:
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 var config = new OpenXmlConfiguration
 {
     FreezeRowCount = 1,     // default is 1
     FreezeColumnCount = 2   // default is 0
 };
 
-exporter.Export("Book1.xlsx", dt, configuration: config);
+lv.SaveAs("Book1.xlsx", dt, configuration: config);
 ```
 
 ![image](docs/images/freeze-pane-1.png)
 
+#### 14. Compression level
+
+The parts of an exported file (worksheets, styles, shared strings, pictures and so on) are compressed with `CompressionLevel.Fastest` by default. It favors speed over size: of the levels that compress, it is the quickest to write and gives the biggest file. If the size of the file matters more to you than the time it takes to write it, for example for large exports, set `CompressionLevel`:
+
+```csharp
+using System.IO.Compression;
+
+var config = new OpenXmlConfiguration
+{
+    CompressionLevel = CompressionLevel.Optimal   // default is CompressionLevel.Fastest
+};
+
+lv.SaveAs("Book1.xlsx", values, configuration: config);
+```
+
+> **Note**: `InsertSheet` and `CopyAndAddSheet` use the level too. `InsertSheet` compresses the parts it writes or replaces with it (among them `[Content_Types].xml`) and leaves the other parts of the file as they are. As in "Inserting sheets" above, a configuration passed to `InsertSheet` must also set `FastMode = true`.
+
+#### 15. Per-cell formulas and formatting
+
+Wrapping a value in `OpenXmlCellValue` sets a formula, number format or style for that one cell, overriding the column's settings:
+
+```csharp
+var rows = new[]
+{
+    new Dictionary<string, object?>
+    {
+        ["Input"] = 3,
+        ["Share"] = new OpenXmlCellValue(0.25) { NumberFormat = "0.0%", Style = { FontColor = Color.Red } },
+        ["Double"] = new OpenXmlCellValue(6) { Formula = "A2*2" }
+    }
+};
+
+lv.SaveAs("Book1.xlsx", rows);
+```
+
+The value given with a formula is written as its cached result, which Excel shows until it recalculates. Pass `null` to leave the result for Excel to calculate.
+A cell with only a style keeps the number format it would otherwise have had.
+
+#### 16. Drop-down lists for enum and bool columns
+
+Set `DropDown = true` on the `MiniExcelColumn` attribute of an enum or bool property (nullable ones included) and Excel offers the allowed values as a drop-down list in the data cells of that column:
+
+```csharp
+public enum Status { Fail, Pass, Good, Excellent }
+
+public class Dto
+{
+    public string Name { get; set; }
+
+    [MiniExcelColumn(DropDown = true)]
+    public Status Result { get; set; }
+
+    [MiniExcelColumn(DropDown = true)]
+    public bool Active { get; set; }
+}
+
+lv.SaveAs("Book1.xlsx", rows);
+```
+
+The drop-down covers the exported data rows, so rows added to the sheet later do not get one. The setting is ignored, without an error, on a column of any other type and on the columns of dictionary, `DataTable` and `IDataReader` sources, whose type is not known. A `DynamicExcelColumn` replaces the `MiniExcelColumn` attribute of its property as a whole, so set `DropDown = true` on it as well to keep the drop-down. The export throws an `InvalidMappingException` when the column cannot be offered as a single-choice list:
+
+- the enum is a `[Flags]` enum, whose combinations (e.g. `Read, Write`) are not items of the list
+- the column has a `CustomFormatter`, because the cells would hold the formatted values and not the items of the list
+- an enum member has an empty or blank `Description`, which would be an empty item of the list
+- an enum member has a `Description` that starts or ends with whitespace, because Excel does not keep it reliably in an item of the list and would flag the exported cell as invalid
+- two enum members with different values have the same text (their `Description`, or their name when they have none), because a picked item reads back as the first of them. Members that share a value (aliases) are not a conflict: each of their names stays on the list, and aliases with the same text are listed once.
+- an item contains a comma, which separates the items of an Excel list
+- the list is longer than the 255 characters Excel documents for it (shorten the `Description` texts or remove `DropDown`)
+
+#### 17. Chart sheets
+
+A chart sheet holds only a chart. Add an `OpenXmlChartSheet` to the sheets of a workbook, next to the sheets its series read from:
+
+```csharp
+var chart = new OpenXmlChart { Title = "Speed", LegendPosition = OpenXmlChartLegendPosition.Bottom };
+chart.XAxis.Title = "Distance (m)";
+chart.YAxis.Title = "Speed (m/s)";
+chart.Plots.Add(new OpenXmlChartPlot(OpenXmlChartType.ScatterLines)
+{
+    Series =
+    {
+        new OpenXmlChartSeries(OpenXmlChartData.FromRange("Readings", "B2:B500"), OpenXmlChartData.FromRange("Readings", "A2:A500"))
+        {
+            Name = "Speed",
+            Color = Color.Black
+        }
+    }
+});
+
+var sheets = new Dictionary<string, object>
+{
+    ["Readings"] = readings,
+    ["Speed Graph"] = new OpenXmlChartSheet(chart)
+};
+
+lv.SaveAs("speed.xlsx", sheets);
+```
+
+Series read from a cell range or from literal values (`OpenXmlChartData.FromValues`). A chart can combine several plots, such as stacked columns on the secondary axes behind a line on the primary ones, and each axis can set its title, bounds, number format, label rotation, tick marks and gridlines. Colors with an alpha channel are drawn transparent, and `ShowInLegend = false` leaves a series out of the legend.
 
 ### Fill Data To Excel Template <a name="docs-template" />
 
@@ -788,7 +953,6 @@ Template:
 
 Code:
 ```csharp
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 
 // 1. By POCO
 var value = new
@@ -798,7 +962,7 @@ var value = new
     VIP = true,
     Points = 123
 };
-templater.FillTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 
 
 // 2. By Dictionary
@@ -809,7 +973,7 @@ var value = new Dictionary<string, object>()
     ["VIP"] = true,
     ["Points"] = 123
 };
-templater.FillTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -827,7 +991,6 @@ Template:
 Code:
 ```csharp
 //1. By POCO
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 var value = new
 {
     employees = new[] 
@@ -840,10 +1003,9 @@ var value = new
         new { name = "Loan", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 
 //2. By Dictionary
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 var value = new Dictionary<string, object>()
 {
     ["employees"] = new[] 
@@ -856,7 +1018,7 @@ var value = new Dictionary<string, object>()
         new { name = "Loan", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -875,7 +1037,6 @@ Code:
 
 ```csharp
 // 1. By POCO
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 var value = new
 {
     title = "FooCompany",
@@ -892,10 +1053,9 @@ var value = new
         new { name = "Keaton", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 
 // 2. By Dictionary
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 var value = new Dictionary<string, object>()
 {
     ["title"] = "FooCompany",
@@ -912,7 +1072,7 @@ var value = new Dictionary<string, object>()
         new { name = "Keaton", department = "IT" }
     }
 };
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -966,8 +1126,7 @@ var value = new
     }
 };
 
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -998,8 +1157,7 @@ var value = new
     TotalStar = projects.Sum(s => s.Star)
 };
 
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 Result:
@@ -1023,8 +1181,7 @@ var value = new Dictionary<string, object>()
     }
 };
 
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 - Without `@group` tag
 
@@ -1091,21 +1248,20 @@ This functionality merges cells vertically between the tags `@merge` and `@endme
 You can use `@mergelimit` to limit boundaries of merging cells vertically.
 
 ```csharp
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.MergeSameCells(mergedFilePath, templatePath);
+lv.MergeSameCells(mergedFilePath, templatePath);
 ```
 
 File content before and after merge without merge limit:
 
-<img width="318" alt="Screenshot 2023-08-07 at 11 59 24" src="https://github.com/mini-software/MiniExcel/assets/38832863/49cc96b9-6c35-4bf3-8d43-a9752a15b22e">
+<img width="318" alt="Screenshot 2023-08-07 at 11 59 24" src="https://github.com/user-attachments/assets/49cc96b9-6c35-4bf3-8d43-a9752a15b22e">
 
-<img width="318" alt="Screenshot 2023-08-07 at 11 59 57" src="https://github.com/mini-software/MiniExcel/assets/38832863/3fbd529b-3ae6-4bbe-b4d8-2793a5a58010">
+<img width="318" alt="Screenshot 2023-08-07 at 11 59 57" src="https://github.com/user-attachments/assets/3fbd529b-3ae6-4bbe-b4d8-2793a5a58010">
 
 File content before and after merge with merge limit:
 
-<img width="346" alt="Screenshot 2023-08-08 at 18 21 00" src="https://github.com/mini-software/MiniExcel/assets/38832863/04049d28-84d5-4c2a-bcff-5847547df5e1">
+<img width="346" alt="Screenshot 2023-08-08 at 18 21 00" src="https://github.com/user-attachments/assets/04049d28-84d5-4c2a-bcff-5847547df5e1">
 
-<img width="346" alt="Screenshot 2023-08-08 at 18 21 40" src="https://github.com/mini-software/MiniExcel/assets/38832863/f5cf8957-b0b0-4831-b8fc-8556299235c2">
+<img width="346" alt="Screenshot 2023-08-08 at 18 21 40" src="https://github.com/user-attachments/assets/f5cf8957-b0b0-4831-b8fc-8556299235c2">
 
 
 #### 9. DataTable as parameter
@@ -1125,8 +1281,7 @@ var value = new Dictionary<string, object>()
     ["managers"] = managers,
 };
 
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 #### 10. Formulas
@@ -1158,8 +1313,7 @@ var config = new OpenXmlConfiguration
     IgnoreTemplateParameterMissing = false,
 };
 
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.ApplyTemplate(path, templatePath, value, config);
+lv.SaveAsByTemplate(path, templatePath, value, configuration: config);
 ```
 
 ![image](https://user-images.githubusercontent.com/12729184/157464332-e316f829-54aa-4c84-a5aa-9aef337b668d.png)
@@ -1198,7 +1352,7 @@ var funds = new
     })
 };
 
-templater.ApplyTemplate(path, templatePath, funds)
+lv.SaveAsByTemplate(path, templatePath, funds);
 ```
 If the fund entity contains a `SheetName` property, the generated sheet will be named after the value of `SheetName`.
 If no `SheetName` property exists, they will be named sequentially (e.g. fund1, fund2, fund3, etc).
@@ -1213,9 +1367,9 @@ Result:
 #### 13. Images
 
 When a template placeholder resolves to a `byte[]` whose bytes are a recognised image,
-MiniExcel inserts it as a picture anchored to that cell instead of writing the value as text. The
+the Excel module inserts it as a picture anchored to that cell instead of writing the value as text. The
 formats detected from the bytes are PNG, JPEG, GIF, BMP and TIFF. This mirrors the behaviour of
-`SaveAs`, so the datasource does not need any MiniExcel-specific type:
+`SaveAs`, so the data source does not need any types specific to the Excel module:
 
 ```csharp
 public class Company
@@ -1226,11 +1380,10 @@ public class Company
 ```
 
 ```csharp
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 var value = new { Company = new { Name = "MiniExcel", Logo = File.ReadAllBytes("logo.png") } };
 
 // Template cell: {{Company.Logo}}
-templater.FillTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 The same applies to nested paths (`{{Customer.Profile.Avatar}}`) and to collection placeholders,
@@ -1238,7 +1391,6 @@ where each generated row gets its own image:
 
 ```csharp
 // Template cells: {{Products.Name}} and {{Products.Image}}
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
 var value = new
 {
     Products = new[]
@@ -1247,7 +1399,7 @@ var value = new
         new { Name = "B", Image = File.ReadAllBytes("b.png") }
     }
 };
-templater.FillTemplate(path, templatePath, value);
+lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 A `byte[]` that is not a recognised image keeps the previous behaviour, so existing templates are
@@ -1256,7 +1408,7 @@ unaffected. To disable image embedding and keep `byte[]` values as regular value
 
 ```csharp
 var config = new OpenXmlConfiguration { EnableConvertByteArray = false };
-templater.FillTemplate(path, templatePath, value, configuration: config);
+lv.SaveAsByTemplate(path, templatePath, value, configuration: config);
 ```
 
 Images are scaled to the height of the row they are anchored to, preserving their aspect ratio, so
@@ -1271,8 +1423,7 @@ explicit height keep a default anchor size of 64x20 pixels.
 Cell style updates are queued and applied in worksheet and cell order when `Save` is called. If the same cell is updated more than once, the last update wins.
 
 ```csharp
-var editor = MiniExcelV2.Editors.GetOpenXmlEditor();
-editor.StartEditingPipeline(path)
+lv.StartEditingPipeline(path)
     .UpdateCellStyle("A1", style => style.FontColor = Color.Red)
     .UpdateCellStyle("X100", style => style.FontColor = Color.Blue)
     .SaveChanges();
@@ -1307,8 +1458,7 @@ public class ExcelAttributeDemo
     public string Test7 { get; set; }
 }
 
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var rows = importer.Query<ExcelAttributeDemo>(path).ToList();
+var rows = lv.Query<ExcelAttributeDemo>(path).ToList();
 
 // rows[0].Test1 = "Column1"
 // rows[0].Test2 = "Column2"
@@ -1337,8 +1487,7 @@ Dto[] value =
     new() { Name = "Henry", InDate = new DateTime(2020, 04, 05) }
 ];
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export(path, value);
+lv.SaveAs(path, value);
 ```
 
 Result:
@@ -1452,8 +1601,7 @@ var config = new OpenXmlConfiguration
 
 var value = new[] { new { id = 1, name = "Jack", createdate = new DateTime(2022, 04, 12), point = 123.456 } };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export(path, value, configuration: config);
+lv.SaveAs(path, value, configuration: config);
 ```
 
 #### 10. MiniExcelSheetAttribute
@@ -1500,14 +1648,13 @@ var sheets = new Dictionary<string, object>
     ["departmentSheet"] = department
 };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export(path, sheets, configuration: configuration);
+lv.SaveAs(path, sheets, configuration: configuration);
 ```
 
 
 ### Fluent Cell Mapping <a name="docs-mapping" />
 
-Since v2.0.0, MiniExcel supports an experimental fluent API for precise cell-by-cell mapping, giving you complete control over Excel layout without relying on conventions or attributes. You can try it out by downloading the `MiniExcel.OpenXml.FluentMapping` package and following these instructions.
+The Excel module includes an experimental fluent API for precise cell-by-cell mapping, giving you complete control over Excel layout without relying on conventions or attributes. Install `Apache.Luovell`; the fluent mapping implementation is included in that package.
 
 >⚠️ **Important:** Compile mappings only once during application startup!
 
@@ -1530,8 +1677,7 @@ registry.Configure<Person>(cfg =>
     cfg.ToWorksheet("Employees");
 });
 
-var exporter = MiniExcelV2.Exporters.GetMappingExporter(registry);
-await exporter.ExportAsync(stream, people);
+await lv.SaveAsAsync(stream, people, registry);
 ```
 
 #### 2. Reading with Fluent Mappings
@@ -1547,8 +1693,7 @@ registry.Configure<Person>(cfg =>
 });
 
 // Read data using the mapping
-var importer = MiniExcelV2.Importers.GetMappingImporter(registry);
-var people = importer.Query<Person>(stream).ToList();
+var people = lv.Query<Person>(stream, registry).ToList();
 ```
 
 #### 3. Collection Mapping
@@ -1580,19 +1725,19 @@ registry.Configure<Employee>(cfg =>
 
 #### 4. Formulas and Formatting
 
+The mapping exporter reads property values. It ignores `WithFormula`, so mapping `Price` to D1 with `WithFormula("=B1*C1")` writes the price. To export the total, add a computed property such as `public decimal Total => Price * Stock;` to `Product` and map it to D1. The total is a snapshot and will not recalculate when you edit B1 or C1 in Excel.
+
 ```csharp
 registry.Configure<Product>(cfg =>
 {
     cfg.Property(p => p.Price).ToCell("B1");
     cfg.Property(p => p.Stock).ToCell("C1");
-
-    // Add a formula for calculated values
-    cfg.Property(p => p.Price).ToCell("D1").WithFormula("=B1*C1");
-
-    // Apply custom number formatting
+    cfg.Property(p => p.Total).ToCell("D1");
     cfg.Property(p => p.Price).ToCell("E1").WithFormat("$#,##0.00");
 });
 ```
+
+`WithFormat` converts the price to text in E1. Use the numeric value in B1 for calculations. To keep E1 numeric too, omit `WithFormat` and apply a number format in Excel.
 
 #### 5. Template Support
 
@@ -1615,8 +1760,7 @@ var data = new TestEntity
     Points = 123
 };
 
-var termplater = MiniExcelV2.Templaters.GetMappingTemplater(registry);
-await termplater.ApplyTemplateAsync(outputPath, templatePath, new[] { data });
+await lv.SaveAsByTemplateAsync(outputPath, templatePath, new[] { data }, registry);
 ```
 
 #### 6. Advanced: Nested Collections with Item Mapping
@@ -1653,8 +1797,7 @@ var config = new CsvConfiguration
     Seperator=';'
 };
 
-var exporter = MiniExcelV2.Exporters.GetCsvExporter();
-exporter.Export(path, values, configuration: config);
+lv.SaveAs(path, values, configuration: config);
 ```
 
 You also have the option to define a more complex separator:
@@ -1668,8 +1811,7 @@ var config = new CsvConfiguration
         .ToArray()
 };
 
-var importer = MiniExcelV2.Importers.GetCsvImporter();
-var rows = importer.Query(path, configuration: config).ToList();
+var rows = lv.Query(path, configuration: config).ToList();
 ```
 
 #### Custom line break
@@ -1682,8 +1824,7 @@ var config = new CsvConfiguration
     NewLine="\n"
 };
 
-var exporter = MiniExcelV2.Exporters.GetCsvExporter();
-exporter.Export(path, values,configuration: config);
+lv.SaveAs(path, values,configuration: config);
 ```
 
 #### Custom encoding
@@ -1697,8 +1838,7 @@ var config = new CsvConfiguration
     StreamReaderFunc = stream => new StreamReader(stream,Encoding.GetEncoding("gb2312"))
 };
 
-var importer = MiniExcelV2.Importers.GetCsvImporter();
-var rows = importer.Query(path, hasHeaderRow: true, configuration: config);
+var rows = lv.Query(path, hasHeaderRow: true, configuration: config);
 
 // Write
 var config = new CsvConfiguration
@@ -1706,8 +1846,7 @@ var config = new CsvConfiguration
     StreamWriterFunc = stream => new StreamWriter(stream, Encoding.GetEncoding("gb2312"))
 };
 
-var exporter = MiniExcelV2.Exporters.GetCsvExporter();
-exporter.Export(path, value, configuration: config);
+lv.SaveAs(path, value, configuration: config);
 ```
 
 #### Read empty string as null
@@ -1728,15 +1867,7 @@ var config = new CsvConfiguration
 There is support for reading one cell at a time using a custom `IDataReader`:
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-using OpenXmlDataReader reader = importer.GetDataReader(path, hasHeaderRow: true);
-
-// or
-
-var importer = MiniExcelV2.Importers.GetCsvImporter();
-using CsvDataReader reader = importer.GetDataReader(path, hasHeaderRow: true);
-
-
+using var reader = lv.GetReader(path, hasHeaderRow: true);
 while (reader.Read())
 {
     for (int i = 0; i < reader.FieldCount; i++)
@@ -1754,11 +1885,10 @@ Calling the `NextResult` method on the `CsvDataReader` will always raise a `NotS
 It is possible to append an arbitrary number of rows to a csv document: 
 
 ```csharp
-var exporter = MiniExcelV2.Exporters.GetCsvExporter();
 
 // Insert 1 rows after last
 var value = new { ID = 3, Name = "Mike", InDate = new DateTime(2021, 04, 23) };
-exporter.Append(path, value);
+lv.Insert(path, value);
 
 // Insert N rows after last
 var value = new[] 
@@ -1766,7 +1896,7 @@ var value = new[]
     new { ID = 4, Name = "Frank", InDate = new DateTime(2021, 06, 07) },
     new { ID = 5, Name = "Gloria", InDate = new DateTime(2022, 05, 03) },
 };
-exporter.Append(path, value);
+lv.Insert(path, value);
 ```
 
 ### Other functionalities <a name="docs-other" />
@@ -1814,11 +1944,11 @@ using (var csvStream = new MemoryStream())
 
 #### 3. Convert Excel to PDF
 
-If you need to convert Excel files to PDF, you can use [MiniPdf](https://github.com/mini-software/MiniPdf).
+To convert Excel files to PDF, use the [PDF module](#pdf-module).
 
 #### 4. Custom CultureInfo
 
-You can customise CultureInfo used by MiniExcel through the `Culture` configuration parameter. The default is `CultureInfo.InvariantCulture`:
+You can customise the Excel module's culture through the `Culture` configuration parameter. The default is `CultureInfo.InvariantCulture`:
 
 ```csharp
 var config = new CsvConfiguration
@@ -1829,7 +1959,7 @@ var config = new CsvConfiguration
 
 #### 5. Custom Buffer Size
 
-The default buffer size is 5MB, but you can easily customize it:
+The default buffer size is 512 KiB. This example increases it to 10 MiB.
 ```csharp
 var conf = new OpenXmlConfiguration { BufferSize = 1024 * 1024 * 10 };
 ```
@@ -1841,8 +1971,7 @@ You can set the configuration property `FastMode` to achieve faster saving speed
 ```csharp
 var config = new OpenXmlConfiguration { FastMode = true };
 
-var exporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-exporter.Export(path, reader, configuration: config);
+lv.SaveAs(path, reader, configuration: config);
 ```
 
 #### 7. Adding images in batch
@@ -1854,13 +1983,13 @@ MiniExcelPicture[] images =
 [
     new()
     {
-        ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/github_logo.png")),
+        ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-red.png")),
         SheetName = null, // when null it will default to the first sheet
         CellAddress = "C3", // required
     },
     new()
     {
-        ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/google_logo.png")),
+        ImageBytes = File.ReadAllBytes(PathHelper.GetFile("images/test-image-blue.png")),
         PictureType = "image/png", // image/png is the default picture type
         SheetName = "Demo",
         CellAddress = "C9",
@@ -1869,8 +1998,7 @@ MiniExcelPicture[] images =
     },
 ];
 
-var templater = MiniExcelV2.Templaters.GetOpenXmlTemplater();
-templater.AddPicture(path, images);
+lv.AddPicture(path, images);
 ```
 ![Image](https://github.com/user-attachments/assets/19c4d241-9753-4ede-96c8-f810c1a22247)
 
@@ -1879,8 +2007,7 @@ templater.AddPicture(path, images);
 You can easily retrieve the dimensions of all worksheets of an Excel file:
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var dim = importer.GetSheetDimensions(path);
+var dim = lv.GetSheetDimensions(path);
 ```
 
 #### 9. Retrieve Table Data
@@ -1889,11 +2016,10 @@ It is possible to query arbitrary tables from any worksheet.
 You can either keep it dynamic or map it to a strong-typed object like regular queries: 
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
 
-var rows = importer.QueryTable(yourPath, "Sheet1", "YourTable").ToList();
+var rows = lv.QueryTable(yourPath, "Sheet1", "YourTable").ToList();
 // or
-var rows = importer.QueryTable<YourTypedObject>(yourPath, "Sheet1", "YourTable").ToList();
+var rows = lv.QueryTable<YourTypedObject>(yourPath, "Sheet1", "YourTable").ToList();
 ```
 
 ### FAQ <a name="docs-faq" />
@@ -1912,7 +2038,7 @@ class Dto
 
 #### Q. How do I fill data horizontally (left-to-right) with templates?
 
-A. MiniExcel template collections currently expand vertically (top-to-bottom). Horizontal (left-to-right) fill isn't supported yet (see https://github.com/mini-software/MiniExcel/issues/619).
+A. The Excel module expands template collections vertically (top to bottom). Horizontal fill (left to right) isn't supported yet (see https://github.com/mini-software/MiniExcel/issues/619).
 
 If you just need the final layout, transpose your data into a matrix and export it with `printHeader: false`:
 
@@ -1934,7 +2060,6 @@ table.Rows.Add(new object[] { "Department" }.Concat(employees.Select(e => (objec
 table.Rows.Add(new object[] { "City" }.Concat(employees.Select(e => (object)e.City)).ToArray());
 table.Rows.Add(new object[] { "Country" }.Concat(employees.Select(e => (object)e.Country)).ToArray());
 
-MiniExcel.Exporters.GetOpenXmlExporter().Export(path, table, printHeader: false);
 ```
 
 If you need template styling, one workaround is to use scalar placeholders (e.g. `{{Name_1}}`, `{{Name_2}}` ...) and fill a dictionary (requires a fixed maximum number of columns).
@@ -1944,13 +2069,12 @@ If you need template styling, one workaround is to use scalar placeholders (e.g.
 A. You can retrieve the sheet names with the `GetSheetNames` method and then Query them using the `sheetName` parameter:
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var sheetNames = importer.GetSheetNames(path);
+var sheetNames = lv.GetSheetNames(path);
 
 var rows = new Dictionary<string, List<dynamic>>();
 foreach (var sheet in sheetNames)
 {
-    rows[sheet] = importer.Query(path, sheetName: sheet).ToList();
+    rows[sheet] = lv.Query(path, sheetName: sheet).ToList();
 }
 ```
 
@@ -1959,8 +2083,7 @@ foreach (var sheet in sheetNames)
 A. You can use the `GetSheetInformations` method:
 
 ```csharp
-var importer = MiniExcelV2.Importers.GetOpenXmlImporter();
-var sheets = importer.GetSheetInformations(path);
+var sheets = lv.GetSheetInformations(path);
 
 foreach (var sheetInfo in sheets)
 {
@@ -1976,15 +2099,14 @@ foreach (var sheetInfo in sheets)
 A. Yes, you can use the method `GetSheetDimensions`:
 
 ```csharp
-var excelImporter = MiniExcelV2.Importers.GetOpenXmlImporter();
-var dimensions = excelImporter.GetSheetDimensions(path);
+var dimensions = lv.GetSheetDimensions(path);
 
 Console.WriteLine($"Total rows: {dimensions[0].Rows.Count}");
 ```
 
 #### Q. Is it possible to use integer indexes for the columns?
 
-A. The default indexes of a MiniExcel Query are the strings "A", "B", "C"... 
+A. The Excel module's query results use column keys such as `"A"`, `"B"`, and `"C"` by default.
 If you want to switch to a numeric index you can copy the following method for converting them:
 
 ```csharp
@@ -2015,7 +2137,7 @@ IEnumerable<Dictionary<int, object>> ConvertToIntIndexRows(IEnumerable<object> r
 
 #### Q. Why is no header generated when trying to export an empty enumerable?
 
-A. MiniExcel uses reflection to dynamically get the type from the values. If there's no data to begin with, the header is also skipped. You can check [issue 133](https://github.com/mini-software/MiniExcel/issues/133) for details.
+A. The Excel module uses reflection to determine column types from the values. If there's no data, it skips the header. See [issue 133](https://github.com/mini-software/MiniExcel/issues/133) for details.
 
 #### Q. How to stop iterating after a blank row is hit?
 
@@ -2031,17 +2153,15 @@ A. Yes, simply set the `IgnoreEmptyRows` property of the `OpenXmlConfiguration`.
 A. You have to use the `overwriteFile` parameter for overwriting an existing file on disk:
 
 ```csharp
-var excelExporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
-excelExporter.Export(path, value, overwriteFile: true);
+lv.SaveAs(path, value, overwriteFile: true);
 ```
 
 You can also implement your own stream for finer grained control:
 
 ```csharp
-var excelExporter = MiniExcelV2.Exporters.GetOpenXmlExporter();
 
 using var stream = File.Create("Demo.xlsx");
-excelExporter.Export(stream,value);
+lv.SaveAs(stream,value);
 ```
 
 

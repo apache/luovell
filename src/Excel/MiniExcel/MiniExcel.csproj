@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Apache.Luovell</RootNamespace>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <Title>MiniExcel</Title>
+        <!-- Not packed. The id differs from the one of the compatibility package src/Compat/Package.MiniExcel, which references this module through Apache.Luovell.Excel: NuGet restore rejects two projects with the same id. -->
+        <PackageId>MiniExcel.Implementation</PackageId>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\MiniExcel.Core\MiniExcel.Core.csproj" />
+      <ProjectReference Include="..\MiniExcel.Csv\MiniExcel.Csv.csproj" />
+      <ProjectReference Include="..\MiniExcel.OpenXml\MiniExcel.OpenXml.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Compatibility\MiniExcel\*.cs" Link="Compatibility\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+</Project>

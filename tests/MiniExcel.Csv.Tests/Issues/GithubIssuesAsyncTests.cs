@@ -1,4 +1,21 @@
-﻿namespace MiniExcelLib.Csv.Tests.Issues;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+namespace Apache.Luovell.Csv.Tests.Issues;
 
 public class GithubIssuesAsyncTests
 {
@@ -44,7 +61,7 @@ public class GithubIssuesAsyncTests
     [Fact]
     public async Task Issue142()
     {
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
 
         await _csvExporter.ExportAsync(path, new[] { new Issue142Dto { MyProperty1 = "MyProperty1", MyProperty2 = "MyProperty2", MyProperty3 = "MyProperty3", MyProperty4 = "MyProperty4", MyProperty5 = "MyProperty5", MyProperty6 = "MyProperty6", MyProperty7 = "MyProperty7" } });
@@ -78,7 +95,7 @@ public class GithubIssuesAsyncTests
         table.Rows.Add(1, "Jonathan", 23.44);
         table.Rows.Add(2, "Bill", 56.87);
 
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         await  _csvExporter.ExportAsync(path.ToString(), table);
 
         var rows = await _csvImporter.QueryAsync(path.ToString()).ToListAsync();
@@ -91,7 +108,7 @@ public class GithubIssuesAsyncTests
     [Fact]
     public async Task Issue237()
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         var value = new[]
         {
             new{ id = "\"\"1,2,3\"\"" },
@@ -114,7 +131,7 @@ public class GithubIssuesAsyncTests
             new() { Name = "Henry", InDate = new DateTime(2020, 04, 05) }
         ];
         
-        using var file = AutoDeletingPath.Create(ExcelType.Csv);
+        using var file = AutoDeletingPath.Create(FileType.Csv);
         var path = file.ToString();
         var rowsWritten = await _csvExporter.ExportAsync(path, value);
 
@@ -134,7 +151,7 @@ public class GithubIssuesAsyncTests
     [Fact]
     public async Task Issue243()
     {
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         var value = new[] 
         {
             new { Name = "Jack", Age = 25, InDate = new DateTime(2021,01,03) },
@@ -160,9 +177,9 @@ public class GithubIssuesAsyncTests
     public async Task Issue251()
     {
         await using var cn = Db.GetConnection();
-        var reader = await cn.ExecuteReaderAsync(@"select '""<>+-*//}{\\n' a,1234567890 b union all select '<test>Hello World</test>',-1234567890");
+        using var reader = await cn.ExecuteReaderAsync(@"select '""<>+-*//}{\\n' a,1234567890 b union all select '<test>Hello World</test>',-1234567890");
 
-        using var path = AutoDeletingPath.Create(ExcelType.Csv);
+        using var path = AutoDeletingPath.Create(FileType.Csv);
         var rowsWritten = await _csvExporter.ExportAsync(path.ToString(), reader);
 
         Assert.Equal(2, rowsWritten);
@@ -184,7 +201,7 @@ public class GithubIssuesAsyncTests
     {
         {
             var value = new[] { new { col1 = "世界你好" } };
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
 
             await _csvExporter.ExportAsync(path.ToString(), value);
             const string expected =
@@ -200,7 +217,7 @@ public class GithubIssuesAsyncTests
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             var value = new[] { new { col1 = "世界你好" } };
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var path = AutoDeletingPath.Create(FileType.Csv);
 
             var config = new CsvConfiguration
             {
@@ -221,8 +238,8 @@ public class GithubIssuesAsyncTests
         await using var cn = Db.GetConnection();
 
         {
-            var value = await cn.ExecuteReaderAsync("select '世界你好' col1");
-            using var path = AutoDeletingPath.Create(ExcelType.Csv);
+            using var value = await cn.ExecuteReaderAsync("select '世界你好' col1");
+            using var path = AutoDeletingPath.Create(FileType.Csv);
             await _csvExporter.ExportAsync(path.ToString(), value);
             const string expected =
                 """
@@ -233,5 +250,64 @@ public class GithubIssuesAsyncTests
 
             Assert.Equal(expected, await File.ReadAllTextAsync(path.ToString()));
         }
+    }
+
+    /// <summary>
+    /// https://github.com/mini-software/Luovell/issues/1099
+    /// ExportAsync must not flush the target stream synchronously when it disposes its writer.
+    /// </summary>
+    [Fact]
+    public async Task Issue1099()
+    {
+        using var stream = new AsyncOnlyStream();
+        var rows = await _csvExporter.ExportAsync(stream, GetRowsAsync());
+
+        Assert.Equal(3, rows);
+        Assert.Equal("Id,Name\r\n0,Row0\r\n1,Row1\r\n2,Row2\r\n", Encoding.UTF8.GetString(stream.ToArray()).TrimStart('\uFEFF'));
+
+        stream.SetLength(0);
+        var appended = await _csvExporter.AppendAsync(stream, new[] { new { Id = 3, Name = "Row3" } });
+        Assert.Equal(1, appended);
+
+        static async IAsyncEnumerable<Issue1099Row> GetRowsAsync()
+        {
+            await Task.Yield();
+            for (var i = 0; i < 3; i++)
+                yield return new Issue1099Row { Id = i, Name = $"Row{i}" };
+        }
+    }
+
+    private sealed class Issue1099Row
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+    }
+
+    /// <summary>
+    /// Mimics a Kestrel response body with AllowSynchronousIO = false: only asynchronous writes and flushes are allowed.
+    /// </summary>
+    private sealed class AsyncOnlyStream : Stream
+    {
+        private readonly MemoryStream _inner = new();
+
+        public byte[] ToArray() => _inner.ToArray();
+
+        public override bool CanRead => false;
+        public override bool CanSeek => true;
+        public override bool CanWrite => true;
+        public override long Length => _inner.Length;
+        public override long Position { get => _inner.Position; set => _inner.Position = value; }
+
+        public override void Flush() => throw new InvalidOperationException("Synchronous operations are disallowed.");
+        public override void Write(byte[] buffer, int offset, int count) => throw new InvalidOperationException("Synchronous operations are disallowed.");
+        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => _inner.WriteAsync(buffer, offset, count, cancellationToken);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+            => _inner.WriteAsync(buffer, cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+        public override void SetLength(long value) => _inner.SetLength(value);
     }
 }

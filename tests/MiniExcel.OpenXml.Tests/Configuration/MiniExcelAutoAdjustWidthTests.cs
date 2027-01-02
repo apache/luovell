@@ -1,9 +1,26 @@
-﻿using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Spreadsheet;
-using MiniExcelLib.OpenXml.Models;
-using MiniExcelLib.Tests.Common.Utils;
+﻿// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.Configuration;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using Apache.Luovell.OpenXml.Models;
+using Apache.Luovell.Tests.Common.Utils;
+
+namespace Apache.Luovell.OpenXml.Tests.Configuration;
 
 public class MiniExcelAutoAdjustWidthTests
 {
@@ -68,7 +85,7 @@ public class MiniExcelAutoAdjustWidthTests
 
         await using (var connection = Db.GetConnection("Data Source=:memory:"))
         {
-            await using var command = new SQLiteCommand(Db.GenerateDummyQuery(AutoAdjustTestParameters.GetDictionaryTestData()), connection);
+            await using var command = new SqliteCommand(Db.GenerateDummyQuery(AutoAdjustTestParameters.GetDictionaryTestData()), connection);
             connection.Open();
             await using var reader = await command.ExecuteReaderAsync();
             await _excelExporter.ExportAsync(path, reader, configuration: configuration, overwriteFile: true);
@@ -87,7 +104,7 @@ public class MiniExcelAutoAdjustWidthTests
 
         using (var connection = Db.GetConnection("Data Source=:memory:"))
         {
-            using var command = new SQLiteCommand(Db.GenerateDummyQuery(AutoAdjustTestParameters.GetDictionaryTestData()), connection);
+            using var command = new SqliteCommand(Db.GenerateDummyQuery(AutoAdjustTestParameters.GetDictionaryTestData()), connection);
             connection.Open();
             using var reader = command.ExecuteReader();
             _excelExporter.Export(path, reader, configuration: configuration);

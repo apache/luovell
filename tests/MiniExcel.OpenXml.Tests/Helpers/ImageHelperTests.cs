@@ -1,7 +1,24 @@
-using MiniExcelLib.Core.Helpers;
-using MiniExcelLib.Tests.Common.Utils;
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
 
-namespace MiniExcelLib.OpenXml.Tests.Helpers;
+using Apache.Luovell.Core.Helpers;
+using Apache.Luovell.Tests.Common.Utils;
+
+namespace Apache.Luovell.OpenXml.Tests.Helpers;
 
 public class ImageHelperTests
 {
@@ -128,7 +145,7 @@ public class ImageHelperTests
     public void GetImageSize_ReturnsNullForBigEndianTiffWithHugeIfdOffset()
     {
         // Big-endian header path (detected from the 'MM' signature) with an int.MaxValue offset.
-        byte[] tiff = [(byte)'M', (byte)'M', 0x2A, 0x00, 0x7F, 0xFF, 0xFF, 0xFF];
+        byte[] tiff = [(byte)'M', (byte)'M', 0x00, 0x2A, 0x7F, 0xFF, 0xFF, 0xFF];
 
         Assert.Null(ImageHelper.GetImageSize(tiff));
     }

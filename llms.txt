@@ -1,0 +1,19 @@
+# Apache Luovell
+
+> Apache Luovell is a .NET document toolkit for reading and writing spreadsheets, filling Word templates, and generating or converting PDF documents.
+
+## Documentation
+
+- [Full documentation bundle](https://raw.githubusercontent.com/apache/luovell/master/llms-full.txt): Expanded project and development guide.
+- [Project guide](https://github.com/apache/luovell/blob/master/README.md): Installation, usage, and module examples.
+- [Contributing](https://github.com/apache/luovell/blob/master/CONTRIBUTING.md): Contribution and testing workflow.
+- [Releases](https://github.com/apache/luovell/releases): Published versions and release notes.
+- [Apache Luovell on NuGet](https://www.nuget.org/packages/Apache.Luovell): Unified package.
+
+## Repository
+
+- [Source](https://github.com/apache/luovell/tree/master/src): Library and package projects.
+- [Tests](https://github.com/apache/luovell/tree/master/tests): Test projects and fixtures.
+- [Samples](https://github.com/apache/luovell/tree/master/samples): Example applications.
+- [Issues](https://github.com/apache/luovell/issues): Bug reports and change requests.
+- [Discussions](https://github.com/apache/luovell/discussions): Community questions and design discussion.

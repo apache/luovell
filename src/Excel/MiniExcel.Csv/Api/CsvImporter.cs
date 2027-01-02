@@ -1,0 +1,319 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// ReSharper disable once CheckNamespace
+namespace Apache.Luovell.Csv;
+
+public partial class CsvImporter
+{
+    internal CsvImporter() { }
+    
+    
+    #region Query
+
+    /// <summary>
+    /// Queries a CSV document using a strongly-typed class model.
+    /// </summary>
+    /// <typeparam name="T">The class type to map each row to. Must have a parameterless constructor.</typeparam>
+    /// <param name="path">The path to the CSV document.</param>
+    /// <param name="treatHeaderAsData">If true, the first row is treated as data. If false (default), the first row is used as headers.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    [CreateSyncVersion]
+    public async IAsyncEnumerable<T> QueryAsync<T>(string path, bool treatHeaderAsData = false,
+        CsvConfiguration? configuration = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        where T : class, new()
+    {
+        var stream = FileHelper.OpenSharedRead(path);
+        await using var disposableStream = stream.ConfigureAwait(false);
+
+        var query = QueryAsync<T>(stream, treatHeaderAsData, configuration, leaveOpen: false, cancellationToken);
+        await foreach (var item in query.ConfigureAwait(false))
+            yield return item;
+    }
+
+    /// <summary>
+    /// Queries a CSV document using a strongly-typed class model.
+    /// </summary>
+    /// <typeparam name="T">The class type to map each row to. Must have a parameterless constructor.</typeparam>
+    /// <param name="stream">The stream containing the CSV data.</param>
+    /// <param name="treatHeaderAsData">If true, the first row is treated as data. If false (default), the first row is used as headers.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="leaveOpen">True to leave the stream open after the query is completed, otherwise false.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    [CreateSyncVersion]
+    public async IAsyncEnumerable<T> QueryAsync<T>(Stream stream, bool treatHeaderAsData = false, 
+        CsvConfiguration? configuration = null, bool leaveOpen = false, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        where T : class, new()
+    {
+        var reader = new CsvReader(stream, configuration, leaveOpen);
+        await using var disposableReader = reader.ConfigureAwait(false);
+
+        await foreach (var item in reader.QueryAsync<T>(null, "A1", treatHeaderAsData, cancellationToken).ConfigureAwait(false))
+            yield return item;
+    }
+
+    /// <summary>
+    /// Queries a CSV document and returns dynamic objects representing each row.
+    /// </summary>
+    /// <param name="path">The path to the CSV document.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers for the dynamic object properties. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <remarks>
+    /// When <paramref name="hasHeaderRow"/> is true, column names from the first row become dynamic property names, otherwise they will be assigned alphabetically (A, B, C, etc.).
+    /// </remarks>
+    [CreateSyncVersion]
+    public async IAsyncEnumerable<dynamic> QueryAsync(string path, bool hasHeaderRow = false, 
+        CsvConfiguration? configuration = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var stream = FileHelper.OpenSharedRead(path);
+        await using var disposableStream = stream.ConfigureAwait(false);
+
+        await foreach (var item in QueryAsync(stream, hasHeaderRow, configuration, leaveOpen: false, cancellationToken).ConfigureAwait(false))
+            yield return item;
+    }
+
+    /// <summary>
+    /// Queries a CSV document and returns dynamic objects representing each row.
+    /// </summary>
+    /// <param name="stream">The stream containing the CSV data.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers for the dynamic object properties. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="leaveOpen">True to leave the stream open after the query is completed, otherwise false.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <remarks>
+    /// When <paramref name="hasHeaderRow"/> is true, column names from the first row become dynamic property names, otherwise they will be assigned alphabetically (A, B, C, etc.).
+    /// </remarks>
+    [CreateSyncVersion]
+    public async IAsyncEnumerable<dynamic> QueryAsync(Stream stream, bool hasHeaderRow = false,
+        CsvConfiguration? configuration = null, bool leaveOpen = false, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var reader = new CsvReader(stream, configuration, leaveOpen);
+        await using var disposableReader = reader.ConfigureAwait(false);
+
+        await foreach (var item in reader.QueryAsync(hasHeaderRow, null, "A1", cancellationToken).ConfigureAwait(false))
+            yield return item;
+    }
+
+    #endregion
+
+    #region Query As DataTable
+
+    /// <summary>
+    /// Queries a CSV file and returns the results as a <see cref="DataTable"/>.
+    /// </summary>
+    /// <param name="path">The path to the CSV document.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers.</param>
+    /// <param name="configuration">Optional configuration settings.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <remarks>
+    /// Empty column names are skipped.
+    /// This method loads the entire file into memory, so its usage is recommended only for datasets of moderate size.
+    /// </remarks>
+    [CreateSyncVersion]
+    public async Task<DataTable> QueryAsDataTableAsync(string path, bool hasHeaderRow = true,
+        CsvConfiguration? configuration = null, CancellationToken cancellationToken = default)
+    {
+        var stream = FileHelper.OpenSharedRead(path);
+        await using var disposableStream = stream.ConfigureAwait(false);
+
+        return await QueryAsDataTableAsync(stream, hasHeaderRow, configuration, leaveOpen: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Queries a CSV stream and returns the results as a <see cref="DataTable"/>.
+    /// </summary>
+    /// <param name="stream">The stream containing the CSV data.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers.</param>
+    /// <param name="configuration">Optional configuration settings.</param>
+    /// <param name="leaveOpen">True to leave the stream open after the query is completed, otherwise false.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <remarks>
+    /// Empty column names are skipped.
+    /// This method loads the entire file into memory, so its usage is recommended only for datasets of moderate size.
+    /// </remarks>
+    [CreateSyncVersion]
+    public async Task<DataTable> QueryAsDataTableAsync(Stream stream, bool hasHeaderRow = true,
+        CsvConfiguration? configuration = null, bool leaveOpen = false, CancellationToken cancellationToken = default)
+    {
+        var dt = new DataTable();
+        var first = true;
+        var reader = new CsvReader(stream, configuration, leaveOpen);
+        await using var disposableReader = reader.ConfigureAwait(false);
+
+        var rows = reader.QueryAsync(false, null, "A1", cancellationToken);
+
+        var columnDict = new Dictionary<string, string>();
+        await foreach (var row in rows.ConfigureAwait(false))
+        {
+            if (first)
+            {
+                foreach (var entry in row)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    var columnName = hasHeaderRow ? entry.Value?.ToString() : entry.Key;
+                    if (columnName is { Length: > 0 }) // avoid #298 : Column '' does not belong to table
+                    {
+                        var column = new DataColumn(columnName, typeof(object));
+                        dt.Columns.Add(column);
+                        columnDict.Add(entry.Key, columnName); //same column name throw exception???
+                    }
+                }
+
+                dt.BeginLoadData();
+                first = false;
+                if (hasHeaderRow)
+                {
+                    continue;
+                }
+            }
+
+            var newRow = dt.NewRow();
+            foreach (var entry in columnDict)
+            {
+                newRow[entry.Value] = row[entry.Key]; //TODO: optimize not using string key
+            }
+
+            dt.Rows.Add(newRow);
+        }
+
+        dt.EndLoadData();
+        return dt;
+    }
+
+    #endregion
+
+    #region Info
+
+    /// <summary>
+    /// Retrieves the column names from the first row (header row) of a CSV document.
+    /// </summary>
+    /// <param name="path">The path to the CSV document.</param>
+    /// <param name="hasHeaderRow">If true, the first row values are used as column names. If false, column letters (A, B, C, etc.) are used. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>A collection of column names from the specified location, or an empty collection if the sheet is empty.</returns>
+    [CreateSyncVersion]
+    public async Task<ICollection<string>> GetColumnNamesAsync(string path, bool hasHeaderRow = false,
+        CsvConfiguration? configuration = null, CancellationToken cancellationToken = default)
+    {
+        var stream = FileHelper.OpenSharedRead(path);
+        await using var disposableStream = stream.ConfigureAwait(false);
+        return await GetColumnNamesAsync(stream, hasHeaderRow, configuration, false, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Retrieves the column names from the first row (header row) of a CSV document.
+    /// </summary>
+    /// <param name="stream">The stream containing the CSV data.</param>
+    /// <param name="hasHeaderRow">If true, the first row values are used as column names. If false, column letters (A, B, C, etc.) are used. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="leaveOpen">True to leave the stream open after the operation is completed, otherwise false.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>A collection of column names from the specified location, or an empty collection if the sheet is empty.</returns>
+    [CreateSyncVersion]
+    public async Task<ICollection<string>> GetColumnNamesAsync(Stream stream, bool hasHeaderRow = false,
+        CsvConfiguration? configuration = null, bool leaveOpen = false, CancellationToken cancellationToken = default)
+    {
+        var reader = new CsvReader(stream, configuration, leaveOpen);
+        await using var disposableReader = reader.ConfigureAwait(false);
+
+        await foreach (var row in reader.QueryCoreAsync(hasHeaderRow, "A1", includeHeaderRow: true, cancellationToken).ConfigureAwait(false))
+            return row.Keys;
+
+        return [];
+    }
+
+    #endregion
+
+    #region DataReader
+
+    /// <summary>
+    /// Gets an <see cref="IDataReader" /> for the CSV document provided for synchronous reading.
+    /// </summary>
+    /// <param name="path">The path to the CSV document.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>    /// <remarks>
+    /// The returned <see cref="CsvDataReader"/> implements <see cref="IDataReader"/> and supports its standard reading patterns.
+    /// The data reader returned by this method is designed to perform synchronous, blocking reads, and will throw <exception cref="InvalidOperationException" /> if an asynchronous operation is called from it.
+    /// For asynchronous reading scenarios, use <see cref="GetAsyncDataReader(string, bool, CsvConfiguration?, CancellationToken)"/> instead.
+    /// </remarks>
+    public CsvDataReader GetDataReader(string path, bool hasHeaderRow = false, CsvConfiguration? configuration = null)
+    {
+        var stream = FileHelper.OpenSharedRead(path);
+        return CsvDataReader.Create(stream, hasHeaderRow, configuration, leaveOpen: false);
+    }
+
+    /// <summary>
+    /// Gets an <see cref="IDataReader" /> for the CSV document provided for synchronous reading.
+    /// </summary>
+    /// <param name="stream">The stream containing the CSV data.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="leaveOpen">True to leave the stream open after the data reader is disposed, otherwise false.</param>
+    /// <remarks>
+    /// The returned <see cref="CsvDataReader"/> implements <see cref="IDataReader"/> and supports its standard reading patterns.
+    /// The data reader returned by this method is designed to perform synchronous, blocking reads, and will throw <exception cref="InvalidOperationException" /> if an asynchronous operation is called from it.
+    /// For asynchronous reading scenarios, use <see cref="GetAsyncDataReader(Stream, bool, CsvConfiguration?, bool, CancellationToken)"/> instead.
+    /// </remarks>
+    public CsvDataReader GetDataReader(Stream stream, bool hasHeaderRow = false, CsvConfiguration ? configuration = null, bool leaveOpen = false)
+    {
+        return CsvDataReader.Create(stream, hasHeaderRow, configuration, leaveOpen);
+    }
+
+    /// <summary>
+    /// Gets an <see cref="IDataReader" /> for the CSV document provided for synchronous reading.
+    /// </summary>
+    /// <param name="path">The path to the CSV document.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <remarks>
+    /// The returned <see cref="CsvDataReader"/> implements <see cref="IDataReader"/> and supports its standard reading patterns.
+    /// The data reader returned by this method is designed to supports asynchronous reads, but will not throw an exception if a synchronous operation is performed.
+    /// Still, it's advised to use <see cref="GetDataReader(string, bool, CsvConfiguration?)"/> for synchronous reads instead.
+    /// </remarks>
+    public async Task<CsvDataReader> GetAsyncDataReader(string path, bool hasHeaderRow = false, 
+        CsvConfiguration? configuration = null, CancellationToken cancellationToken = default)
+    {
+        var stream = FileHelper.OpenSharedRead(path);
+        return await CsvDataReader.CreateAsync(stream, hasHeaderRow, configuration, leaveOpen: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gets an <see cref="IDataReader" /> for the CSV document provided for synchronous reading.
+    /// </summary>
+    /// <param name="stream">The stream containing the CSV data.</param>
+    /// <param name="hasHeaderRow">If true, the first row is used as column headers. Default is false.</param>
+    /// <param name="configuration">Optional configuration settings (delimiters, encoding, etc.).</param>
+    /// <param name="leaveOpen">True to leave the stream open after the data reader is disposed, otherwise false.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <remarks>
+    /// The returned <see cref="CsvDataReader"/> implements <see cref="IDataReader"/> and supports its standard reading patterns.
+    /// The data reader returned by this method is designed to supports asynchronous reads, but will not throw an exception if a synchronous operation is performed.
+    /// Still, it's advised to use <see cref="GetDataReader(Stream, bool, CsvConfiguration?, bool)"/> for synchronous reads instead.
+    /// </remarks>
+    public async Task<CsvDataReader> GetAsyncDataReader(Stream stream, bool hasHeaderRow = false,
+        CsvConfiguration? configuration = null, bool leaveOpen = false, CancellationToken cancellationToken = default)
+    {
+        return await CsvDataReader.CreateAsync(stream, hasHeaderRow, configuration, leaveOpen, cancellationToken).ConfigureAwait(false);
+    }
+    
+    #endregion
+}

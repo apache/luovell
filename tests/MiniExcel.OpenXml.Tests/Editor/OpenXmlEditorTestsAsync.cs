@@ -1,11 +1,78 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
 using System.Drawing;
 using ClosedXML.Excel;
-using MiniExcelLib.Tests.Common.Utils;
+using Apache.Luovell.Tests.Common.Utils;
 
-namespace MiniExcelLib.OpenXml.Tests.Editor;
+namespace Apache.Luovell.OpenXml.Tests.Editor;
 
 public class OpenXmlEditorTestsAsync
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveWithoutEditsCopiesWorkbookToOutputPath(bool overwriteLargerFile)
+    {
+        using var source = AutoDeletingPath.Create();
+        using var output = AutoDeletingPath.Create();
+        CreateWorkbook(source.FilePath);
+        var original = File.ReadAllBytes(source.FilePath);
+        if (overwriteLargerFile)
+            File.WriteAllBytes(output.FilePath, new byte[original.Length + 1]);
+
+        await MiniExcelV2.Editors.GetOpenXmlEditor()
+            .StartEditingPipeline(source.FilePath)
+            .SaveChangesAsync(output.FilePath);
+
+        Assert.Equal(original, File.ReadAllBytes(output.FilePath));
+        Assert.Equal(original, File.ReadAllBytes(source.FilePath));
+    }
+
+    [Fact]
+    public async Task SaveWithoutEditsToSamePathLeavesWorkbookIntact()
+    {
+        using var path = AutoDeletingPath.Create();
+        CreateWorkbook(path.FilePath);
+        var original = File.ReadAllBytes(path.FilePath);
+
+        await MiniExcelV2.Editors.GetOpenXmlEditor()
+            .StartEditingPipeline(path.FilePath)
+            .SaveChangesAsync(path.FilePath);
+
+        Assert.Equal(original, File.ReadAllBytes(path.FilePath));
+    }
+
+    [Fact]
+    public async Task SaveWithoutEditsToAnotherStreamOnTheSameFileSkipsCopy()
+    {
+        using var path = AutoDeletingPath.Create();
+        CreateWorkbook(path.FilePath);
+        using var source = File.Open(path.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        using var output = File.Open(path.FilePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+
+        await MiniExcelV2.Editors.GetOpenXmlEditor()
+            .StartEditingPipeline(source, leaveOpen: true)
+            .SaveChangesAsync(output);
+
+        Assert.Equal(0, source.Position);
+        Assert.Equal(0, output.Position);
+    }
+
     [Fact]
     public async Task SaveAppliesUpdatesInCellOrderAndPreservesExistingStyle()
     {
