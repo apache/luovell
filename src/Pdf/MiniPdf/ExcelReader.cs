@@ -1966,7 +1966,7 @@ internal static class ExcelReader
             {
                 // Parse column reference to handle gaps (e.g., A1, C1 means B is empty)
                 var reference = cell.Attribute("r")?.Value ?? "";
-                var colIndex = ParseColumnIndex(reference);
+                var colIndex = reference.Length == 0 ? lastColIndex : ParseColumnIndex(reference);
                 if (worksheet != null && (colIndex < 0 || colIndex >= 16384))
                     throw new InvalidDataException("Cell column references must be within the XLSX column limit.");
 
@@ -2075,7 +2075,7 @@ internal static class ExcelReader
                     // Priority: row default > column default.
                     if (rowDefaultFill != null)
                         fillColor = rowDefaultFill;
-                    else if (colDefaultFill.TryGetValue(colIndex, out var colFill))
+                    else if (colDefaultFill.TryGetValue(colIndex + 1, out var colFill))
                         fillColor = colFill;
                 }
 
