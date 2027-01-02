@@ -23,6 +23,24 @@ public class MiniExcelCsvTests
     private readonly CsvImporter _csvImporter = MiniExcelV2.Importers.GetCsvImporter();
     
     [Fact]
+    public void ConvertXlsxToCsv_LeavesCallerStreamsOpen()
+    {
+        using var xlsx = new MemoryStream();
+        using var csv = new MemoryStream();
+        MiniExcelV2.Exporters.GetOpenXmlExporter().Export(xlsx, new[] { new { Name = "Ava" } });
+        xlsx.Position = 0;
+
+        MiniExcelConverter.ConvertXlsxToCsv(xlsx, csv);
+
+        Assert.True(xlsx.CanRead);
+        Assert.True(csv.CanWrite);
+        csv.Position = 0;
+        using var reader = new StreamReader(csv);
+        Assert.Equal("Name", reader.ReadLine());
+        Assert.Equal("Ava", reader.ReadLine());
+    }
+
+    [Fact]
     public void gb2312_Encoding_Read_Test()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

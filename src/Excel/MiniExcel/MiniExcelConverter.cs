@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+using System.Text;
 using Apache.Luovell.Core.Helpers;
 using Apache.Luovell.Csv;
 using Apache.Luovell.OpenXml;
@@ -126,8 +127,11 @@ public static partial class MiniExcelConverter
             .QueryAsync(xlsxStream, hasHeaderRow: xlsxHasHeader, leaveOpen: true, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         
+        var configuration = new CsvConfiguration();
+        configuration.StreamWriterFunc = stream => new StreamWriter(stream, Encoding.UTF8, configuration.BufferSize, leaveOpen: true);
+
         await MiniExcelV2.Exporters.GetCsvExporter()
-            .ExportAsync(csvStream, value, printHeader: xlsxHasHeader, cancellationToken: cancellationToken)
+            .ExportAsync(csvStream, value, printHeader: xlsxHasHeader, configuration: configuration, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
 }
