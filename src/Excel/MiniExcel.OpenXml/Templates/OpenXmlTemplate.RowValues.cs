@@ -46,8 +46,9 @@ internal partial class OpenXmlTemplate
             else
             {
                 Items = (IEnumerable)source;
-                // Uncounted iterators may be single-use. Retain their items during
-                // discovery; arrays, lists and other collections can be replayed directly.
+                // Buffer potentially single-use iterators during schema discovery for later rendering.
+                // The buffer stores references. If an iterator updates and yields the same object
+                // or dictionary for each row, every row will render its final values.
                 List<object?>? buffered = source is ICollection or IReadOnlyCollection<object> ? null : [];
                 Type? itemType = null;
                 foreach (var item in Items)
