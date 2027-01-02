@@ -320,8 +320,10 @@ namespace Apache.Luovell
                     texts[splitTag.StartIndex].Value =
                         texts[splitTag.StartIndex].Value.Substring(0, startLocal) +
                         splitTag.Match.Value;
-                    texts[splitTag.EndIndex].Value =
-                        texts[splitTag.EndIndex].Value.Substring(endLocal);
+                    var tail = texts[splitTag.EndIndex];
+                    tail.Value = tail.Value.Substring(endLocal);
+                    // The tail may no longer contain a template when the runs are rendered.
+                    PreserveBoundarySpaces(tail);
 
                     for (var index = splitTag.StartIndex + 1;
                          index < splitTag.EndIndex;
@@ -611,6 +613,7 @@ namespace Apache.Luovell
             foreach (var run in runs)
             {
                 var texts = run.Elements(wordNamespace + "t").ToArray();
+                var hasTemplate = texts.Any(text => text.Value.Contains("{{"));
                 foreach (var text in texts)
                 {
                     foreach (var tag in tags)
@@ -652,6 +655,26 @@ namespace Apache.Luovell
                         AddLineBreaks(text);
                     }
                 }
+
+                if (!hasTemplate)
+                {
+                    continue;
+                }
+
+                // Lists and line breaks can replace the original text with multiple nodes.
+                foreach (var text in run.Elements(wordNamespace + "t"))
+                {
+                    PreserveBoundarySpaces(text);
+                }
+            }
+        }
+
+        private static void PreserveBoundarySpaces(XElement text)
+        {
+            var value = text.Value;
+            if (value.Length > 0 && (value[0] == ' ' || value[value.Length - 1] == ' '))
+            {
+                text.SetAttributeValue(XNamespace.Xml + "space", "preserve");
             }
         }
 
