@@ -173,6 +173,71 @@ public class TemplateBlankCellTests
             Assert.Equal(expected, sheet.Cell("E1").GetText());
     }
 
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("", null, false)]
+    [InlineData(null, "", false)]
+    [InlineData("", "", false)]
+    [InlineData("Hi ", "Ada", false)]
+    public void ScalarAndCollectionValuesAreIndependentOfPlaceholderOrder(string? prefix, string? name, bool blank)
+    {
+        using var template = CreateTemplate("{{prefix}}{{items.Name}}", "{{items.Name}}{{prefix}}");
+        using var filled = new MemoryStream();
+        _templater.FillTemplate(filled, template, new { prefix, items = new[] { new { Name = name } } });
+
+        using var workbook = new XLWorkbook(filled);
+        var sheet = workbook.Worksheet(1);
+        Assert.Equal(blank ? 0 : 2, sheet.Cell("A1").GetDouble());
+        sheet.Cell("B1").FormulaA1 = "ISBLANK(E1)";
+        sheet.Cell("B2").FormulaA1 = "ISBLANK(E2)";
+        Assert.Equal(blank, sheet.Cell("B1").GetBoolean());
+        Assert.Equal(blank, sheet.Cell("B2").GetBoolean());
+        if (blank)
+            AssertStyledBlanks(filled, workbook, "E1", "E2");
+        else
+        {
+            Assert.Equal(prefix + name, sheet.Cell("E1").GetText());
+            Assert.Equal(name + prefix, sheet.Cell("E2").GetText());
+        }
+    }
+
+    [Fact]
+    public void AdjacentNullsAreBlankUnlessThereIsLiteralTextOrAnEmptyString()
+    {
+        using var template = CreateTemplate("{{items.A}}{{items.B}}", "{{items.A}} {{items.B}}",
+            "{{value}}{{items.A}}", "{{items.B}}{{value}}", "{{items.A}}{{items.Empty}}",
+            "{{value}}{{other}}", "{{parent.Name}}{{parent.Name}}");
+        using var filled = new MemoryStream();
+        var items = new[] { new { A = (string?)null, B = DBNull.Value, Empty = "" } };
+        _templater.FillTemplate(filled, template, new { items, value = DBNull.Value, other = (string?)null, parent = (object?)null });
+
+        using var workbook = new XLWorkbook(filled);
+        AssertStyledBlanks(filled, workbook, "E1", "E3", "E4", "E6", "E7");
+        var sheet = workbook.Worksheet(1);
+        Assert.Equal(" ", sheet.Cell("E2").GetText());
+        Assert.Equal("", sheet.Cell("E5").GetText());
+        Assert.Equal(2, sheet.Cell("A1").GetDouble());
+    }
+
+    private sealed class Person
+    {
+        public string? Name { get; set; }
+        public string Unused => throw new InvalidOperationException("Unreferenced properties should not be read.");
+    }
+
+    [Fact]
+    public void OnlyMembersUsedByTheRowAreRead()
+    {
+        using var template = CreateTemplate("{{items.Person.Name}}");
+        var items = new[] { new { Person = new Person() }, new { Person = new Person { Name = "IT" } } };
+        using var filled = new MemoryStream();
+        _templater.FillTemplate(filled, template, new { items });
+
+        using var workbook = new XLWorkbook(filled);
+        AssertStyledBlanks(filled, workbook, "E1");
+        Assert.Equal("IT", workbook.Worksheet(1).Cell("E2").GetText());
+    }
+
     private static MemoryStream CreateTemplate(params string[] values)
     {
         var template = new MemoryStream();

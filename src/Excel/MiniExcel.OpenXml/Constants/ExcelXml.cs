@@ -172,7 +172,7 @@ internal static class ExcelXml
                     <xdr:ext cx="{file.ImageWidthEmu ?? DefaultImageWidthEmu}" cy="{file.ImageHeightEmu ?? DefaultImageHeightEmu}" />
                     <xdr:pic>
                         <xdr:nvPicPr>
-                            <xdr:cNvPr id="{fileIndex + 1}" descr="" name="2a3f9147-58ea-4a79-87da-7d6114c4877b" />
+                            <xdr:cNvPr id="{fileIndex + 1}" descr="" name="Luovell Image {fileIndex + 1}" />
                             <xdr:cNvPicPr>
                                 <a:picLocks noChangeAspect="1" />
                             </xdr:cNvPicPr>

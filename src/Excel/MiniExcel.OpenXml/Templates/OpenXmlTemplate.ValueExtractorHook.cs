@@ -29,97 +29,56 @@ internal partial class OpenXmlTemplate
     private static readonly Regex ParametrizedSheetRegexImpl = new(@"\$([^$]+)\$", RegexOptions.Compiled);
 #endif
 
-    /// <summary>
-    /// Recursively flattens an object graph into a dictionary of "key.subkey" pairs and fully formats the values.
-    /// Includes protection against circular references and stack overflow via depth limiting.
-    /// </summary>
-    private void FlattenAndFormatValues(Dictionary<string, string> replacements, HashSet<string> nullKeys, string key, object? value, int maxDepth, PropertyInfo? propInfo = null)
+    private void FillNestedValues(XRowInfo row, string key, object value, PropertyInfo? parentProperty, int depth, HashSet<object> visited)
     {
-        // Initialize a HashSet with reference equality comparer to track visited objects and prevent infinite loops from circular references.
-        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance); 
+        var type = value.GetType();
+        if (depth >= _configuration.RecursivePropertiesMaxDepth || type.IsPrimitive || type.IsEnum ||
+            value is string or byte[] or decimal or DateTime or Guid || !visited.Add(value))
+            return;
 
-        // Start the recursive processing with initial depth set to 0.
-        TraverseAndFlatten(replacements, key, value, propInfo, maxDepth, 0, visited);
-        return;
-
-        // <summary>
-        // The internal recursive method that performs the actual object traversal, flattening, and formatting.
-        // </summary>
-        void TraverseAndFlatten(
-            Dictionary<string, string> replacements,
-            string key,
-            object? value,
-            PropertyInfo? propInfo,
-            int maxDepth,
-            int currentDepth,
-            HashSet<object> visited)
+        try
         {
-            if (value is null or DBNull)
+            if (value is IDictionary<string, object?> dictionary)
             {
-                nullKeys.Add(key);
-                replacements[key] = string.Empty;
+                // Dictionary entries inherit the format of the nearest enclosing property.
+                foreach (var (name, nested) in dictionary)
+                    Bind(key + "." + name, nested, parentProperty);
                 return;
             }
 
-            var type = value.GetType();
-
-            // 1. Primitive types / Enums: Format directly, do not consume depth and do not enter reference tracking.
-            if (type.IsPrimitive || type.IsEnum ||
-                type == typeof(string) || type == typeof(decimal) ||
-                type == typeof(DateTime) || type == typeof(Guid) ||
-                type == typeof(byte[]) ||
-                Nullable.GetUnderlyingType(type) != null)
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+            foreach (var property in type.GetProperties(flags))
             {
-                nullKeys.Remove(key);
-                replacements[key] = GetFormattedValueWithImages(propInfo, value, type);
+                var path = key + "." + property.Name;
+                if (property.CanRead && property.GetIndexParameters().Length == 0 && IsUsed(path))
+                    Bind(path, property.GetValue(value), property);
+            }
+            foreach (var field in type.GetFields(flags))
+            {
+                var path = key + "." + field.Name;
+                if (IsUsed(path))
+                    Bind(path, field.GetValue(value), null);
+            }
+        }
+        finally
+        {
+            visited.Remove(value);
+        }
+
+        bool IsUsed(string path) => row.RequestedKeys.Contains(path) || row.Parents.Contains(path);
+
+        void Bind(string path, object? nested, PropertyInfo? property)
+        {
+            if (nested is null or DBNull)
+            {
+                row.Values[path] = null;
                 return;
             }
 
-            // 2. Depth control: Safe fallback to string representation when exceeding the limit to avoid OOM/StackOverflow.
-            if (currentDepth >= maxDepth)
-                return;
-
-            // 3. Circular reference detection (only for reference types; value types cannot form reference loops).
-            if (!type.IsValueType && !visited.Add(value))
-                return;
-
-            try
-            {
-                // 4. Dictionary handling: Iterate through key-value pairs and recursively process values.
-                if (value is Dictionary<string, object> dict)
-                {
-                    foreach (var (innerKey, innerValue) in dict)
-                    {
-                        // Construct the new sub-key by appending the dictionary key.
-                        var subKey = string.Concat(key, ".", innerKey);
-                        TraverseAndFlatten(replacements, subKey, innerValue, propInfo, maxDepth, currentDepth + 1, visited);
-                    }
-                    return;
-                }
-
-                nullKeys.Remove(key);
-                replacements[key] = GetFormattedValueWithImages(propInfo, value, type);
-
-                // 5. Object property recursion: Get public instance properties filtering out indexers and write-only properties.
-                var properties = type
-                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(p => p.CanRead && p.GetIndexParameters().Length == 0);
-
-                foreach (var prop in properties)
-                {
-                    // Construct the new sub-key by appending the property name
-                    var subKey = string.Concat(key, ".", prop.Name);
-                    var subValue = prop.GetValue(value);
-                    TraverseAndFlatten(replacements, subKey, subValue, prop, maxDepth, currentDepth + 1, visited);
-                }
-            }
-            finally
-            {
-                // After loops (A -> B -> A) are excluded remove the current node from the visited set
-                // so that the same object can be accessed in different branches (A -> B, A -> C).
-                if (!type.IsValueType)
-                    visited.Remove(value);
-            }
+            if (row.RequestedKeys.Contains(path))
+                row.Values[path] = GetFormattedValueWithImages(property, nested, nested.GetType());
+            if (row.Parents.Contains(path))
+                FillNestedValues(row, path, nested, property, depth + 1, visited);
         }
     }
 
@@ -129,7 +88,7 @@ internal partial class OpenXmlTemplate
     /// it generates multiple sheets based on the elements of the enumerable and returns true.
     /// </summary>
     [CreateSyncVersion]
-    private async Task<(bool IsParametrized, int NewIndex)> TryExpandParametrizedSheetAsync(OpenXmlZip outputFileArchive, string originalSheetName, IDictionary<int, string> templateSharedStrings, int sheetIndex, List<(int Index, string Name)> allSheetInfos, ZipArchiveEntry templateSheet, IDictionary<string, object?> inputValues, CancellationToken cancellationToken = default)
+    private async Task<(bool IsParametrized, int NewIndex)> TryExpandParametrizedSheetAsync(OpenXmlZip outputFileArchive, string originalSheetName, TemplateSharedStrings templateSharedStrings, int sheetIndex, List<(int Index, string Name)> allSheetInfos, ZipArchiveEntry templateSheet, IDictionary<string, object?> inputValues, CancellationToken cancellationToken = default)
     {
         // Use regex to match the sheet name to pattern "$PlaceholderName$"
         var match = ParametrizedSheetRegexImpl.Match(originalSheetName);

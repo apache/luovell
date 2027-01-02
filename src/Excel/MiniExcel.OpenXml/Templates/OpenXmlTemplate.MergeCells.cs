@@ -15,8 +15,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-using Apache.Luovell.OpenXml.Reader;
-
 namespace Apache.Luovell.OpenXml.Templates;
 
 internal partial class OpenXmlTemplate
@@ -48,12 +46,13 @@ internal partial class OpenXmlTemplate
 #endif
         ).ConfigureAwait(false);
 
-        using var reader = await OpenXmlReader.CreateAsync(_outputFileStream, null, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var archive = await OpenXmlZip.CreateAsync(_outputFileStream, mode: ZipArchiveMode.Update, true, Encoding.UTF8, true, cancellationToken).ConfigureAwait(false);
+        ThrowHelper.ThrowIfInvalidOpenXml(_outputFileStream);
+        var archive = await OpenXmlZip.CreateAsync(_outputFileStream, mode: ZipArchiveMode.Update, false, Encoding.UTF8, true, cancellationToken).ConfigureAwait(false);
         await using  var disposableArchive = archive.ConfigureAwait(false);
 
-        //read sharedString
-        var sharedStrings = reader.SharedStrings;
+        var sharedEntry = archive.GetEntry(ExcelFileNames.SharedStrings);
+        using var sharedStrings = new TemplateSharedStrings(sharedEntry, _configuration);
+        await ReadTemplateSharedStringsAsync(sharedEntry, sharedStrings, cancellationToken).ConfigureAwait(false);
 
         //read all xlsx sheets
         var sheets = archive.ZipFile.Entries.Where(w =>
@@ -76,7 +75,7 @@ internal partial class OpenXmlTemplate
             var zipStream = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
             await using var disposableZipStream = zipStream.ConfigureAwait(false);
 
-            await GenerateSheetByUpdateModeAsync(sheet, zipStream, sheetStream, new Dictionary<string, object>(), sharedStrings, mergeCells: true, cancellationToken).ConfigureAwait(false);
+            await GenerateSheetByUpdateModeAsync(sheet, zipStream, sheetStream, sharedStrings, cancellationToken).ConfigureAwait(false);
         }
     }
 }

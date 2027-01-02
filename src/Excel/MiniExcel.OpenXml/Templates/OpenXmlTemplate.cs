@@ -15,7 +15,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-using Apache.Luovell.OpenXml.Reader;
 using CalcChainHelper = Apache.Luovell.OpenXml.Utils.CalcChainHelper;
 
 namespace Apache.Luovell.OpenXml.Templates;
@@ -62,42 +61,25 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
     [CreateSyncVersion]
     public async Task SaveAsByTemplateAsync(Stream templateStream, object value, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!templateStream.CanSeek)
             throw new ArgumentException("The template stream must be seekable");
 
         ResetImageState();
         using var imageStateScope = new ImageStateScope(this);
 
-        templateStream.Seek(0, SeekOrigin.Begin);
-        var templateReader = await OpenXmlReader.CreateAsync(templateStream, null, cancellationToken: cancellationToken).ConfigureAwait(false);
-        await using var disposableTemplateReader = templateReader.ConfigureAwait(false);
+        ThrowHelper.ThrowIfInvalidOpenXml(templateStream);
+        var templateArchive = await OpenXmlZip.CreateAsync(templateStream, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await using var disposableTemplateArchive = templateArchive.ConfigureAwait(false);
+        var originalArchive = templateArchive.ZipFile;
 
         var outputFileArchive = await OpenXmlZip.CreateAsync(_outputFileStream, mode: ZipArchiveMode.Create, true, Encoding.UTF8, isUpdateMode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
         await using var disposableOutputFileArchive = outputFileArchive.ConfigureAwait(false);
 
-        try
-        {
-            outputFileArchive.EntryCollection = templateReader.Archive.ZipFile.Entries; //TODO:need to remove
-        }
-        catch (InvalidDataException e)
-        {
-            throw new InvalidDataException($"An invalid OpenXml zip archive was detected, please check or open an issue for this error: {e.Message}");
-        }
+        outputFileArchive.EntryCollection = originalArchive.Entries;
+        foreach (var entry in templateArchive.Entries)
+            outputFileArchive.Entries.Add(entry.Key, entry.Value);
 
-        // foreach all templateStream and create file for _outputFileStream and not create sheet file
-        foreach (var entry in templateReader.Archive.ZipFile.Entries)
-        {
-            outputFileArchive.Entries.Add(entry.FullName.Replace('\\', '/'), entry);
-        }
-
-        // Create a new zip file for writing
-        templateStream.Position = 0;
-#if NET10_0_OR_GREATER
-        var originalArchive = await ZipArchive.CreateAsync(templateStream, ZipArchiveMode.Read, false, null, cancellationToken).ConfigureAwait(false);
-        await using var disposableArchive = originalArchive.ConfigureAwait(false);
-#else
-        using var originalArchive = new ZipArchive(templateStream, ZipArchiveMode.Read);
-#endif
         // sheet name map
         var sheetNamesMap = await GetSheetNameMapAsync(originalArchive, cancellationToken).ConfigureAwait(false);
         var templateDrawings = await GetTemplateDrawingPathsAsync(originalArchive, sheetNamesMap, cancellationToken).ConfigureAwait(false);
@@ -155,12 +137,11 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
             ).ConfigureAwait(false);
         }
 
-        //read sharedString
-        var templateSharedStrings = templateReader.SharedStrings;
-        templateStream.Position = 0;
+        var sharedEntry = templateArchive.GetEntry(ExcelFileNames.SharedStrings);
+        using var templateSharedStrings = new TemplateSharedStrings(sharedEntry, _configuration);
+        await ReadTemplateSharedStringsAsync(sharedEntry, templateSharedStrings, cancellationToken).ConfigureAwait(false);
 
-        //read all xlsx sheets
-        var templateSheets = templateReader.Archive.ZipFile.Entries
+        var templateSheets = originalArchive.Entries
             .Where(entry => entry.FullName.TrimStart('/').StartsWith(ExcelFileNames.WorksheetBase, StringComparison.OrdinalIgnoreCase));
 
         int sheetIdx = 0;
