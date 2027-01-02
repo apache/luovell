@@ -494,12 +494,12 @@ public sealed partial class OpenXmlImporter
         if (!hasHeaderRow)
             return firstRow.Keys;
 
+        // repeated header names are kept, so the count matches the number of columns
         var columnNames = new List<string>();
-        var uniqueNames = new HashSet<string>();
         foreach (var value in firstRow.Values)
         {
             var columnName = value?.ToString();
-            if (!string.IsNullOrWhiteSpace(columnName) && uniqueNames.Add(columnName!))
+            if (!string.IsNullOrWhiteSpace(columnName))
                 columnNames.Add(columnName!);
         }
 

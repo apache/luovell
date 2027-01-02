@@ -65,7 +65,7 @@ public class Issue1221Tests
     {
         var config = new CsvConfiguration { ReadEmptyFieldsAsDefault = readEmptyFieldsAsDefault };
 
-        await AssertColumnNames([" Id ", "", "Name", "name"], $" Id ,,Name,,Name,name\r\n{dataRow}", hasHeaderRow: true, config);
+        await AssertColumnNames([" Id ", "", "Name", "", "Name", "name"], $" Id ,,Name,,Name,name\r\n{dataRow}", hasHeaderRow: true, config);
     }
 
     [Fact]

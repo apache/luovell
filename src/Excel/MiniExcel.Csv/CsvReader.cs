@@ -165,6 +165,55 @@ internal sealed partial class CsvReader : IMiniExcelReader
     }
 
     [CreateSyncVersion]
+    internal async Task<ICollection<string>> GetColumnNamesAsync(bool hasHeaderRow, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (_stream.CanSeek)
+            _stream.Position = 0;
+
+        using var reader = _config.StreamReaderFunc(_stream);
+        while (await reader.ReadLineAsync(
+#if NET
+            cancellationToken
+#endif
+            ).ConfigureAwait(false) is { } row)
+        {
+            if (string.IsNullOrWhiteSpace(row))
+                continue;
+
+            string finalRow = row;
+
+            if (_config.ReadLineBreaksWithinQuotes)
+            {
+                while (finalRow.Count(c => c == '"') % 2 != 0)
+                {
+                    var nextPart = await reader.ReadLineAsync(
+#if NET
+                        cancellationToken
+#endif
+                    ).ConfigureAwait(false);
+
+                    if (nextPart is null)
+                        break;
+
+                    finalRow = string.Concat(finalRow, _config.NewLine, nextPart);
+                }
+            }
+
+            var read = Split(finalRow);
+
+            // repeated header names are kept, so the count matches the number of columns;
+            // CSV headers can also exceed Excel's column limit, so they are used as they are
+            return hasHeaderRow
+                ? read.Select(field => field ?? string.Empty).ToList()
+                : read.Select((_, i) => CellReferenceConverter.GetAlphabeticalIndex(i)).ToList();
+        }
+
+        return [];
+    }
+
+    [CreateSyncVersion]
     public IAsyncEnumerable<T> QueryAsync<T>(string? sheetName, string startCell, bool mapHeaderAsData, CancellationToken cancellationToken = default) where T : class, new()
     {
         var records = QueryAsync(false, sheetName, startCell, cancellationToken);

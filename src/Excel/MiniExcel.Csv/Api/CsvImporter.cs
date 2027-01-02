@@ -234,10 +234,7 @@ public partial class CsvImporter
         var reader = new CsvReader(stream, configuration, leaveOpen);
         await using var disposableReader = reader.ConfigureAwait(false);
 
-        await foreach (var row in reader.QueryCoreAsync(hasHeaderRow, "A1", includeHeaderRow: true, cancellationToken).ConfigureAwait(false))
-            return row.Keys;
-
-        return [];
+        return await reader.GetColumnNamesAsync(hasHeaderRow, cancellationToken).ConfigureAwait(false);
     }
 
     #endregion
