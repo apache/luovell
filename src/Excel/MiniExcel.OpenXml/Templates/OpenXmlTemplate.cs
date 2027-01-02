@@ -167,6 +167,10 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
         // collect all sheet info for batch add to config, avoid duplicated and missing sheet name when create mode
         List<(int Index, string Name)> allSheetInfos = [];
 
+        var horizontalCollection = _configuration.HorizontalTemplateCollection is { Length: > 0 } name
+            ? new HorizontalCollection(name)
+            : null;
+
         foreach (var templateSheet in templateSheets)
         {
             // XRowInfos must be cleared for every sheet or it'll cause duplicates: https://user-images.githubusercontent.com/12729184/115003101-0fcab700-9ed8-11eb-9151-ca4d7b86d59e.png
@@ -179,7 +183,7 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
             var inputValues = _inputValueExtractor.ToValueDictionary(value);
             sheetNamesMap.TryGetValue(templateSheetPath, out var sheetName);
 
-            if (await TryExpandParametrizedSheetAsync(outputFileArchive, sheetName, templateSharedStrings, sheetIdx, allSheetInfos, templateSheet, inputValues, cancellationToken).ConfigureAwait(false) is (true, var newIndex))
+            if (await TryExpandParametrizedSheetAsync(outputFileArchive, sheetName, templateSharedStrings, sheetIdx, allSheetInfos, templateSheet, inputValues, horizontalCollection, cancellationToken).ConfigureAwait(false) is (true, var newIndex))
             {
                 sheetIdx = newIndex;
             }
@@ -200,7 +204,7 @@ internal partial class OpenXmlTemplate : IMiniExcelTemplate
                 if (templateSheetRels.Contains(templateRelsPath))
                     _sheetTemplateRels[sheetIdx] = templateRelsPath;
 
-                await GenerateSheetByCreateModeAsync(templateSheet, outputZipSheetEntryStream, inputValues, templateSharedStrings, cancellationToken: cancellationToken).ConfigureAwait(false);
+                await GenerateSheetByCreateModeAsync(templateSheet, outputZipSheetEntryStream, inputValues, templateSharedStrings, horizontalCollection, cancellationToken: cancellationToken).ConfigureAwait(false);
                 // disposing writer disposes streams as well, read and parse calc functions before that
 
                 allSheetInfos.Add((sheetIdx, sheetName));

@@ -113,7 +113,7 @@ internal partial class OpenXmlTemplate
     }
 
     [CreateSyncVersion]
-    private async Task GenerateSheetByCreateModeAsync(ZipArchiveEntry templateSheetZipEntry, Stream outputZipSheetEntryStream, IDictionary<string, object?> inputMaps, IDictionary<int, string> sharedStrings, bool mergeCells = false, CancellationToken cancellationToken = default)
+    private async Task GenerateSheetByCreateModeAsync(ZipArchiveEntry templateSheetZipEntry, Stream outputZipSheetEntryStream, IDictionary<string, object?> inputMaps, IDictionary<int, string> sharedStrings, HorizontalCollection? horizontalCollection, bool mergeCells = false, CancellationToken cancellationToken = default)
     {
         var newTemplateStream = await templateSheetZipEntry.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var disposableNewTemplateStream = newTemplateStream.ConfigureAwait(false);
@@ -134,9 +134,10 @@ internal partial class OpenXmlTemplate
         FillMissingReferences(rows);
 
         InjectSharedStrings(sharedStrings, rows);
+        var horizontal = ExpandHorizontalCollection(worksheet!, rows, inputMaps, horizontalCollection, cancellationToken);
         GetMergeCells(worksheet);
         AddMissingMergeAnchorCells(newSheetData);
-        UpdateDimensionAndGetRowsInfo(inputMaps, worksheet, rows, !mergeCells);
+        UpdateDimensionAndGetRowsInfo(inputMaps, worksheet, rows, !mergeCells, horizontal);
         PreserveInlineStringSpaces(rows);
 
 #if NET
@@ -1434,7 +1435,7 @@ internal partial class OpenXmlTemplate
         }
     }
 
-    private void UpdateDimensionAndGetRowsInfo(IDictionary<string, object?> inputMaps, XElement worksheet, IEnumerable<XElement> rows, bool changeRowIndex = true)
+    private void UpdateDimensionAndGetRowsInfo(IDictionary<string, object?> inputMaps, XElement worksheet, IEnumerable<XElement> rows, bool changeRowIndex = true, HorizontalFill? horizontal = null)
     {
         string[] refs;
         if (worksheet.Element(SpreadsheetNs + "dimension") is { } dimension && 
@@ -1482,7 +1483,7 @@ internal partial class OpenXmlTemplate
                     cell.SetAttributeValue("r", $"{StringHelper.GetLetters(r)}{{{{$rowindex}}}}");
                 }
 
-                var v = cell.Element(SpreadsheetNs + "v") ?? cell.Element(SpreadsheetNs + "is")?.Element(SpreadsheetNs + "t");
+                var v = CellText(cell);
                 if (v?.Value is null)
                     continue;
 
@@ -1512,8 +1513,9 @@ internal partial class OpenXmlTemplate
                         break;
                     }
 
+                    var isHorizontal = horizontal is not null && propNames[0] == horizontal.Name;
                     //cellValue = inputMaps[propNames[0]] - 1. From left to right, only the first set is used as the basis for the list
-                    if (cellValue is IEnumerable value and not (string or byte[]))
+                    if (!isHorizontal && cellValue is IEnumerable value and not (string or byte[]))
                     {
                         if (xRowInfo.IEnumerableMercell is null && _xMergeCellInfos.TryGetValue(r, out var info))
                         {
@@ -1653,7 +1655,7 @@ internal partial class OpenXmlTemplate
 
                         break;
                     }
-                    else if (cellValue is DataTable dt)
+                    else if (!isHorizontal && cellValue is DataTable dt)
                     {
                         if (xRowInfo.CellIEnumerableValues is null)
                         {
@@ -1710,13 +1712,15 @@ internal partial class OpenXmlTemplate
                     {
                         // Resolve the full property path so that nested scalars such as {{Company.Logo}} work.
                         var resolvedValue = cellValue;
-                        if (propNames.Length > 1 && !TryResolvePropertyPath(cellValue, propNames, resolveNullParent: !isMultiMatch, out resolvedValue))
+                        if (isHorizontal)
+                            resolvedValue = horizontal!.Resolve(r, propNames);
+                        else if (propNames.Length > 1 && !TryResolvePropertyPath(cellValue, propNames, resolveNullParent: !isMultiMatch, out resolvedValue))
                             continue;
 
                         if (GetImageMarker(resolvedValue) is { } imageMarker)
                         {
                             SetCellType(cell, ExcelDataTypes.InlineString);
-                            v = cell.Element(SpreadsheetNs + "v") ?? cell.Element(SpreadsheetNs + "is")?.Element(SpreadsheetNs + "t");
+                            v = CellText(cell);
                             v?.SetValue(v.Value.Replace($"{{{{{formatText}}}}}", imageMarker));
                             continue;
                         }
@@ -1762,7 +1766,7 @@ internal partial class OpenXmlTemplate
                         }
 
                         // Re-acquire v after SetCellType may have changed DOM structure
-                        v = cell.Element(SpreadsheetNs + "v") ?? cell.Element(SpreadsheetNs + "is")?.Element(SpreadsheetNs + "t");
+                        v = CellText(cell);
                         v?.SetValue(v.Value.Replace($"{{{{{formatText}}}}}", cellValueStr)); //TODO: auto check type and set value
                     }
                 }

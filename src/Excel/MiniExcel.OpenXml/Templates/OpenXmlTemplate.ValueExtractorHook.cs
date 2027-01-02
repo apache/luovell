@@ -129,7 +129,7 @@ internal partial class OpenXmlTemplate
     /// it generates multiple sheets based on the elements of the enumerable and returns true.
     /// </summary>
     [CreateSyncVersion]
-    private async Task<(bool IsParametrized, int NewIndex)> TryExpandParametrizedSheetAsync(OpenXmlZip outputFileArchive, string originalSheetName, IDictionary<int, string> templateSharedStrings, int sheetIndex, List<(int Index, string Name)> allSheetInfos, ZipArchiveEntry templateSheet, IDictionary<string, object?> inputValues, CancellationToken cancellationToken = default)
+    private async Task<(bool IsParametrized, int NewIndex)> TryExpandParametrizedSheetAsync(OpenXmlZip outputFileArchive, string originalSheetName, IDictionary<int, string> templateSharedStrings, int sheetIndex, List<(int Index, string Name)> allSheetInfos, ZipArchiveEntry templateSheet, IDictionary<string, object?> inputValues, HorizontalCollection? horizontalCollection, CancellationToken cancellationToken = default)
     {
         // Use regex to match the sheet name to pattern "$PlaceholderName$"
         var match = ParametrizedSheetRegexImpl.Match(originalSheetName);
@@ -179,7 +179,7 @@ internal partial class OpenXmlTemplate
 
             // Generate the sheet content based on the template and current sub-values
             _currentSheetIndex = sheetIndex;
-            await GenerateSheetByCreateModeAsync(templateSheet, newSheetStream, subValues, templateSharedStrings, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await GenerateSheetByCreateModeAsync(templateSheet, newSheetStream, subValues, templateSharedStrings, horizontalCollection, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             // Append calculation chain content for the newly created sheet
             _calcChainContent.Append(CalcChainHelper.GetCalcChainContent(_calcChainCellRefs, sheetIndex));
