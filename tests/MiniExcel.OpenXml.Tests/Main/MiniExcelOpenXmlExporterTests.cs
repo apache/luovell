@@ -142,6 +142,28 @@ public class MiniExcelOpenXmlExporterTests(ITestOutputHelper output)
         Assert.Equal("A1:C2", (string?)dimension?.Attribute("ref"));
     }
 
+    private sealed record SingleColumnRow(int Id);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptySingleColumnWithoutHeaderUsesFirstRowForDimensionAndFilter(bool useAsync)
+    {
+        using var stream = new MemoryStream();
+        var rows = Array.Empty<SingleColumnRow>();
+        if (useAsync)
+            await _excelExporter.ExportAsync(stream, rows, printHeader: false);
+        else
+            _excelExporter.Export(stream, rows, printHeader: false);
+
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        using var worksheet = archive.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var sheet = XElement.Load(worksheet);
+        var ns = sheet.Name.Namespace;
+        Assert.Equal("A1:A1", (string?)sheet.Element(ns + "dimension")?.Attribute("ref"));
+        Assert.Equal("A1:A1", (string?)sheet.Element(ns + "autoFilter")?.Attribute("ref"));
+    }
+
     [Fact]
     public void SaveAsFileWithDimensionByICollection()
     {
