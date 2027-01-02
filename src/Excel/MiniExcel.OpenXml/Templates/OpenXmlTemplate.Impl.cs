@@ -1502,13 +1502,26 @@ internal partial class OpenXmlTemplate
                     if (propNames[0].StartsWith("$")) //e.g:"$rowindex" it doesn't need to check cell value type
                         continue;
 
+                    // A top-level dictionary key can itself contain dots (e.g. {{A1.1}} for an
+                    // "A1.1" entry). Splitting first would look up "A1" and never find it, so try the
+                    // full expression as a key before treating it as a dotted property path. A
+                    // collection or table under the full key still goes through the path handling
+                    // below, which needs the member segment.
+                    if (propNames.Length > 1
+                        && inputMaps.TryGetValue(formatText, out var dottedKeyValue)
+                        && dottedKeyValue is not DataTable
+                        && !(dottedKeyValue is IEnumerable && dottedKeyValue is not (string or byte[])))
+                    {
+                        propNames = [formatText];
+                    }
+
                     // TODO: default if not contain property key, clean the template string
                     if (!inputMaps.TryGetValue(propNames[0], out var cellValue))
                     {
                         if (!_configuration.IgnoreTemplateParameterMissing)
                             throw new KeyNotFoundException($"The parameter '{propNames[0]}' was not found.");
 
-                        v?.Value = v.Value.Replace($"{{{{{propNames[0]}}}}}", "");
+                        v?.Value = v.Value.Replace($"{{{{{formatText}}}}}", "");
                         break;
                     }
 
