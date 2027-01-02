@@ -29,7 +29,7 @@ $officeExtensions = @(
 $manifestPath = Join-Path $repositoryRoot "docs/legal/test-fixture-provenance.json"
 $requiredFiles = @(
     "src/logo_asf.png",
-    "src/miniexcel.snk"
+    "src/luovell.snk"
 )
 
 Push-Location $repositoryRoot

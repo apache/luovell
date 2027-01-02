@@ -54,7 +54,7 @@
          depth below src/ (src/Excel/<project>, for example). -->
     <PropertyGroup>
         <SignAssembly>True</SignAssembly>
-        <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)miniexcel.snk</AssemblyOriginatorKeyFile>
+        <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)luovell.snk</AssemblyOriginatorKeyFile>
     </PropertyGroup>
 
     <ItemGroup>

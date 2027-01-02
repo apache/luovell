@@ -72,7 +72,7 @@ neutral images.
 | ExcelDataReader-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | `tests/data/images/test-image-*.png` | Generated geometrically by this project; these files contain no third-party logos |
 | `src/logo_asf.png` | Official ASF logo used for Luovell package branding; retained as Apache trademark material |
-| `src/miniexcel.snk` | Project strong-name key introduced by the project signing setup |
+| `src/luovell.snk` | Project strong-name key introduced by the project signing setup |
 | Historical XLSX test files | Removed; all consumers use deterministic project-generated OOXML |
 | Historical DOCX/XLS/XLSM test files | Removed and replaced with test-time generation |
 
