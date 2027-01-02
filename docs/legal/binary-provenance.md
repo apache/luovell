@@ -28,8 +28,8 @@ records.
 
 The provenance check scans the whole Git repository for tracked or newly added
 files with known binary extensions. This avoids relying on a directory allowlist
-that could miss a binary outside the test-data folders. Explicit package icon
-paths are validated separately.
+that could miss a binary outside the test-data folders. The Apache package logo
+and the strong-name key used by package builds are validated separately.
 
 Run the check from the repository root:
 
@@ -71,6 +71,8 @@ neutral images.
 | ExcelNumberFormat-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | ExcelDataReader-derived source | MIT; the complete license is appended to the root `LICENSE` file |
 | `tests/data/images/test-image-*.png` | Generated geometrically by this project; these files contain no third-party logos |
+| `src/logo_asf.png` | Official ASF logo used for Luovell package branding; retained as Apache trademark material |
+| `src/miniexcel.snk` | Project strong-name key introduced by the project signing setup |
 | Historical XLSX test files | Removed; all consumers use deterministic project-generated OOXML |
 | Historical DOCX/XLS/XLSM test files | Removed and replaced with test-time generation |
 

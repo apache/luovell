@@ -20,7 +20,7 @@ $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
 $binaryExtensions = @(
     ".bmp", ".doc", ".docm", ".docx", ".eot", ".gif", ".ico", ".jpeg", ".jpg",
-    ".otf", ".pdf", ".png", ".ppt", ".pptx", ".ttf", ".webp", ".woff", ".woff2",
+    ".otf", ".pdf", ".png", ".ppt", ".pptx", ".snk", ".ttf", ".webp", ".woff", ".woff2",
     ".xls", ".xlsm", ".xlsx"
 )
 $officeExtensions = @(
@@ -28,9 +28,8 @@ $officeExtensions = @(
 )
 $manifestPath = Join-Path $repositoryRoot "docs/legal/test-fixture-provenance.json"
 $requiredFiles = @(
-    "src/icon.png",
     "src/logo_asf.png",
-    "src/Word/MiniWord/icon.png"
+    "src/miniexcel.snk"
 )
 
 Push-Location $repositoryRoot

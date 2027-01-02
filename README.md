@@ -838,7 +838,16 @@ var config = new OpenXmlConfiguration
 lv.SaveAs("Book1.xlsx", dt, configuration: config);
 ```
 
-![image](docs/images/freeze-pane-1.png)
+In the generated sheet, row 1 and columns A:B remain visible while the rest of
+the worksheet scrolls:
+
+| Row | A | B | C | D |
+| --- | --- | --- | --- | --- |
+| 1 (frozen) | Header A | Header B | Header C | Header D |
+| 2 | `test` | `0` | `13/07/2022` | … |
+| 3 | `test2` | `-1.2E+09` | `13/07/2024` | … |
+
+The frozen area is the top row plus the first two columns.
 
 #### 14. Compression level
 
@@ -1285,13 +1294,20 @@ lv.SaveAsByTemplate(path, templatePath, value);
 ```
 
 #### 10. Formulas
-Prefix your formula with `$` and use `$enumrowstart` and `$enumrowend` to mark references to the enumerable start and end rows:
+Prefix your formula with `$` and use `$enumrowstart` and `$enumrowend` to mark
+references to the enumerable start and end rows. A template can contain:
 
-![image](docs/images/template-formulas-1.png)
+| Row | Name | Department | Salary |
+| --- | --- | --- | --- |
+| 1 | `{{employees.name}}` | `{{employees.department}}` | `{{employees.salary}}` |
+| 2 | Avg. Salary |  | `$=AVERAGE(C{{$enumrowstart}}:C{{$enumrowend}})` |
 
-When the template is rendered, the `$` prefix will be removed and `$enumrowstart` and `$enumrowend` will be replaced with the start and end row numbers of the enumerable:
+When the template is rendered, the `$` prefix is removed and the enumerable
+markers are replaced with the generated row range:
 
-![image](docs/images/template-formulas-2.png)
+```text
+AVERAGE(C1:C8)
+```
 
 _Other examples_:
 
