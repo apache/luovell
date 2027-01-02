@@ -79,7 +79,7 @@ namespace Apache.Luovell
             ReplaceForeachStatements(xmlElement, package, part, tags);
 
             var tables = xmlElement.Descendants(part.WordNamespace + "tbl")
-                .Where(x => GetInnerText(x).Contains("{{"))
+                .Where(x => !x.Ancestors(part.WordNamespace + "tbl").Any() && GetInnerText(x).Contains("{{"))
                 .ToArray();
 
             foreach (var table in tables)
@@ -97,105 +97,129 @@ namespace Apache.Luovell
             MiniWordPart part,
             Dictionary<string, object> tags)
         {
-            var rows = table.Descendants(part.WordNamespace + "tr").ToArray();
+            var word = part.WordNamespace;
+            var rows = table.Descendants(word + "tr")
+                .Where(row => row.Ancestors(word + "tbl").First() == table)
+                .ToArray();
 
             foreach (var row in rows)
             {
-                var innerText = GetInnerText(row)
+                // Descendant tables have their own collection paths and row templates.
+                var paragraphs = row.Descendants(word + "p")
+                    .Where(p => p.Ancestors(word + "tr").First() == row);
+                var innerText = string.Concat(paragraphs.Select(GetInnerText))
                     .Replace("{{foreach", "")
                     .Replace("endforeach}}", "")
                     .Replace("{{if(", "")
                     .Replace(")if", "")
                     .Replace("endif}}", "");
 
-                var matches = Regex.Matches(innerText, "(?<={{).*?\\..*?(?=}})")
-                    .Cast<Match>()
-                    .GroupBy(x => x.Value)
-                    .Select(x => x.First().Value)
-                    .ToArray();
-
-                if (matches.Length > 0)
+                var hasNestedContent = innerText.Contains("@foreach") || row.Descendants(word + "tbl").Any();
+                if (!hasNestedContent && !innerText.Contains("{{"))
                 {
-                    var listLevelKeys = matches
-                        .Select(x => x.Substring(0, x.LastIndexOf('.')))
-                        .Distinct()
-                        .ToArray();
+                    continue;
+                }
 
-                    if (listLevelKeys.Length > 2)
+                var paths = Regex.Matches(innerText, @"\{\{([^{}]+)\.[^{}.]+\}\}")
+                    .Cast<Match>()
+                    .Select(match => match.Groups[1].Value)
+                    .Distinct()
+                    .ToArray();
+                if (paths.Length > 2)
+                {
+                    throw new NotSupportedException(
+                        "MiniWord doesn't support more than 2 list in same row");
+                }
+
+                var path = paths.FirstOrDefault();
+                object value = null;
+                if (path != null && !tags.TryGetValue(path, out value))
+                {
+                    value = GetObjVal(tags, path);
+                }
+
+                if (value is IEnumerable items && !(value is IDictionary) && !(value is string))
+                {
+                    foreach (var item in items)
                     {
-                        throw new NotSupportedException(
-                            "MiniWord doesn't support more than 2 list in same row");
-                    }
-
-                    var tagObject = GetObjVal(tags, listLevelKeys[0]);
-                    if (tagObject == null)
-                    {
-                        continue;
-                    }
-
-                    var values = tagObject as IEnumerable;
-                    if (values == null)
-                    {
-                        var valuesByKey = new Dictionary<string, object>();
-                        foreach (var property in tagObject.GetType().GetProperties())
-                        {
-                            valuesByKey[listLevelKeys[0] + "." + property.Name] =
-                                property.GetValue(tagObject);
-                        }
-
-                        ReplaceIfStatements(row, tags: tagObject.ToDictionary());
-                        ReplaceText(row, package, part, valuesByKey);
-                        continue;
-                    }
-
-                    foreach (var item in values)
-                    {
-                        var valuesByKey = new Dictionary<string, object>();
-                        var dictionary = item as IDictionary;
                         var newRow = new XElement(row);
-
-                        if (dictionary != null)
-                        {
-                            foreach (DictionaryEntry entry in dictionary)
-                            {
-                                valuesByKey[listLevelKeys[0] + "." + entry.Key] = entry.Value;
-                            }
-                        }
-                        else
-                        {
-                            foreach (var property in item.GetType().GetProperties())
-                            {
-                                valuesByKey[listLevelKeys[0] + "." + property.Name] =
-                                    property.GetValue(item);
-                            }
-                        }
-
-                        ReplaceIfStatements(newRow, tags: valuesByKey);
-                        ReplaceText(newRow, package, part, valuesByKey);
-
-                        if (table.Descendants(part.WordNamespace + "tr").Contains(row))
-                        {
-                            row.AddBeforeSelf(newRow);
-                        }
-                        else
-                        {
-                            table.Add(newRow);
-                        }
+                        GenerateRow(newRow, package, part, tags, path, item, hasNestedContent);
+                        row.AddBeforeSelf(newRow);
                     }
-
                     row.Remove();
                 }
                 else
                 {
-                    var matchTextProperty = new Regex(@"(?<={{).*?\.?.*?(?=}})")
-                        .Match(innerText);
+                    GenerateRow(row, package, part, tags, path, value, hasNestedContent);
+                }
+            }
+        }
 
-                    if (matchTextProperty.Success)
+        private static void GenerateRow(
+            XElement row,
+            MiniWordPackage package,
+            MiniWordPart part,
+            Dictionary<string, object> tags,
+            string path,
+            object item,
+            bool hasNestedContent)
+        {
+            var word = part.WordNamespace;
+            var rowTags = tags;
+            var nestedTags = tags;
+            Dictionary<string, object> properties = null;
+            if (item != null)
+            {
+                properties = new Dictionary<string, object>();
+                if (item is IDictionary dictionary)
+                {
+                    foreach (DictionaryEntry entry in dictionary)
                     {
-                        ReplaceText(row, package, part, tags);
+                        properties[entry.Key.ToString()] = entry.Value;
+                    }
+                }
+                else
+                {
+                    foreach (var property in item.GetType().GetProperties())
+                    {
+                        properties[property.Name] = property.GetValue(item);
+                    }
+                }
+
+                rowTags = properties.ToDictionary(pair => path + "." + pair.Key, pair => pair.Value);
+                if (hasNestedContent)
+                {
+                    // Resolve both Lines.Item and Orders.Lines.Item against this order.
+                    nestedTags = new Dictionary<string, object>(tags) { [path] = properties };
+                    foreach (var property in properties)
+                    {
+                        nestedTags[property.Key] = property.Value;
+                        nestedTags[path + "." + property.Key] = property.Value;
                     }
                 }
             }
+
+            if (hasNestedContent)
+            {
+                var cells = row.Descendants(word + "tc").Where(c => c.Ancestors(word + "tr").First() == row);
+                foreach (var cell in cells.ToArray())
+                {
+                    ReplaceForeachStatements(cell, package, part, nestedTags);
+                }
+
+                var tables = row.Descendants(word + "tbl")
+                    .Where(table => table.Ancestors(word + "tr").First() == row && GetInnerText(table).Contains("{{"));
+                foreach (var table in tables.ToArray())
+                {
+                    GenerateTable(table, package, part, nestedTags);
+                }
+            }
+
+            if (properties != null)
+            {
+                ReplaceIfStatements(row, properties);
+            }
+            ReplaceText(row, package, part, rowTags);
         }
 
         private static object GetObjVal(object source, string propertyNames)
@@ -784,14 +808,21 @@ namespace Apache.Luovell
         {
             const string beginKey = "@foreach";
             const string endKey = "@endforeach";
-            var between = GetBetweenElements(xmlElement, beginKey, endKey, false);
-
-            while (between != null && between.Count > 0)
+            var word = part.WordNamespace;
+            while (true)
             {
-                var begin = xmlElement.Descendants(part.WordNamespace + "p")
-                    .FirstOrDefault(x => GetInnerText(x).Contains(beginKey));
-                var end = xmlElement.Descendants(part.WordNamespace + "p")
-                    .FirstOrDefault(x => GetInnerText(x).Contains(endKey));
+                // Leave loops inside tables for the row that supplies their data.
+                var begin = xmlElement.Descendants(word + "p")
+                    .FirstOrDefault(p => GetInnerText(p).Contains(beginKey) &&
+                        !p.Ancestors().TakeWhile(a => a != xmlElement).Any(a => a.Name == word + "tbl"));
+                var end = begin?.ElementsAfterSelf(word + "p")
+                    .FirstOrDefault(p => GetInnerText(p).Contains(endKey));
+                if (end == null)
+                {
+                    return;
+                }
+
+                var between = begin.ElementsAfterSelf().TakeWhile(element => element != end).ToList();
                 var match = Regex.Match(
                     GetInnerText(begin),
                     @".*{{(\w+(\.\w+)*)}}.*");
@@ -807,9 +838,9 @@ namespace Apache.Luovell
 
                 var insertionPoint = between.LastOrDefault();
                 var templates = between.Select(x => new XElement(x)).ToList();
-                var source = GetObjVal(data, key) as IList;
+                var source = (data.TryGetValue(key, out var value) ? value : GetObjVal(data, key)) as IList;
 
-                if (source != null && source.Count > 0)
+                if (between.Count > 0 && source != null && source.Count > 0)
                 {
                     var current = between;
                     for (var index = 0; index < source.Count; index++)
@@ -849,40 +880,7 @@ namespace Apache.Luovell
                         element.Remove();
                     }
                 }
-
-                between = GetBetweenElements(xmlElement, beginKey, endKey, false);
             }
-        }
-
-        private static List<XElement> GetBetweenElements(
-            XElement source,
-            string beginKey,
-            string endKey,
-            bool copy)
-        {
-            var wordNamespace = source.Name.Namespace;
-            var begin = source.Descendants(wordNamespace + "p")
-                .FirstOrDefault(x => GetInnerText(x).Contains(beginKey));
-            var container = begin?.Parent;
-
-            if (container == null)
-            {
-                return null;
-            }
-
-            var result = new List<XElement>();
-            foreach (var element in begin.ElementsAfterSelf())
-            {
-                result.Add(copy ? new XElement(element) : element);
-                if (element.Name == wordNamespace + "p" &&
-                    GetInnerText(element).Contains(endKey))
-                {
-                    result.RemoveAt(result.Count - 1);
-                    return result;
-                }
-            }
-
-            return result;
         }
 
         private static void ReplaceIfStatements(
