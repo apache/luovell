@@ -669,6 +669,44 @@ public class MiniExcelOpenXmlImporterTests(ITestOutputHelper output)
         Assert.Equal(new DateOnly(2020, 6, 1), query[7].DateWithFormat);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SheetDimensionsIncludeLastRowAndColumnOfStreamingExport(bool useAsync)
+    {
+        using var path = AutoDeletingPath.Create();
+        var rows = Enumerable.Range(1, 2).Select(i => new { Id = i, Value = i * 10 });
+        _excelExporter.Export(path.ToString(), rows);
+        Assert.Null(SheetHelper.GetFirstSheetDimensionRefValue(path.ToString()));
+
+        var dimensions = useAsync
+            ? await _excelImporter.GetSheetDimensionsAsync(path.ToString())
+            : _excelImporter.GetSheetDimensions(path.ToString());
+
+        var range = Assert.Single(dimensions);
+        Assert.Equal(3, range.Rows.Count);
+        Assert.Equal(2, range.Columns.Count);
+    }
+
+    [Theory]
+    [InlineData("<row><c r=\"A1\"><v>1</v></c></row>", 1, 1)]
+    [InlineData("<row><c><v>1</v></c><c><v>2</v></c></row>", 1, 2)]
+    [InlineData("<row><c r=\"A1\"><v>1</v></c></row><row><c><v>2</v></c></row>", 2, 1)]
+    public void SheetDimensionsCountCellsWithoutDimensionMetadata(string rows, int rowCount, int columnCount)
+    {
+        using var path = AutoDeletingPath.Create();
+        _excelExporter.Export(path.ToString(), new[] { new { Id = 1 } });
+        SheetHelper.ReplaceFirstSheetXml(path.ToString(), $"""
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <sheetData>{rows}</sheetData>
+            </worksheet>
+            """);
+
+        var range = Assert.Single(_excelImporter.GetSheetDimensions(path.ToString()));
+        Assert.Equal(rowCount, range.Rows.Count);
+        Assert.Equal(columnCount, range.Columns.Count);
+    }
+
     [Fact]
     public void SheetDimensionsTest()
     {

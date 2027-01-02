@@ -820,8 +820,8 @@ internal partial class OpenXmlReader : IMiniExcelReader
 
         foreach (var sheet in sheets)
         {
-            var maxRowIndex = -1;
-            var maxColumnIndex = -1;
+            var maxRowIndex = 0;
+            var maxColumnIndex = 0;
 
             string? startCell = null;
             string? endCell = null;
@@ -841,8 +841,6 @@ internal partial class OpenXmlReader : IMiniExcelReader
                         {
                             if (CellReferenceConverter.TryParseCellReference(r, out var column, out var row))
                             {
-                                column--;
-                                row--;
                                 maxRowIndex = Math.Max(maxRowIndex, row);
                                 maxColumnIndex = Math.Max(maxColumnIndex, column);
                             }
@@ -877,6 +875,8 @@ internal partial class OpenXmlReader : IMiniExcelReader
 
             if (withoutCr)
             {
+                // This pass reads the sheet again from the first row.
+                maxRowIndex = 0;
                 var sheetStream = await sheet.OpenAsync(cancellationToken).ConfigureAwait(false);
                 await using var disposableSheetStream = sheetStream.ConfigureAwait(false);
 
@@ -904,7 +904,7 @@ internal partial class OpenXmlReader : IMiniExcelReader
                                 if (!await reader.ReadFirstContentAsync(cancellationToken).ConfigureAwait(false))
                                     continue;
 
-                                var cellIndex = -1;
+                                var cellIndex = 0;
                                 while (!reader.EOF)
                                 {
                                     if (reader.IsStartElement("c", Ns))
