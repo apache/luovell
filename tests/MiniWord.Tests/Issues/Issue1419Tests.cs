@@ -80,6 +80,43 @@ public class Issue1419Tests
     }
 
     [Fact]
+    public async Task ListComparisonPreservesBothOperands()
+    {
+        var values = new Dictionary<string, object> { ["Items"] = new[] { 5 } };
+        Assert.Equal("matched", await Render("{{if({{Items}},==,{{Items}})ifmatchedendif}}", values, false));
+    }
+
+    [Fact]
+    public async Task ConditionDoesNotEnumerateTheListBeforeDisplay()
+    {
+        var reads = 0;
+        IEnumerable<int> Items()
+        {
+            yield return ++reads;
+        }
+
+        var values = new Dictionary<string, object> { ["Items"] = Items() };
+        var template = WordTemplate.Create(WordTemplate.Paragraph("{{if({{Items}},!=,)ifmatchedendif}}"),
+            WordTemplate.Paragraph("{{Items}}"));
+        var bytes = await WordTemplate.Render(template, values, true);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        Assert.Equal("matched1", document.MainDocumentPart!.Document.InnerText);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public async Task RepeatedTextHasWordBreaksBetweenNumbers()
+    {
+        var values = new Dictionary<string, object> { ["Items"] = new[] { 5, 6 }, ["Names"] = new[] { "Bob", "Ann" } };
+        var template = WordTemplate.Create(WordTemplate.Paragraph("{{Items}} {{Names}}"));
+        var bytes = await WordTemplate.Render(template, values, false);
+        using var stream = new MemoryStream(bytes);
+        using var document = WordprocessingDocument.Open(stream, false);
+        Assert.Equal(3, document.MainDocumentPart!.Document.Descendants<Break>().Count());
+    }
+
+    [Fact]
     public async Task ListInATableRowWritesOneItemPerLine()
     {
         var table = new Table(new TableProperties(), new TableGrid(new GridColumn()),

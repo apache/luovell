@@ -663,15 +663,21 @@ namespace Apache.Luovell
             MiniWordPackage package,
             MiniWordPart part)
         {
-            var joined = value.JoinPlainValues();
-            if (joined != value)
-            {
-                // A condition on the list itself compares the same text as before, since "5\n6" would parse as a date.
-                text.Value = Regex.Replace(
-                    text.Value, @"{{if\(\s*{{" + Regex.Escape(key) + "}}", _ => "{{if(" + value);
-                value = joined;
-            }
             var placeholder = "{{" + key + "}}";
+            if (value.IsPlainValueList())
+            {
+                // Conditions compare the original list representation on either side.
+                // Only enumerate a list when the template also displays its contents.
+                if (text.Value.Contains("{{if("))
+                {
+                    text.Value = Regex.Replace(text.Value, @"{{if\(.*?\)if",
+                        match => match.Value.Replace(placeholder, value.ToString()), RegexOptions.Singleline);
+                    if (!text.Value.Contains(placeholder))
+                        return;
+                }
+
+                value = string.Join("\n", ((System.Collections.IEnumerable)value).Cast<object>().Select(FormatValue));
+            }
             var strings = value as IEnumerable<string>;
 
             if (strings != null && !(value is string))
@@ -688,6 +694,7 @@ namespace Apache.Luovell
                     clone.Value = EvaluateIfStatement(
                         text.Value.Replace(placeholder, item));
                     text.AddBeforeSelf(clone);
+                    AddLineBreaks(clone);
                     first = false;
                 }
 
@@ -756,11 +763,13 @@ namespace Apache.Luovell
             }
             else
             {
-                var formatted = value is DateTime
-                    ? ((DateTime)value).ToString("yyyy-MM-dd HH:mm:ss")
-                    : value?.ToString();
-                text.Value = text.Value.Replace(placeholder, formatted ?? string.Empty);
+                text.Value = text.Value.Replace(placeholder, FormatValue(value));
             }
+        }
+
+        private static string FormatValue(object value)
+        {
+            return value is DateTime date ? date.ToString("yyyy-MM-dd HH:mm:ss") : value?.ToString() ?? string.Empty;
         }
 
         private static void AddLineBreaks(XElement text)
