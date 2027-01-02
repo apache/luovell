@@ -135,6 +135,36 @@ public class OpenXmlEditorTests
         Assert.Equal(Color.Blue.ToArgb(), updatedWorkbook.Worksheet("Second").Cell("A1").Style.Font.FontColor.Color.ToArgb());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveChangesReplacesALargerExistingWorkbook(bool useAsync)
+    {
+        using var source = AutoDeletingPath.Create();
+        using var destination = AutoDeletingPath.Create();
+        CreateWorkbook(source.FilePath);
+        using (var previous = new XLWorkbook())
+        {
+            previous.AddWorksheet("Old").Cell("A1").Value = "old";
+            previous.AddWorksheet("Extra").Cell("A1").Value = "extra";
+            previous.SaveAs(destination.FilePath);
+        }
+
+        var pipeline = MiniExcelV2.Editors.GetOpenXmlEditor()
+            .StartEditingPipeline(source.FilePath)
+            .UpdateCellStyle("A1", style => style.FontColor = Color.Red);
+
+        if (useAsync)
+            await pipeline.SaveChangesAsync(destination.FilePath);
+        else
+            pipeline.SaveChanges(destination.FilePath);
+
+        using var workbook = new XLWorkbook(destination.FilePath);
+        var sheet = Assert.Single(workbook.Worksheets);
+        Assert.Equal("Data", sheet.Name);
+        Assert.Equal(Color.Red.ToArgb(), sheet.Cell("A1").Style.Font.FontColor.Color.ToArgb());
+    }
+
     [Fact]
     public void UpdateCellStyleRejectsInvalidReferences()
     {

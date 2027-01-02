@@ -108,6 +108,10 @@ public sealed partial class OpenXmlEditingPipeline
         await using var disposableStream = stream.ConfigureAwait(false);
 
         await SaveChangesAsync(stream, cancellationToken).ConfigureAwait(false);
+
+        // File.OpenWrite can leave the previous ZIP directory after the new archive.
+        if (stream.Position > 0 && stream.Position < stream.Length)
+            stream.SetLength(stream.Position);
     }
 
     /// <summary>
