@@ -36,6 +36,9 @@ namespace Apache.Luovell
         private static readonly XNamespace ContentTypesNamespace =
             "http://schemas.openxmlformats.org/package/2006/content-types";
 
+        private static readonly XNamespace MarkupCompatibilityNamespace =
+            "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
         private readonly Dictionary<string, byte[]> _parts;
         private int _nextImageNumber;
 
@@ -57,6 +60,11 @@ namespace Apache.Luovell
         {
             cancellationToken.ThrowIfCancellationRequested();
             var parts = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            if (template?.Length == 0)
+            {
+                return new MiniWordPackage(parts);
+            }
+
             var copyBuffer = new byte[81920];
             long totalBytes = 0;
 
@@ -105,6 +113,12 @@ namespace Apache.Luovell
 
         internal MiniWordPart GetMainDocumentPart()
         {
+            // Only synthesize a document for a genuinely empty package.
+            if (_parts.Count == 0)
+            {
+                CreateBlankDocument();
+            }
+
             var rootRelationships = GetRelationships("_rels/.rels");
             var relationship = rootRelationships.Root?
                 .Elements(RelationshipsNamespace + "Relationship")
@@ -117,7 +131,39 @@ namespace Apache.Luovell
                 throw new InvalidDataException("The package does not contain a main document part");
             }
 
-            return GetPart(ResolveTarget(string.Empty, (string)relationship.Attribute("Target")));
+            var main = GetPart(ResolveTarget(string.Empty, (string)relationship.Attribute("Target")));
+            var word = main.WordNamespace;
+            var root = main.Document.Root;
+            if (root.Name == word + "document" &&
+                root.Element(word + "body") == null &&
+                !root.Elements(MarkupCompatibilityNamespace + "AlternateContent").Descendants(word + "body").Any())
+            {
+                root.Add(new XElement(word + "body", new XElement(word + "p")));
+            }
+
+            return main;
+        }
+
+        private void CreateBlankDocument()
+        {
+            const string path = "word/document.xml";
+            XNamespace word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            var main = new MiniWordPart(path, new XDocument(new XElement(word + "document")));
+            UpdatePart(main);
+            WriteXml("_rels/.rels", new XDocument(
+                new XElement(RelationshipsNamespace + "Relationships",
+                    new XElement(RelationshipsNamespace + "Relationship",
+                        new XAttribute("Id", "rId1"),
+                        new XAttribute("Type", main.OfficeRelationshipNamespace.ToString() + "/officeDocument"),
+                        new XAttribute("Target", path)))));
+            WriteXml("[Content_Types].xml", new XDocument(
+                new XElement(ContentTypesNamespace + "Types",
+                    new XElement(ContentTypesNamespace + "Default",
+                        new XAttribute("Extension", "rels"),
+                        new XAttribute("ContentType", "application/vnd.openxmlformats-package.relationships+xml")),
+                    new XElement(ContentTypesNamespace + "Override",
+                        new XAttribute("PartName", "/" + path),
+                        new XAttribute("ContentType", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")))));
         }
 
         internal IEnumerable<MiniWordPart> GetHeaderAndFooterParts(MiniWordPart mainPart)
@@ -202,10 +248,15 @@ namespace Apache.Luovell
 
         internal void UpdatePart(MiniWordPart part)
         {
+            WriteXml(part.Path, part.Document);
+        }
+
+        private void WriteXml(string path, XDocument document)
+        {
             using (var stream = new MemoryStream())
             {
-                part.Document.Save(stream, SaveOptions.DisableFormatting);
-                _parts[part.Path] = stream.ToArray();
+                document.Save(stream, SaveOptions.DisableFormatting);
+                _parts[path] = stream.ToArray();
             }
         }
 
@@ -279,11 +330,7 @@ namespace Apache.Luovell
 
         private void UpdateRelationships(MiniWordPart part)
         {
-            using (var stream = new MemoryStream())
-            {
-                part.Relationships.Save(stream, SaveOptions.DisableFormatting);
-                _parts[part.RelationshipsPath] = stream.ToArray();
-            }
+            WriteXml(part.RelationshipsPath, part.Relationships);
         }
 
         private XDocument CreateRelationships(string path)
@@ -291,12 +338,7 @@ namespace Apache.Luovell
             var document = new XDocument(
                 new XElement(RelationshipsNamespace + "Relationships"));
 
-            using (var stream = new MemoryStream())
-            {
-                document.Save(stream, SaveOptions.DisableFormatting);
-                _parts[path] = stream.ToArray();
-            }
-
+            WriteXml(path, document);
             return document;
         }
 
@@ -330,11 +372,7 @@ namespace Apache.Luovell
                     new XAttribute("ContentType", contentType)));
             }
 
-            using (var output = new MemoryStream())
-            {
-                document.Save(output, SaveOptions.DisableFormatting);
-                _parts[contentTypesPath] = output.ToArray();
-            }
+            WriteXml(contentTypesPath, document);
         }
 
         private static int GetImageNumber(string path)
