@@ -100,6 +100,25 @@ public class MiniExcelStaticApiTests
     }
 
     [Fact]
+    public void QueryRangeWithCellReferencesRejectsCsvStreams()
+    {
+        using var stream = new MemoryStream("A,B\n1,2\n3,4"u8.ToArray());
+
+        Assert.Throws<NotSupportedException>(() => MiniExcel.QueryRange(
+            stream, excelType: ExcelType.CSV, startCell: "B2", endCell: "B2").ToList());
+    }
+
+    [Fact]
+    public async Task QueryRangeAsyncWithCellReferencesRejectsCsvStreams()
+    {
+        using var stream = new MemoryStream("A,B\n1,2\n3,4"u8.ToArray());
+        var lv = new Luovell();
+
+        await Assert.ThrowsAsync<NotSupportedException>(async () => await lv.QueryRangeAsync(
+            stream, excelType: ExcelType.CSV, startCell: "B2", endCell: "B2").ToListAsync());
+    }
+
+    [Fact]
     public async Task LuovellInstanceSupportsFluentMappings()
     {
         var registry = new MappingRegistry();
