@@ -108,7 +108,8 @@ public class TemplateBlankCellTests
         using var workbook = new XLWorkbook(filled);
         AssertStyledBlanks(filled, workbook, "E1", "E2");
         var sheet = workbook.Worksheet(1);
-        Assert.Equal("{{other.Missing}}", sheet.Cell("E3").GetText());
+        Assert.Equal(XLDataType.Text, sheet.Cell("E3").DataType);
+        Assert.Equal("", sheet.Cell("E3").GetText());
         Assert.Equal("Name: {{person.Name}}", sheet.Cell("E4").GetText());
     }
 

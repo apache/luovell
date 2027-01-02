@@ -1434,6 +1434,30 @@ internal partial class OpenXmlTemplate
         }
     }
 
+    private string MissingParameterValue(string path)
+    {
+        if (!_configuration.IgnoreTemplateParameterMissing)
+            throw new KeyNotFoundException($"The parameter '{path}' was not found.");
+
+        return string.Empty;
+    }
+
+    private static bool IsDictionaryLookup(object value, string[] segments)
+    {
+        if (segments.Length < 2)
+            return false;
+
+        // Keep support for templates that enumerate dictionary entries as {{items.Key}} and {{items.Value}}.
+        var name = segments[1];
+        var isEntryMember = name is "Key" or "Value";
+        return value switch
+        {
+            IDictionary<string, object?> map => !isEntryMember || map.ContainsKey(name),
+            IDictionary dictionary => !isEntryMember || dictionary.Contains(name),
+            _ => false
+        };
+    }
+
     private void UpdateDimensionAndGetRowsInfo(IDictionary<string, object?> inputMaps, XElement worksheet, IEnumerable<XElement> rows, bool changeRowIndex = true)
     {
         string[] refs;
@@ -1495,6 +1519,7 @@ internal partial class OpenXmlTemplate
                 var matchCount = matches.Length;
                 var isMultiMatch = matchCount > 1 || (matchCount == 1 && v.Value != $"{{{{{matches[0]}}}}}");
 
+                var hasCollection = false;
                 foreach (var formatText in matches)
                 {
                     xRowInfo.FormatText = formatText;
@@ -1502,19 +1527,19 @@ internal partial class OpenXmlTemplate
                     if (propNames[0].StartsWith("$")) //e.g:"$rowindex" it doesn't need to check cell value type
                         continue;
 
-                    // TODO: default if not contain property key, clean the template string
                     if (!inputMaps.TryGetValue(propNames[0], out var cellValue))
                     {
-                        if (!_configuration.IgnoreTemplateParameterMissing)
-                            throw new KeyNotFoundException($"The parameter '{propNames[0]}' was not found.");
-
-                        v?.Value = v.Value.Replace($"{{{{{propNames[0]}}}}}", "");
-                        break;
+                        v?.SetValue(v.Value.Replace($"{{{{{formatText}}}}}", MissingParameterValue(formatText)));
+                        continue;
                     }
 
-                    //cellValue = inputMaps[propNames[0]] - 1. From left to right, only the first set is used as the basis for the list
-                    if (cellValue is IEnumerable value and not (string or byte[]))
+                    // Only the first collection in a cell drives repetition. Keep processing later scalar placeholders.
+                    if (cellValue is IEnumerable value and not (string or byte[]) && !IsDictionaryLookup(value, propNames))
                     {
+                        if (hasCollection)
+                            continue;
+                        hasCollection = true;
+
                         if (xRowInfo.IEnumerableMercell is null && _xMergeCellInfos.TryGetValue(r, out var info))
                         {
                             xRowInfo.IEnumerableMercell = info;
@@ -1587,8 +1612,12 @@ internal partial class OpenXmlTemplate
                             }
                         }
 
-                        //TODO: check if not contain 1 index
-                        //only check first one match IEnumerable, so only render one collection at same row
+                        if (isMultiMatch)
+                        {
+                            SetCellType(cell, ExcelDataTypes.InlineString);
+                            v = cell.Element(SpreadsheetNs + "is")!.Element(SpreadsheetNs + "t")!;
+                            continue;
+                        }
 
                         // Empty collection parameter will get exception  https://gitee.com/dotnetchina/MiniExcel/issues/I4WM67
                         if (xRowInfo.PropsMap is null)
@@ -1634,11 +1663,7 @@ internal partial class OpenXmlTemplate
 
                         var type = currentType;
 
-                        if (isMultiMatch)
-                        {
-                            SetCellType(cell, ExcelDataTypes.InlineString);
-                        }
-                        else if (TypeHelper.IsNumericType(type) && !type!.IsEnum)
+                        if (TypeHelper.IsNumericType(type) && !type!.IsEnum)
                         {
                             SetCellType(cell, ExcelDataTypes.Numeric);
                         }
@@ -1655,6 +1680,10 @@ internal partial class OpenXmlTemplate
                     }
                     else if (cellValue is DataTable dt)
                     {
+                        if (hasCollection)
+                            continue;
+                        hasCollection = true;
+
                         if (xRowInfo.CellIEnumerableValues is null)
                         {
                             xRowInfo.IEnumerablePropName = propNames[0];
@@ -1692,6 +1721,7 @@ internal partial class OpenXmlTemplate
                         if (isMultiMatch)
                         {
                             SetCellType(cell, ExcelDataTypes.InlineString);
+                            v = cell.Element(SpreadsheetNs + "is")!.Element(SpreadsheetNs + "t")!;
                         }
                         else if (TypeHelper.IsNumericType(type) && !type.IsEnum)
                         {
@@ -1710,8 +1740,13 @@ internal partial class OpenXmlTemplate
                     {
                         // Resolve the full property path so that nested scalars such as {{Company.Logo}} work.
                         var resolvedValue = cellValue;
-                        if (propNames.Length > 1 && !TryResolvePropertyPath(cellValue, propNames, resolveNullParent: !isMultiMatch, out resolvedValue))
-                            continue;
+                        if (propNames.Length > 1)
+                        {
+                            if (!TryResolvePropertyPath(cellValue, propNames, out resolvedValue, out var nullParent))
+                                resolvedValue = MissingParameterValue(formatText);
+                            else if (nullParent && isMultiMatch)
+                                continue; // Keep inline placeholders with an explicitly null parent intact.
+                        }
 
                         if (GetImageMarker(resolvedValue) is { } imageMarker)
                         {
