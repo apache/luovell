@@ -613,6 +613,10 @@ namespace Apache.Luovell
                 var texts = run.Elements(wordNamespace + "t").ToArray();
                 foreach (var text in texts)
                 {
+                    Dictionary<string, MiniWordHyperLink[]> hyperlinks = null;
+                    IEnumerable<string> collectionItems = null;
+                    string collectionKey = null;
+
                     foreach (var tag in tags)
                     {
                         var fullMatch = text.Value.Contains("{{" + tag.Key + "}}");
@@ -633,26 +637,84 @@ namespace Apache.Luovell
                             continue;
                         }
 
-                        ReplaceValue(
-                            text.Parent,
-                            text,
-                            fullMatch ? tag.Key : partialMatch.Groups[1].Value,
-                            fullMatch ? tag.Value : GetObjVal(tags, partialMatch.Groups[1].Value),
-                            package,
-                            part);
+                        var key = fullMatch ? tag.Key : partialMatch.Groups[1].Value;
+                        var value = fullMatch ? tag.Value : GetObjVal(tags, key);
+                        if (value is MiniWordHyperLink || value is IEnumerable<MiniWordHyperLink>)
+                        {
+                            // Resolve the other tags before splitting this run in template order.
+                            hyperlinks ??= new Dictionary<string, MiniWordHyperLink[]>();
+                            hyperlinks[key] = value is MiniWordHyperLink link
+                                ? new[] { link }
+                                : ((IEnumerable<MiniWordHyperLink>)value).ToArray();
+                            continue;
+                        }
+
+                        // Keep scanning for hyperlinks before expanding the collection into separate lines.
+                        if (collectionItems != null)
+                        {
+                            continue;
+                        }
+
+                        if (value is IEnumerable<string> items)
+                        {
+                            collectionItems = items;
+                            collectionKey = key;
+                            continue;
+                        }
+
+                        ReplaceValue(text.Parent, text, key, value, package, part);
                         if (text.Parent == null)
                         {
                             break;
                         }
                     }
 
-                    if (text.Parent != null)
+                    if (collectionItems != null)
+                    {
+                        ReplaceStringCollection(text, collectionKey, collectionItems, package, part, hyperlinks);
+                    }
+                    else if (text.Parent != null)
                     {
                         text.Value = EvaluateIfStatement(text.Value);
+                        if (hyperlinks != null)
+                        {
+                            ReplaceHyperlinks(package, part, text, hyperlinks);
+                        }
                         AddLineBreaks(text);
                     }
                 }
             }
+        }
+
+        private static void ReplaceStringCollection(
+            XElement text,
+            string key,
+            IEnumerable<string> collectionItems,
+            MiniWordPackage package,
+            MiniWordPart part,
+            Dictionary<string, MiniWordHyperLink[]> hyperlinks)
+        {
+            var placeholder = "{{" + key + "}}";
+            var first = true;
+            foreach (var item in collectionItems)
+            {
+                if (!first)
+                {
+                    text.AddBeforeSelf(new XElement(part.WordNamespace + "br"));
+                }
+
+                var clone = new XElement(text);
+                clone.Value = EvaluateIfStatement(text.Value.Replace(placeholder, item));
+                text.AddBeforeSelf(clone);
+                if (hyperlinks != null)
+                {
+                    ReplaceHyperlinks(package, part, clone, hyperlinks);
+                    AddLineBreaks(clone);
+                }
+                first = false;
+            }
+
+            text.Remove();
         }
 
         private static void ReplaceValue(
@@ -664,28 +726,7 @@ namespace Apache.Luovell
             MiniWordPart part)
         {
             var placeholder = "{{" + key + "}}";
-            var strings = value as IEnumerable<string>;
-
-            if (strings != null && !(value is string))
-            {
-                var first = true;
-                foreach (var item in strings)
-                {
-                    if (!first)
-                    {
-                        text.AddBeforeSelf(new XElement(part.WordNamespace + "br"));
-                    }
-
-                    var clone = new XElement(text);
-                    clone.Value = EvaluateIfStatement(
-                        text.Value.Replace(placeholder, item));
-                    text.AddBeforeSelf(clone);
-                    first = false;
-                }
-
-                text.Remove();
-            }
-            else if (value is List<MiniWordForeach> foreachValues)
+            if (value is List<MiniWordForeach> foreachValues)
             {
                 var generated = new XElement(part.WordNamespace + "t");
                 text.Value = text.Value
@@ -715,11 +756,6 @@ namespace Apache.Luovell
                         ? item.Item1
                         : item.Item1 + item.Item2));
                 text.AddBeforeSelf(generated);
-                text.Remove();
-            }
-            else if (IsHyperLink(value))
-            {
-                AddHyperLink(package, part, run, value);
                 text.Remove();
             }
             else if (value is MiniWordColorText || value is MiniWordColorText[])
@@ -991,26 +1027,61 @@ namespace Apache.Luovell
             run.AddAfterSelf(tail);
         }
 
-        private static bool IsHyperLink(object value)
+        private static void ReplaceHyperlinks(
+            MiniWordPackage package,
+            MiniWordPart part,
+            XElement text,
+            Dictionary<string, MiniWordHyperLink[]> hyperlinks)
         {
-            return value is MiniWordHyperLink ||
-                   value is IEnumerable<MiniWordHyperLink>;
+            var run = text.Parent;
+            var properties = run.Element(part.WordNamespace + "rPr");
+            var content = text.Value;
+            var start = 0;
+            text.SetAttributeValue(XNamespace.Xml + "space", "preserve");
+            foreach (Match match in Regex.Matches(content, @"{{([^{}]+)}}"))
+            {
+                if (!hyperlinks.TryGetValue(match.Groups[1].Value, out var links))
+                {
+                    continue;
+                }
+
+                // Keep the original run for the suffix and any pending text replacements.
+                var preceding = text.ElementsBeforeSelf().Where(child => child != properties).ToArray();
+                if (preceding.Length > 0 || match.Index > start)
+                {
+                    var prefix = new XElement(run.Name, run.Attributes(), properties);
+                    preceding.Remove();
+                    prefix.Add(preceding);
+                    if (match.Index > start)
+                    {
+                        var segment = new XElement(text.Name, text.Attributes(), content.Substring(start, match.Index - start));
+                        prefix.Add(segment);
+                        AddLineBreaks(segment);
+                    }
+                    run.AddBeforeSelf(prefix);
+                }
+
+                AddHyperlinks(package, part, run, links);
+                start = match.Index + match.Length;
+            }
+
+            text.Value = content.Substring(start);
         }
 
-        private static void AddHyperLink(
+        private static void AddHyperlinks(
             MiniWordPackage package,
             MiniWordPart part,
             XElement run,
-            object value)
+            MiniWordHyperLink[] links)
         {
-            var links = value as IEnumerable<MiniWordHyperLink>;
-            var hyperlinkValues = links == null
-                ? new[] { (MiniWordHyperLink)value }
-                : links.ToArray();
-            var insertionPoint = run;
-
-            foreach (var link in hyperlinkValues)
+            for (var i = 0; i < links.Length; i++)
             {
+                if (i > 0)
+                {
+                    run.AddBeforeSelf(new XElement(run.Name, new XElement(part.WordNamespace + "br")));
+                }
+
+                var link = links[i];
                 var relationshipId = package.AddHyperlink(part, link.Url);
                 var hyperlink = new XElement(
                     part.WordNamespace + "hyperlink",
@@ -1037,10 +1108,10 @@ namespace Apache.Luovell
                                 new XAttribute(
                                     part.WordNamespace + "val",
                                     GetUnderlineValue(link.UnderLineValue)))),
-                        new XElement(part.WordNamespace + "t", link.Text)));
+                        new XElement(part.WordNamespace + "t",
+                            new XAttribute(XNamespace.Xml + "space", "preserve"), link.Text)));
 
-                insertionPoint.AddAfterSelf(hyperlink);
-                insertionPoint = hyperlink;
+                run.AddBeforeSelf(hyperlink);
             }
         }
 
