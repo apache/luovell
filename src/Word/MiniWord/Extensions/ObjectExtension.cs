@@ -22,6 +22,7 @@ namespace Apache.Luovell.Extensions
     using System.Collections.Generic;
     using System.ComponentModel;
     using System.Dynamic;
+    using System.Linq;
 
 	internal static class ObjectExtension
 	{
@@ -92,6 +93,29 @@ namespace Apache.Luovell.Extensions
 				}
 				return reuslt;
 			}
+		}
+
+		internal static bool IsPlainValueList(this object value)
+		{
+			if (!(value is IEnumerable) || value is string)
+				return false;
+
+			// Exact types matter because an sbyte[] also matches "is byte[]".
+			var type = value.GetType();
+			if (type == typeof(byte[]) || type == typeof(char[]))
+				return false;
+
+			return type.GetInterfaces().Any(x =>
+				x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>) &&
+				IsPlainValueType(x.GetGenericArguments()[0])) &&
+				type.GetMethod(nameof(ToString), Type.EmptyTypes)?.DeclaringType == typeof(object);
+		}
+
+		// Numbers, bool, char, enums and DateTime, nullable or not
+		private static bool IsPlainValueType(Type type)
+		{
+			type = Nullable.GetUnderlyingType(type) ?? type;
+			return type.IsPrimitive || type.IsEnum || type == typeof(decimal) || type == typeof(DateTime);
 		}
 		internal static bool IsStrongTypeEnumerable(this object obj)
 		{
