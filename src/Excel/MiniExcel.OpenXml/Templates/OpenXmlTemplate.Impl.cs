@@ -925,6 +925,23 @@ internal partial class OpenXmlTemplate
                     }
                 }
 
+                if (rowInfo.SingleItemReplacements is not null)
+                {
+                    foreach (var entry in rowInfo.SingleItemReplacements)
+                    {
+                        if (isHeaderRow && headerPlaceholders.Contains(entry.Key))
+                        {
+                            rowXml.Replace($"@header{{{{{entry.Key}}}}}", $"{{{{{entry.Key}}}}}");
+                            currentHeader += entry.Value;
+                        }
+
+                        if (entry.Value is null)
+                            nullKeys.Add(entry.Key);
+                        else
+                            replacements[entry.Key] = entry.Value;
+                    }
+                }
+
                 // A header that repeats the previous one is skipped before its placeholders are replaced: the row is not written, so a value that cannot be written as markup (in a comment, for instance) must not stop the fill for it.
                 if (isHeaderRow && currentHeader == prevHeader)
                 {
@@ -971,9 +988,6 @@ internal partial class OpenXmlTemplate
 
             var mergeBaseRowIndex = newRowIndex;
             newRowIndex += rowInfo.IEnumerableMercell?.Height ?? 1;
-
-            // Replace {{$rowindex}} in the already-built substXmlRow
-            rowXml.Replace("{{$rowindex}}", mergeBaseRowIndex.ToString());
 
             // replace formulas
             ProcessFormulas(rowXml, newRowIndex, serializer);
@@ -1434,6 +1448,125 @@ internal partial class OpenXmlTemplate
         }
     }
 
+    private static void SetCollectionCellType(XElement cell, Type? type, bool isMultiMatch)
+    {
+        if (isMultiMatch || type == typeof(DateTime))
+            SetCellType(cell, ExcelDataTypes.InlineString);
+        else if (TypeHelper.IsNumericType(type) && !type!.IsEnum)
+            SetCellType(cell, ExcelDataTypes.Numeric);
+        else if (type == typeof(bool))
+            SetCellType(cell, ExcelDataTypes.Boolean);
+    }
+
+    private enum GroupFieldMatch { Missing, NullParent, Exact }
+
+    // Match only the requested path. A column or dictionary key may itself contain dots.
+    private GroupFieldMatch ResolveGroupField(object? item, string[] path, int index, int depth,
+        PropertyInfo? containingProperty, out object? value, out PropertyInfo? property)
+    {
+        value = null;
+        property = containingProperty;
+        if (index == path.Length || item is null or DBNull)
+        {
+            value = item;
+            return index == path.Length ? GroupFieldMatch.Exact : GroupFieldMatch.NullParent;
+        }
+        if (depth > _configuration.RecursivePropertiesMaxDepth)
+            return GroupFieldMatch.Missing;
+
+        if (item is not (DataRow or IDictionary<string, object?>))
+        {
+            if (!TryReadMember(item, path[index], out var member, out property))
+                return GroupFieldMatch.Missing;
+            if (index + 1 == path.Length)
+            {
+                value = member;
+                return GroupFieldMatch.Exact;
+            }
+            return ResolveGroupField(member, path, index + 1, depth + 1, property, out value, out property);
+        }
+
+        if (index + 1 == path.Length)
+        {
+            if (item is IDictionary<string, object?> fields)
+                return fields.TryGetValue(path[index], out value) ? GroupFieldMatch.Exact : GroupFieldMatch.Missing;
+
+            var row = (DataRow)item;
+            if (!row.Table.Columns.Contains(path[index]))
+                return GroupFieldMatch.Missing;
+            value = row[path[index]];
+            return GroupFieldMatch.Exact;
+        }
+
+        // Follow collection enumeration order. A skipped top-level null cannot
+        // overwrite a flattened value, but a nested null is a real replacement.
+        var match = GroupFieldMatch.Missing;
+        IEnumerable names = item is DataRow dataRow ? dataRow.Table.Columns : ((IDictionary<string, object?>)item).Keys;
+        foreach (var column in names)
+        {
+            var name = column is DataColumn dataColumn ? dataColumn.ColumnName : (string)column;
+            var next = MatchGroupKey(name, path, index);
+            if (next < 0)
+                continue;
+
+            var field = item is DataRow tableRow ? tableRow[name] : ((IDictionary<string, object?>)item)[name];
+            if (field is null && depth == 0 && match == GroupFieldMatch.Exact)
+                continue;
+
+            var candidate = ResolveGroupField(field, path, next, depth + 1, containingProperty, out var result, out var metadata);
+            // An explicit dotted key takes precedence over an absent or null ancestor.
+            if (candidate == GroupFieldMatch.Missing || (candidate == GroupFieldMatch.NullParent && match == GroupFieldMatch.Exact))
+                continue;
+
+            match = candidate;
+            value = result;
+            property = metadata;
+        }
+        return match;
+    }
+
+    private static int MatchGroupKey(string name, string[] path, int index)
+    {
+        var remaining = name.AsSpan();
+        while (index < path.Length)
+        {
+            var dot = remaining.IndexOf('.');
+            var segment = dot < 0 ? remaining : remaining.Slice(0, dot);
+            if (!segment.SequenceEqual(path[index].AsSpan()))
+                return -1;
+            index++;
+            if (dot < 0)
+                return index;
+            remaining = remaining.Slice(dot + 1);
+        }
+        return -1;
+    }
+
+    private void BindSingleItem(XRowInfo row, Dictionary<string, object?[]> groups, object source,
+        XElement cell, string key, string[] path, bool isMultiMatch)
+    {
+        if (!groups.TryGetValue(path[0], out var items))
+        {
+            // Inspect at most two elements once per group. A single null item differs from no items.
+            var values = source is DataTable table ? table.Rows : (IEnumerable)source;
+            items = values.Cast<object?>().Take(2).ToArray();
+            groups.Add(path[0], items);
+        }
+
+        if (items.Length != 1)
+            return;
+
+        if (ResolveGroupField(items[0], path, 1, 0, null, out var field, out var property) == GroupFieldMatch.Missing)
+            return;
+
+        var type = field?.GetType();
+        SetCollectionCellType(cell, type, isMultiMatch);
+        row.SingleItemReplacements ??= new();
+        row.SingleItemReplacements[key] = field is null or DBNull
+            ? null
+            : GetFormattedValueWithImages(property, field, type);
+    }
+
     private void UpdateDimensionAndGetRowsInfo(IDictionary<string, object?> inputMaps, XElement worksheet, IEnumerable<XElement> rows, bool changeRowIndex = true)
     {
         string[] refs;
@@ -1464,6 +1597,7 @@ internal partial class OpenXmlTemplate
             // ==== get ienumerable infomation & maxrowindexdiff ====
 
             var xRowInfo = new XRowInfo { Row = row };
+            Dictionary<string, object?[]>? otherGroups = null;
             _xRowInfos.Add(xRowInfo);
 
             foreach (var cell in row.Elements(SpreadsheetNs + "c"))
@@ -1512,7 +1646,19 @@ internal partial class OpenXmlTemplate
                         break;
                     }
 
-                    //cellValue = inputMaps[propNames[0]] - 1. From left to right, only the first set is used as the basis for the list
+                    // Only the first collection expands the row. A second single item has an
+                    // unambiguous position when the first collection also has just one row (#1334).
+                    if (xRowInfo.IEnumerablePropName is { } owner && owner != propNames[0] &&
+                        cellValue is DataTable or IEnumerable and not (string or byte[]))
+                    {
+                        if ((xRowInfo.CellIlListValues?.Count ?? xRowInfo.CellIEnumerableValuesCount) == 1 && propNames.Length > 1)
+                        {
+                            otherGroups ??= new();
+                            BindSingleItem(xRowInfo, otherGroups, cellValue, cell, formatText, propNames, isMultiMatch);
+                        }
+                        continue;
+                    }
+
                     if (cellValue is IEnumerable value and not (string or byte[]))
                     {
                         if (xRowInfo.IEnumerableMercell is null && _xMergeCellInfos.TryGetValue(r, out var info))
@@ -1525,8 +1671,9 @@ internal partial class OpenXmlTemplate
                         // get ienumerable runtime type
                         if (xRowInfo.IEnumerableGenericType is null) //avoid duplicate to add rowindexdiff (https://user-images.githubusercontent.com/12729184/114851348-522ac000-9e14-11eb-8244-4730754d6885.png)
                         {
-                            //TODO: optimize performance?              
-
+                            // A preceding group containing only nulls had no member map.
+                            // Count the current collection independently.
+                            xRowInfo.CellIEnumerableValuesCount = 0;
                             var first = true;
                             foreach (var element in xRowInfo.CellIEnumerableValues)
                             {
@@ -1593,6 +1740,12 @@ internal partial class OpenXmlTemplate
                         // Empty collection parameter will get exception  https://gitee.com/dotnetchina/MiniExcel/issues/I4WM67
                         if (xRowInfo.PropsMap is null)
                         {
+                            // A later group can supply the row. Keep the blank for this null item.
+                            if (xRowInfo.CellIEnumerableValuesCount == 1)
+                            {
+                                xRowInfo.SingleItemReplacements ??= new();
+                                xRowInfo.SingleItemReplacements[formatText] = null;
+                            }
                             v.Value = v.Value.Replace($"{{{{{propNames[0]}}}}}", propNames[1]);
                             break;
                         }
@@ -1632,30 +1785,12 @@ internal partial class OpenXmlTemplate
                             currentType = null; 
                         }
 
-                        var type = currentType;
-
-                        if (isMultiMatch)
-                        {
-                            SetCellType(cell, ExcelDataTypes.InlineString);
-                        }
-                        else if (TypeHelper.IsNumericType(type) && !type!.IsEnum)
-                        {
-                            SetCellType(cell, ExcelDataTypes.Numeric);
-                        }
-                        else if (Type.GetTypeCode(type) == TypeCode.Boolean)
-                        {
-                            SetCellType(cell, ExcelDataTypes.Boolean);
-                        }
-                        else if (Type.GetTypeCode(type) == TypeCode.DateTime)
-                        {
-                            SetCellType(cell, ExcelDataTypes.InlineString);
-                        }
-
+                        SetCollectionCellType(cell, currentType, isMultiMatch);
                         break;
                     }
                     else if (cellValue is DataTable dt)
                     {
-                        if (xRowInfo.CellIEnumerableValues is null)
+                        if (xRowInfo.IEnumerablePropName is null)
                         {
                             xRowInfo.IEnumerablePropName = propNames[0];
                             xRowInfo.IEnumerableGenericType = typeof(DataRow);
@@ -1689,22 +1824,7 @@ internal partial class OpenXmlTemplate
                         if (!xRowInfo.PropsMap.ContainsKey(propNames[1]))
                             throw new InvalidDataException($"{propNames[0]} doesn't have {propNames[1]} property");
 
-                        if (isMultiMatch)
-                        {
-                            SetCellType(cell, ExcelDataTypes.InlineString);
-                        }
-                        else if (TypeHelper.IsNumericType(type) && !type.IsEnum)
-                        {
-                            SetCellType(cell, ExcelDataTypes.Numeric);
-                        }
-                        else if (Type.GetTypeCode(type) == TypeCode.Boolean)
-                        {
-                            SetCellType(cell, ExcelDataTypes.Boolean);
-                        }
-                        else if (Type.GetTypeCode(type) == TypeCode.DateTime)
-                        {
-                            SetCellType(cell, ExcelDataTypes.InlineString);
-                        }
+                        SetCollectionCellType(cell, type, isMultiMatch);
                     }
                     else
                     {
